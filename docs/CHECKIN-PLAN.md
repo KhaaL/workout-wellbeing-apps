@@ -194,6 +194,10 @@ The list matches the files the Foodlog commit (`f339907`) touched.
    minutes corrects it), a long-press on a score picks its time, and a
    long-press on a symptom's name lists the day's readings. The day reports
    its worst reading; the latest drives Gone and carry-over.
+   Activity across apps on one device (`packages/app-ui/activity.js`,
+   read-only): Check-in lists Liftlog workouts and Bike Cardio rides next to
+   symptoms as plain times; Liftlog shows a dismissible check-in reminder
+   during a workout on a day without one. No correlation is claimed.
 2. Usable daily: number and tag items, More… sheet, edit and remove a
    check-in, earlier days, a 7 versus 28 day comparison in History, CSV and
    JSON export.

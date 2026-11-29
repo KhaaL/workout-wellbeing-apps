@@ -191,6 +191,8 @@
     const it=timelineItem,d=day(),list=C.readingsOf(S(),it.id,d);
     $('timelineTitle').textContent=it.name+' · '+dayName(d);
     $('timelineEmpty').hidden=!!list.length;
+    const context=workoutLines(d);$('timelineContext').hidden=!context.length;
+    $('timelineContext').replaceChildren(...context.map(text=>el('li',{textContent:text})));
     $('timelineList').replaceChildren(...list.map((r,index)=>{
       const n=index+1,time=el('input',{type:'time',value:r.time||''});time.setAttribute('aria-label','Time of score '+n);
       time.addEventListener('change',()=>{if(time.value)change(now=>C.updateReading(S(),it.id,index,{time:time.value},d,now),it.name+': time changed to '+time.value+'.');});
@@ -210,10 +212,20 @@
   });
   $('timelineClose').addEventListener('click',()=>$('timelineDialog').close());
 
+  /* Workouts and rides from Liftlog and Bike Cardio on this device, read
+     through WorkoutActivity. A day shows the sessions on it and on the day
+     before, as plain times: "Zone 2 ride 07:30", "Lift workout 18:10
+     yesterday". No link between a session and a symptom is claimed. */
+  function workoutLines(d,sessions=WorkoutActivity.sessions()){
+    const before=C.shiftDate(d,-1),dayStart=S().settings.dayStart;
+    return sessions.map(x=>({...x,day:C.dayFor(x.at,dayStart)})).filter(x=>x.day===d||x.day===before)
+      .map(x=>x.label+' '+C.localTime(new Date(x.at))+(x.day===before?(d===today()?' yesterday':' the day before'):''));
+  }
+
   /* Symptom history: a symptom's name opens its days; the Symptoms heading
      opens every symptom. A row opens its day on Today to edit. */
   function openHistory(itemId){
-    const groups=C.symptomHistory(S(),itemId),dialog=$('historyDialog');
+    const groups=C.symptomHistory(S(),itemId),dialog=$('historyDialog'),sessions=WorkoutActivity.sessions();
     $('historyTitle').textContent=itemId?groups[0].item.name:'Symptom history';
     $('historyEmptyAll').hidden=!!groups.length;
     $('historyBody').replaceChildren(...groups.map(g=>{
@@ -221,7 +233,9 @@
       const list=el('ul',{className:'history-days'},...g.days.map(d=>{
         const score=toned(el('span',{className:'history-score',textContent:d.value===0?'Gone':d.value+'/'+C.SCORES}),g.item,d.value);
         const detail=[d.start?'from '+d.start:'',d.count>1?d.count+' scores':''].filter(Boolean).join(' · ');
-        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)+(detail?' · '+detail:'')}),score);
+        const context=workoutLines(d.day,sessions).join(' · ');
+        const open=el('button',{type:'button',className:'history-day'},el('span',{className:'history-when'},el('span',{textContent:shortDate(d.day)+(detail?' · '+detail:'')}),
+          context?el('span',{className:'history-context',textContent:context}):null),score);
         open.setAttribute('aria-label',g.item.name+(d.count>1?' peak ':' ')+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
         open.addEventListener('click',()=>{dialog.close();showDay(d.day);});
         return el('li',{},open);
