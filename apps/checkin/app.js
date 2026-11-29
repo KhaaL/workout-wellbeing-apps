@@ -5,7 +5,7 @@
   const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children.filter(c=>c!=null&&c!==false));return node;};
   const newId=prefix=>prefix+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
-  let storage=null,shell=null,updates=null,view='today',toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,historyLimit=30;
+  let storage=null,shell=null,updates=null,view='today',shownDay=null,toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,historyLimit=30;
   const S=()=>storage.state;
 
   // A modal dialog covers the page, so the toast moves into the open one to stay visible.
@@ -34,8 +34,12 @@
 
   /* Days and times. */
   const today=()=>C.dayFor(Date.now(),S().settings.dayStart);
-  const clock=at=>C.localTime(new Date(at));
+  // The day on screen. Null follows today, so the screen moves on at the day change.
+  const day=()=>shownDay&&shownDay<today()?shownDay:today();
+  function showDay(target){shownDay=target>=today()?null:target;$('quickAdd').hidden=true;renderToday();}
   const longDate=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  // "Wed 25 Nov", with the year only when it differs from this year.
+  const shortDate=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',...(date.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})});
   function dayName(date){
     const t=today();if(date===t)return 'Today';if(date===C.shiftDate(t,-1))return 'Yesterday';
     return new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
@@ -52,65 +56,66 @@
       Object.assign(S(),JSON.parse(before));save();renderToday();toast('Undone.');
     }});
   }
-  const record=(it,value)=>now=>C.setValue(S(),it.id,value,now,()=>newId('c-'));
+  const record=(it,value)=>now=>C.setValue(S(),it.id,value,day(),now,()=>newId('c-'));
+  const valueOf=it=>C.entryFor(S(),day())?.values[it.id];
   // Tapping the chosen score again clears it.
   function setScale(it,value){
-    const cur=C.current(S(),Date.now())?.values[it.id],next=cur===value?null:value;
+    const next=valueOf(it)===value?null:value;
     change(record(it,next),next==null?it.name+' cleared.':it.name+' '+C.label(it,next)+' saved.');
   }
   // A chip records 1, and the symptom moves to its row of scores.
   function startSymptom(it){change(record(it,1),it.name+': 1/5. Pick another score in its row if needed.');}
-  // Row levels only set a level. Tapping the chosen level does nothing, so
-  // trying levels never removes a symptom; × does that.
+  // Row scores only set a score. Tapping the chosen score does nothing, so
+  // trying scores never removes a symptom; × does that.
   function setLevel(it,value){
-    if(C.current(S(),Date.now())?.values[it.id]===value)return;
+    if(valueOf(it)===value)return;
     change(record(it,value),value===0?it.name+' marked gone.':it.name+': '+C.label(it,value)+'.');
   }
-  function removeSymptom(it){change(record(it,null),it.name+' removed from this check-in.');}
-  // A symptom typed on Today is recorded as mild at once. A new name becomes an
+  function removeSymptom(it){change(record(it,null),it.name+' removed from this day.');}
+  // A symptom typed on Today is recorded as 1 at once. A new name becomes an
   // item that shows on Today while it is recorded or ongoing.
   function quickAdd(name){
     change(now=>{
       const it=C.findActive(S(),'symptom',name)||C.addItem(S(),{kind:'symptom',name,pinned:false},newId('s-'));
-      const cur=C.current(S(),now)?.values[it.id];
-      if(!cur)C.setValue(S(),it.id,1,now,()=>newId('c-'));
+      if(!valueOf(it))record(it,1)(now);
     },name.trim()+' recorded as 1/5. Pick another score in its row if needed.');
   }
 
-  /* Today. */
-  // Lower-case day words for use inside a sentence.
-  function when(day){
-    const t=today();if(day===t)return 'today';if(day===C.shiftDate(t,-1))return 'yesterday';
-    return 'on '+new Date(day+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
-  }
-  const lastText=last=>'last '+C.label(last.item,last.value)+' '+when(last.day)+(last.day===today()?' '+clock(last.at):'');
+  /* Today: one check-in per day, browsed with the day pager. */
   // Every score button carries its color tone (1 worst, 5 best) for the CSS.
   const toned=(button,it,value)=>{const t=C.tone(it,value);if(t)button.dataset.tone=String(t);return button;};
   function renderRows(rows){
     $('symptomRows').replaceChildren(...rows.map(o=>{
-      const it=o.item,levels=o.last?C.LEVELS.map((label,value)=>[label,value]):C.SEVERITY.map((label,index)=>[label,index+1]);
-      const group=el('div',{className:'levels'+(o.last?'':' five')});group.setAttribute('role','group');group.setAttribute('aria-label',it.name+' now');
+      // An ongoing symptom adds Gone to its scores, so it can be ended.
+      const it=o.item,levels=o.ongoing?C.LEVELS.map((label,value)=>[label,value]):C.SEVERITY.map((label,index)=>[label,index+1]);
+      const group=el('div',{className:'levels'+(o.ongoing?'':' five')});group.setAttribute('role','group');group.setAttribute('aria-label',it.name+' score');
       for(const [label,value] of levels){
         const button=toned(el('button',{type:'button',className:'level-btn',textContent:label}),it,value);button.dataset.value=String(value);
         button.setAttribute('aria-pressed',String(o.value===value));
-        if(o.last?.value===value)button.dataset.last='true';
-        button.setAttribute('aria-label',it.name+' '+label.toLowerCase()+(o.last?.value===value?' (last recorded)':''));
-        button.addEventListener('click',()=>setLevel(it,value));group.append(button);
+        button.setAttribute('aria-label',it.name+' '+label.toLowerCase());
+        button.addEventListener('click',()=>setLevel(it,value));
+        if(value>=1){button.setAttribute('aria-description','Long-press to set when it started');onLongPress(button,()=>openStart(it,value));}
+        group.append(button);
       }
-      const hint=o.last?(o.since===o.last.day?'':'Since '+when(o.since).replace(/^on /,'')+' · ')+lastText({...o.last,item:it}):'New in this check-in';
-      const head=el('div',{className:'ongoing-head'},el('strong',{textContent:it.name}),el('span',{className:'hint',textContent:hint}));
+      const name=el('button',{type:'button',className:'name-btn'},el('strong',{textContent:it.name}));
+      name.setAttribute('aria-label',it.name+' history');name.addEventListener('click',()=>openHistory(it.id));
+      const head=el('div',{className:'ongoing-head'},name),start=C.startOf(S(),it.id,day());
+      if(start){
+        const edit=el('button',{type:'button',className:'start-btn',textContent:'from '+start});
+        edit.setAttribute('aria-label',it.name+' started at '+start+'. Change start time');edit.addEventListener('click',()=>openStart(it,o.value));head.append(edit);
+      }
       if(o.value!=null){
-        const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this check-in');
+        const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this day');
         remove.addEventListener('click',()=>removeSymptom(it));head.append(remove);
       }
       return el('li',{className:'ongoing'},head,group);
     }));
   }
   function renderToday(){
-    const now=Date.now(),cur=C.current(S(),now),values=cur?.values||{},day=today();
-    $('todayDate').textContent=longDate(day);
-    $('windowState').textContent=cur?'Updating the '+clock(cur.at)+' check-in until '+clock(cur.at+S().settings.mergeMinutes*60000)+'.':'Your next tap starts a new check-in.';
-    // Items with a value in the open check-in stay visible, so a value can always be cleared.
+    const d=day(),t=today(),cur=C.entryFor(S(),d),values=cur?.values||{};
+    $('todayTitle').textContent=dayName(d);$('todayDate').textContent=longDate(d);
+    $('nextDay').disabled=d>=t;$('backToToday').hidden=d===t;
+    // Items with a value on this day stay visible, so a value can always be cleared.
     const shown=kind=>S().items.filter(i=>i.kind===kind&&((i.pinned&&!i.archived)||i.id in values));
     // One row of 5 score buttons per scale item: sleep, mood, soreness, fatigue.
     $('scaleBox').replaceChildren(...shown('scale').map(it=>{
@@ -124,7 +129,7 @@
       return el('fieldset',{},el('legend',{textContent:it.name+(it.unit?' ('+it.unit+')':'')}),row);
     }));
     // Recorded and ongoing symptoms get a row of levels and leave the chips.
-    const rows=C.symptomRows(S(),now),inRow=new Set(rows.map(o=>o.item.id));renderRows(rows);
+    const rows=C.symptomRows(S(),d),inRow=new Set(rows.map(o=>o.item.id));renderRows(rows);
     const chips=$('symptomChips');chips.replaceChildren();
     for(const it of shown('symptom').filter(i=>!inRow.has(i.id))){
       const button=el('button',{type:'button',className:'symptom'},it.name);button.setAttribute('aria-label','Record '+it.name+' as 1 of 5');
@@ -133,36 +138,93 @@
     const add=el('button',{type:'button',className:'symptom add-symptom',textContent:'+ Other'});add.setAttribute('aria-label','Record another symptom');add.setAttribute('aria-expanded',String(!$('quickAdd').hidden));
     add.addEventListener('click',()=>{$('quickAdd').hidden=false;add.setAttribute('aria-expanded','true');$('quickName').focus();});chips.append(add);
     if(document.activeElement!==$('note'))$('note').value=cur?.note||'';
-    const entries=C.entriesFor(S(),day).slice().reverse();
-    $('dayEmpty').hidden=!!entries.length;$('copyToday').hidden=!entries.length;
-    $('dayEntries').replaceChildren(...entries.map(entryRow));
+    $('dayEmpty').hidden=!!cur;$('copyToday').hidden=!cur;
+    $('copyToday').textContent=d===t?'Copy today’s state':'Copy this day’s state';
   }
+  /* Long-press: a 500 ms touch or mouse hold, or the context menu (right-click,
+     Android long-press, the keyboard menu key). The click that ends a hold is
+     swallowed, so a long-press never also changes the score twice. */
+  function onLongPress(node,run){
+    let timer=0,fired=false;
+    const fire=()=>{if(fired)return;fired=true;clearTimeout(timer);run();};
+    const cancel=()=>clearTimeout(timer);
+    node.addEventListener('pointerdown',event=>{if(event.button>0)return;fired=false;clearTimeout(timer);timer=setTimeout(fire,500);});
+    for(const type of ['pointerup','pointerleave','pointercancel'])node.addEventListener(type,cancel);
+    node.addEventListener('contextmenu',event=>{event.preventDefault();fire();setTimeout(()=>{fired=false;},0);});
+    node.addEventListener('click',event=>{if(fired){event.stopImmediatePropagation();event.preventDefault();fired=false;}},true);
+  }
+  /* Start time: a long-press on a score records that score, then asks when the
+     symptom started on the day on screen. Save validates the time; Remove clears it. */
+  let startItem=null;
+  function openStart(it,value){
+    if(value>=1&&valueOf(it)!==value)change(record(it,value),it.name+': '+C.label(it,value)+'.');
+    if(!(valueOf(it)>=1))return;
+    startItem=it;const d=day(),current=C.startOf(S(),it.id,d);
+    $('startTitle').textContent=it.name+' started at';$('startDay').textContent=dayName(d)+' · '+C.label(it,valueOf(it));
+    $('startTime').value=current||C.localTime(new Date());$('startRemove').hidden=!current;$('startStatus').textContent='';
+    // The score's Undo toast moves into the dialog, so it stays visible above the backdrop.
+    $('startDialog').showModal();if(!$('toast').hidden)$('startDialog').append($('toast'));$('startTime').focus();
+  }
+  $('startForm').addEventListener('submit',event=>{
+    event.preventDefault();if(!$('startForm').reportValidity())return;
+    const it=startItem,time=$('startTime').value,d=day();
+    $('startDialog').close();change(now=>C.setStart(S(),it.id,time,d,now),it.name+' started at '+time+'.');
+  });
+  $('startRemove').addEventListener('click',()=>{
+    const it=startItem,d=day();$('startDialog').close();
+    change(now=>C.setStart(S(),it.id,null,d,now),it.name+' start time removed.');
+  });
+  $('startCancel').addEventListener('click',()=>$('startDialog').close());
+
+  /* Symptom history: a symptom's name opens its days; the Symptoms heading
+     opens every symptom. A row opens its day on Today to edit. */
+  function openHistory(itemId){
+    const groups=C.symptomHistory(S(),itemId),dialog=$('historyDialog');
+    $('historyTitle').textContent=itemId?groups[0].item.name:'Symptom history';
+    $('historyEmptyAll').hidden=!!groups.length;
+    $('historyBody').replaceChildren(...groups.map(g=>{
+      const count=g.days.length?plural(g.present,'day')+' with symptoms'+(g.days.length>g.present?' · '+plural(g.days.length-g.present,'day')+' marked gone':''):'No days recorded yet.';
+      const list=el('ul',{className:'history-days'},...g.days.map(d=>{
+        const score=toned(el('span',{className:'history-score',textContent:d.value===0?'Gone':d.value+'/'+C.SCORES}),g.item,d.value);
+        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)+(d.start?' · from '+d.start:'')}),score);
+        open.setAttribute('aria-label',g.item.name+' '+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
+        open.addEventListener('click',()=>{dialog.close();showDay(d.day);});
+        return el('li',{},open);
+      }));
+      return el('section',{className:'history-group'},itemId?null:el('h3',{textContent:g.item.name+(g.item.archived?' (archived)':'')}),el('p',{className:'hint',textContent:count}),list);
+    }));
+    if(!dialog.open)dialog.showModal();
+  }
+  $('historyAll').addEventListener('click',()=>openHistory(null));
+  $('historyClose').addEventListener('click',()=>$('historyDialog').close());
+  $('prevDay').addEventListener('click',()=>showDay(C.shiftDate(day(),-1)));
+  $('nextDay').addEventListener('click',()=>showDay(C.shiftDate(day(),1)));
+  $('backToToday').addEventListener('click',()=>showDay(today()));
   $('quickAdd').addEventListener('submit',event=>{
     event.preventDefault();if(!$('quickAdd').reportValidity())return;
     const name=$('quickName').value;$('quickName').value='';$('quickAdd').hidden=true;quickAdd(name);
   });
   $('quickCancel').addEventListener('click',()=>{$('quickName').value='';$('quickAdd').hidden=true;renderToday();});
-  // Copies the latest value of every item recorded today as plain text.
+  // Copies every item recorded on the day on screen as plain text.
   $('copyToday').addEventListener('click',async()=>{
-    const text=C.dayText(S(),today());
-    try{await navigator.clipboard.writeText(text);toast('Today’s state copied.');}
+    const d=day(),text=C.dayText(S(),d);
+    try{await navigator.clipboard.writeText(text);toast((d===today()?'Today’s':dayName(d)+'’s')+' state copied.');}
     catch{toast('Copy failed. This browser blocked the clipboard.');}
   });
-  function entryRow(e){
-    const parts=C.describe(S(),e);
-    return el('li',{},el('time',{dateTime:new Date(e.at).toISOString(),textContent:clock(e.at)}),el('span',{textContent:parts||'Note only'}),e.note?el('span',{className:'note',textContent:e.note}):null);
-  }
   $('note').addEventListener('change',()=>{
-    const text=$('note').value;
-    change(now=>C.setNote(S(),text,now,()=>newId('c-')),text.trim()?'Note saved.':'Note removed.');
+    const text=$('note').value,d=day();
+    change(now=>C.setNote(S(),text,d,now,()=>newId('c-')),text.trim()?'Note saved.':'Note removed.');
   });
 
   /* History. */
   function renderHistory(){
     const days=C.days(S());$('historyEmpty').hidden=!!days.length;
-    $('dayList').replaceChildren(...days.slice(0,historyLimit).map(day=>{
-      const entries=C.entriesFor(S(),day).slice().reverse();
-      return el('li',{},el('h2',{textContent:dayName(day)+' · '+plural(entries.length,'check-in')}),el('ul',{className:'entries'},...entries.map(entryRow)));
+    // One row per day. Tapping a day opens it on Today to edit.
+    $('dayList').replaceChildren(...days.slice(0,historyLimit).map(d=>{
+      const e=C.entryFor(S(),d),open=el('button',{type:'button',className:'day-open'},el('strong',{textContent:dayName(d)}),
+        el('span',{textContent:C.describe(S(),e)||'Note only'}),e.note?el('span',{className:'note',textContent:e.note}):null);
+      open.setAttribute('aria-label','Open '+longDate(d));open.addEventListener('click',()=>{shownDay=null;navigate('today');showDay(d);});
+      return el('li',{},open);
     }));
     $('olderDays').hidden=days.length<=historyLimit;
   }
@@ -200,7 +262,7 @@
     if(editItems(()=>C.addItem(S(),{kind:'symptom',name},newId('s-')),name.trim()+' added to Today.'))$('newItemName').value='';
   });
   function fillSettings(){
-    fillItems();$('dayStart').value=S().settings.dayStart;$('mergeMinutes').value=String(S().settings.mergeMinutes);
+    fillItems();$('dayStart').value=S().settings.dayStart;
   }
   function saveSetting(input,key,value){
     if(!input.reportValidity())return;
@@ -208,7 +270,6 @@
     catch(error){toast(error.message);fillSettings();}
   }
   $('dayStart').addEventListener('change',()=>saveSetting($('dayStart'),'dayStart',$('dayStart').value));
-  $('mergeMinutes').addEventListener('change',()=>saveSetting($('mergeMinutes'),'mergeMinutes',$('mergeMinutes').valueAsNumber));
   $('deleteAll').addEventListener('click',async()=>{
     try{if(await storage.clearEntries()){render();renderStorage();toast('Check-ins deleted on this device. A recovery copy is saved and cloud backups are paused.');}}
     catch(error){toast(error.message);}
@@ -253,7 +314,7 @@
 
   updates=WorkoutUpdates.create({workerUrl:'service-worker.js',isActive:()=>false,flush:()=>storage.save(false),onChange:state=>{if(updates)WorkoutUpdates.render($('updatesPanel'),updates,state);}});
   WorkoutUpdates.render($('updatesPanel'),updates);
-  // The open check-in closes by time, so Today refreshes while it is in view.
+  // Today follows the day change while it is in view.
   setInterval(()=>{if(view==='today'&&!document.hidden)renderToday();},30000);
   document.addEventListener('visibilitychange',()=>{if(document.hidden){storage.local.flush();return;}render();storage.remote.remoteStartupSync();});
   window.addEventListener('pagehide',()=>storage.local.flush());
