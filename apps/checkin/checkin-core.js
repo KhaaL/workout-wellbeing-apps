@@ -61,7 +61,23 @@ const CheckinCore = (() => {
     return value === true;
   }
 
-  function entry(raw, items){
+  /* Symptom readings: a symptom can change during a day, so each day holds its
+     scores in time order, [{time:'HH:MM' or null, value}]. values[id] mirrors
+     the latest reading, so carry-over and Gone read one number. Scales stay one
+     value per day. Times order from the day change time: with 04:00, 01:30
+     comes after 23:00. Untimed readings come first. */
+  const READINGS = 50, CORRECT_MINUTES = 10;
+  const minutes = time => +time.slice(0, 2) * 60 + +time.slice(3);
+  const timeKey = (time, dayStart) => time == null ? -1 : (minutes(time) - minutes(dayStart) + 1440) % 1440;
+  const sortReadings = (list, dayStart) => list.sort((a, b) => timeKey(a.time, dayStart) - timeKey(b.time, dayStart));
+  function reading(raw, name){
+    if (!raw || typeof raw !== 'object') fail('Invalid reading for ' + name + '.');
+    if (raw.time != null && (typeof raw.time !== 'string' || !TIME.test(raw.time))) fail('Reading times must be HH:MM.');
+    if (!Number.isSafeInteger(raw.value) || raw.value < 0 || raw.value > SCORES) fail('Invalid value for ' + name + '.');
+    return {time:raw.time ?? null, value:raw.value};
+  }
+
+  function entry(raw, items, dayStart = '04:00'){
     if (!raw || typeof raw !== 'object' || typeof raw.id !== 'string' || !ID.test(raw.id)) fail('Invalid check-in id.');
     if (!Number.isSafeInteger(raw.at) || raw.at < 1 || raw.at > 8640000000000000) fail('Invalid check-in time.');
     if (typeof raw.day !== 'string' || !DATE.test(raw.day)) fail('Invalid check-in day.');
@@ -73,19 +89,25 @@ const CheckinCore = (() => {
       if (!valid(it, value)) fail('Invalid value for ' + it.name + '.');
       values[id] = value;
     }
+    // Readings per symptom. A version 3 symptom value (with its start time from
+    // "times", if any) becomes one reading.
+    const readings = {};
+    if (raw.readings != null && (typeof raw.readings !== 'object' || Array.isArray(raw.readings))) fail('Invalid symptom readings.');
+    for (const [id, list] of Object.entries(raw.readings || {})){
+      const it = items.get(id);
+      if (!it || it.kind !== 'symptom') fail('Readings need a tracked symptom.');
+      if (!Array.isArray(list) || !list.length || list.length > READINGS) fail('Invalid readings for ' + it.name + '.');
+      readings[id] = sortReadings(list.map(r => reading(r, it.name)), dayStart);
+    }
+    for (const [id, value] of Object.entries(values)){
+      if (items.get(id).kind !== 'symptom' || readings[id]) continue;
+      const time = raw.times?.[id];
+      readings[id] = [{time:typeof time === 'string' && TIME.test(time) && value >= 1 ? time : null, value}];
+    }
+    for (const [id, list] of Object.entries(readings)) values[id] = list.at(-1).value;
     const note = text(raw.note, 1000, 'Note');
     if (!Object.keys(values).length && !note) fail('A check-in holds no values.');
-    // Start times: "HH:MM" per symptom recorded at 1 or worse that day.
-    const times = {};
-    if (raw.times != null){
-      if (typeof raw.times !== 'object' || Array.isArray(raw.times)) fail('Invalid symptom start times.');
-      for (const [id, time] of Object.entries(raw.times)){
-        if (!(values[id] >= 1) || items.get(id).kind !== 'symptom') fail('A start time needs a symptom recorded that day.');
-        if (typeof time !== 'string' || !TIME.test(time)) fail('Start times must be HH:MM.');
-        times[id] = time;
-      }
-    }
-    return {id:raw.id, at:raw.at, day:raw.day, values, times, note};
+    return {id:raw.id, at:raw.at, day:raw.day, values, readings, note};
   }
 
   // Rebuilds state from known fields only, so stray fields never reach storage.
@@ -102,22 +124,21 @@ const CheckinCore = (() => {
     }
     // One check-in per day. Several rows for one day (from versions that kept a
     // check-in per sitting) merge in time order: later values win, notes join.
-    const ids = new Set(), byDay = new Map();
+    const ids = new Set(), byDay = new Map(), set = settings(raw.settings);
     raw.entries.map(row => {
-      const e = entry(row, items);
+      const e = entry(row, items, set.dayStart);
       if (ids.has(e.id)) fail('Duplicate check-in id.');
       ids.add(e.id);
       return e;
     }).sort((a, b) => a.at - b.at).forEach(e => {
       const kept = byDay.get(e.day);
       if (!kept){ byDay.set(e.day, e); return; }
-      Object.assign(kept.values, e.values);Object.assign(kept.times, e.times);
-      for (const id of Object.keys(kept.times)) if (!(kept.values[id] >= 1)) delete kept.times[id];
+      Object.assign(kept.values, e.values);Object.assign(kept.readings, e.readings);
       kept.note = [kept.note, e.note].filter(Boolean).join('\n').slice(0, 1000);
       kept.at = e.at;
     });
     const entries = [...byDay.values()].sort((a, b) => a.day < b.day ? -1 : 1);
-    return {settings:settings(raw.settings), items:[...items.values()], entries};
+    return {settings:set, items:[...items.values()], entries};
   }
 
   const LEVEL_WORDS = ['None', 'Mild', 'Moderate', 'High', 'Severe'];
@@ -158,35 +179,78 @@ const CheckinCore = (() => {
     let e = entryFor(s, day);
     if (e) return e;
     if (s.entries.length >= LIMITS.entries) fail('The log holds the maximum of ' + LIMITS.entries + ' check-ins.');
-    e = {id:newId(), at:now, day, values:{}, times:{}, note:''};
+    e = {id:newId(), at:now, day, values:{}, readings:{}, note:''};
     const index = s.entries.findIndex(x => x.day > day);
     s.entries.splice(index < 0 ? s.entries.length : index, 0, e);
     return e;
   }
   // Sets or clears one value on a day's check-in. A check-in left with no values
   // and no note is removed. Returns the entry or null.
+  // A symptom tap on today records a reading at the current time; a tap within
+  // CORRECT_MINUTES of the latest reading corrects it, and the same score again
+  // adds nothing. On an earlier day a tap changes the latest reading. Clearing
+  // removes every reading of the symptom that day.
   function setValue(s, itemId, value, day, now, newId){
     const it = s.items.find(i => i.id === itemId);
     if (!it) fail('Unknown tracked item.');
     if (value != null && !valid(it, value)) fail('Invalid value for ' + it.name + '.');
     if (value == null && !entryFor(s, day)) return null;
     const e = open(s, day, now, newId);
-    if (value == null) delete e.values[itemId]; else e.values[itemId] = value;
-    if (!(value >= 1)) delete e.times[itemId];
+    if (value == null){ delete e.values[itemId]; delete e.readings[itemId]; }
+    else if (it.kind !== 'symptom') e.values[itemId] = value;
+    else {
+      const list = e.readings[itemId] ||= [], last = list.at(-1);
+      if (dayFor(now, s.settings.dayStart) === day){
+        const time = localTime(new Date(now)), gap = last?.time == null ? Infinity : (minutes(time) - minutes(last.time) + 1440) % 1440;
+        if (last && gap < CORRECT_MINUTES) last.value = value;
+        else if (last?.value !== value){ if (list.length >= READINGS) fail(it.name + ' holds the maximum of ' + READINGS + ' readings today.'); list.push({time, value}); }
+      } else if (last) last.value = value;
+      else list.push({time:null, value});
+      e.values[itemId] = list.at(-1).value;
+    }
     e.at = now;
     return prune(s, e);
   }
-  // Sets or clears when a symptom started on a day. The symptom must be
-  // recorded at 1 or worse that day.
-  function setStart(s, itemId, time, day, now){
-    const e = entryFor(s, day);
-    if (!(e?.values[itemId] >= 1)) fail('Record a score first.');
-    if (time == null || time === ''){ delete e.times[itemId]; e.at = now; return e; }
-    if (typeof time !== 'string' || !TIME.test(time)) fail('Enter a time as HH:MM.');
-    e.times[itemId] = time;e.at = now;
+  const readingsOf = (s, itemId, day) => entryFor(s, day)?.readings[itemId] || [];
+  // Start time: the first reading's time. Peak: the worst reading.
+  const startOf = (s, itemId, day) => readingsOf(s, itemId, day)[0]?.time || null;
+  const peakOf = list => list.reduce((max, r) => Math.max(max, r.value), 0);
+  function changeReadings(s, itemId, day, now, apply){
+    const e = entryFor(s, day), it = s.items.find(i => i.id === itemId);
+    if (!e?.readings[itemId] || it?.kind !== 'symptom') fail('Record a score first.');
+    const list = e.readings[itemId];
+    apply(list, it);
+    if (!list.length){ delete e.readings[itemId]; delete e.values[itemId]; }
+    else { sortReadings(list, s.settings.dayStart); e.values[itemId] = list.at(-1).value; }
+    e.at = now;
+    return prune(s, e);
+  }
+  const checked = (it, r) => reading(r, it.name);
+  // Adds a reading at a chosen time, starting the day's check-in when needed.
+  function addReading(s, itemId, raw, day, now, newId){
+    const it = s.items.find(i => i.id === itemId);
+    if (it?.kind !== 'symptom') fail('Unknown symptom.');
+    const r = checked(it, raw), e = open(s, day, now, newId), list = e.readings[itemId] ||= [];
+    if (list.length >= READINGS) fail(it.name + ' holds the maximum of ' + READINGS + ' readings that day.');
+    list.push(r);sortReadings(list, s.settings.dayStart);
+    e.values[itemId] = list.at(-1).value;e.at = now;
     return e;
   }
-  const startOf = (s, itemId, day) => entryFor(s, day)?.times[itemId] || null;
+  const updateReading = (s, itemId, index, raw, day, now) => changeReadings(s, itemId, day, now, (list, it) => {
+    if (!list[index]) fail('Unknown reading.');
+    list[index] = checked(it, {...list[index], ...raw});
+  });
+  const removeReading = (s, itemId, index, day, now) => changeReadings(s, itemId, day, now, list => {
+    if (!list[index]) fail('Unknown reading.');
+    list.splice(index, 1);
+  });
+  /* A long-press on a score sets a time: when the latest reading already has
+     that score, the time moves to it; otherwise a new reading is added there. */
+  function timeScore(s, itemId, value, time, day, now, newId){
+    const last = readingsOf(s, itemId, day).at(-1);
+    if (last && last.value === value) return updateReading(s, itemId, readingsOf(s, itemId, day).length - 1, {time}, day, now);
+    return addReading(s, itemId, {time, value}, day, now, newId);
+  }
   function setNote(s, note, day, now, newId){
     const clean = text(note, 1000, 'Note');
     if (!clean && !entryFor(s, day)) return null;
@@ -217,8 +281,9 @@ const CheckinCore = (() => {
      clears its value, so trying scores is safe. */
   function symptomRows(s, day){
     const values = entryFor(s, day)?.values || {}, byId = new Map(ongoing(s, day).map(o => [o.item.id, o]));
+    const e = entryFor(s, day);
     return s.items.filter(it => it.kind === 'symptom' && (byId.has(it.id) || it.id in values))
-      .map(it => byId.get(it.id) || {item:it, ongoing:false, value:values[it.id]});
+      .map(it => ({...(byId.get(it.id) || {item:it, ongoing:false, value:values[it.id]}), count:e?.readings[it.id]?.length || 0, start:e?.readings[it.id]?.[0]?.time || null}));
   }
 
   /* Symptom history: every day a symptom was recorded, latest first, with the
@@ -228,7 +293,7 @@ const CheckinCore = (() => {
     const out = [];
     for (const it of s.items){
       if (it.kind !== 'symptom' || (itemId && it.id !== itemId)) continue;
-      const days = s.entries.filter(e => it.id in e.values).map(e => ({day:e.day, value:e.values[it.id], start:e.times[it.id] || null})).reverse();
+      const days = s.entries.filter(e => it.id in e.values).map(e => ({day:e.day, value:peakOf(e.readings[it.id]), count:e.readings[it.id].length, start:e.readings[it.id][0].time})).reverse();
       if (days.length || itemId) out.push({item:it, days, present:days.filter(d => d.value >= 1).length});
     }
     return out;
@@ -275,31 +340,40 @@ const CheckinCore = (() => {
     if (it.kind === 'number') return value + (it.unit ? ' ' + it.unit : '');
     return '';
   }
-  // Scales first, then symptoms by severity, then the rest, each in list order.
+  /* A symptom's day in words: one reading reads "Headache 3/5 from 08:10";
+     several read "Headache peak 4/5: 08:10 2, 14:30 4, 20:00 gone". */
+  function symptomText(it, list){
+    if (list.length === 1) return it.name + ' ' + label(it, list[0].value) + (list[0].time ? ' from ' + list[0].time : '');
+    return it.name + ' peak ' + label(it, peakOf(list)) + ': ' + list.map(r => (r.time ? r.time + ' ' : '') + (r.value === 0 ? 'gone' : r.value)).join(', ');
+  }
+  // The value a day reports for an item: the worst reading for a symptom.
+  const listOf = (e, it) => e.readings?.[it.id] || [{time:null, value:e.values[it.id]}];
+  const dayValue = (e, it) => it.kind === 'symptom' ? peakOf(listOf(e, it)) : e.values[it.id];
+  // Scales first, then symptoms by their worst score, then the rest, each in list order.
   function parts(s, e){
     const rank = it => ({scale:0, symptom:1, number:2, tag:3})[it.kind];
     return s.items.filter(it => it.id in e.values)
-      .sort((a, b) => rank(a) - rank(b) || (a.kind === 'symptom' ? e.values[b.id] - e.values[a.id] : 0) || s.items.indexOf(a) - s.items.indexOf(b))
-      .map(it => ({item:it, value:e.values[it.id], text:(it.name + ' ' + label(it, e.values[it.id]) + (e.times?.[it.id] ? ' from ' + e.times[it.id] : '')).trim()}));
+      .sort((a, b) => rank(a) - rank(b) || (a.kind === 'symptom' ? dayValue(e, b) - dayValue(e, a) : 0) || s.items.indexOf(a) - s.items.indexOf(b))
+      .map(it => ({item:it, value:dayValue(e, it), text:it.kind === 'symptom' ? symptomText(it, listOf(e, it)) : (it.name + ' ' + label(it, e.values[it.id])).trim()}));
   }
   const describe = (s, e) => parts(s, e).map(p => p.text).join(', ');
   const days = s => s.entries.map(e => e.day).reverse();
 
   /* A day's state as plain text to paste elsewhere. Items not recorded that day are left out. */
   function dayState(s, day){
-    const e = entryFor(s, day), latest = new Map(Object.entries(e?.values || {})), notes = e?.note ? [e.note] : [];
-    const recorded = kind => s.items.filter(it => it.kind === kind && latest.has(it.id)).map(it => ({item:it, value:latest.get(it.id), start:e.times[it.id] || null}));
+    const e = entryFor(s, day), notes = e?.note ? [e.note] : [];
+    const recorded = kind => e ? s.items.filter(it => it.kind === kind && it.id in e.values).map(it => ({item:it, value:dayValue(e, it), readings:e.readings[it.id] || null})) : [];
     const symptoms = recorded('symptom').sort((a, b) => b.value - a.value);
     return {day, scales:recorded('scale'), symptoms, notes};
   }
   function dayText(s, day){
     const st = dayState(s, day), lines = [day];
     for (const {item:it, value} of st.scales) lines.push(it.name + ': ' + label(it, value));
-    if (st.symptoms.length) lines.push('Symptoms: ' + st.symptoms.map(({item:it, value, start}) => it.name + ' ' + label(it, value) + (start ? ' from ' + start : '')).join(', '));
+    if (st.symptoms.length) lines.push('Symptoms: ' + st.symptoms.map(({item:it, readings}) => symptomText(it, readings)).join('; '));
     for (const note of st.notes) lines.push('Note: ' + note.replace(/\s+/g, ' '));
     return lines.join('\n');
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, setStart, startOf, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
+    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
 })();

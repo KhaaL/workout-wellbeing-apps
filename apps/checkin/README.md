@@ -68,13 +68,27 @@ Symptoms: Headache 3/5
 Note: Slept 5 hours
 ```
 
-## Symptom start time
+## Scores through the day
 
-Long-press a symptom's score (or right-click it) to record that score and set
-when the symptom started that day. The row then shows "from 14:30"; tap it to
-change or remove the time. Rows without a time look as before. Marking the
-symptom gone or removing it clears the time. The copied day and the symptom
-history include it.
+A symptom can change during a day, so each day keeps its scores in time order.
+Sleep, mood, soreness and fatigue stay one score per day.
+
+- Today: a tap records a score at the current time. A second tap within 10
+  minutes corrects it; the same score again adds nothing.
+- Earlier days: a tap changes the latest score.
+- The chosen button is the latest score. It decides Gone and whether the
+  symptom carries into the next day.
+- The row shows "from 08:10" for one score, and "08:10 · 3 scores" once the
+  day holds more than one. Tap it to see the day's scores.
+- Long-press a score (or right-click it) to pick its time. If the latest score
+  already has that value, its time moves; otherwise a score is added at that
+  time. Nothing is saved until **Save time**.
+- Long-press a symptom's name for the day's scores in time order. Change a
+  time or a score in place, × deletes one, **Add score** takes a time and a
+  score. Tapping the name still opens the history across days.
+- History, symptom history, colors and the copied text use the day's worst
+  score. The copied text lists the sequence:
+  `Headache peak 4/5: 08:10 2, 14:30 4, 20:00 gone`.
 
 ## Symptom history
 
@@ -91,7 +105,10 @@ leaves Today once it is gone.
 
 ## Data version
 
-Version 3 data. Several check-ins on one day, saved before one check-in per
-day, merge on load: later values win and notes join. Data saved by versions 1
-and 2 is refused; on load it moves to the recovery copy
-(`checkin.v1.unreadable`) and Today starts empty.
+Version 4 data: symptoms keep `readings` per day,
+`[{time:'HH:MM' or null, value}]`, and `values` mirrors the latest reading.
+Version 3 data loads: each symptom value becomes one reading, timed by its
+start time if it had one. Several check-ins on one day merge on load: later
+values win and notes join. Data saved by versions 1 and 2 is refused; on load
+it moves to the recovery copy (`checkin.v1.unreadable`) and Today starts
+empty.

@@ -2,14 +2,16 @@
 /* exported CheckinStorage */
 const CheckinStorage = (() => {
   // Version 3 scores everything 1 to 5: scale items (sleep, mood, soreness,
-  // fatigue) and symptoms (0 gone, 1 to 5). Earlier versions are refused; data
-  // saved by them moves to the recovery copy when the app loads.
-  const namespace='checkin.v1',key='checkin.state.v1',VERSION=3;
+  // fatigue) and symptoms (0 gone, 1 to 5). Version 4 keeps a symptom's timed
+  // readings through the day; version 3 data loads, each symptom becoming one
+  // reading, and version 3 apps refuse version 4 data instead of dropping the
+  // readings. Versions 1 and 2 are refused and move to the recovery copy.
+  const namespace='checkin.v1',key='checkin.state.v1',VERSION=4;
   const limits={items:CheckinCore.LIMITS.items,entries:CheckinCore.LIMITS.entries};
   function prepare(raw){
     WorkoutStorage.enforceLimits(raw,limits);
     if(raw?.app==='checkin'&&Number.isSafeInteger(raw.version)&&raw.version>VERSION)throw new Error('This backup is from a newer Check-in version. Update the app, then try again.');
-    if(!raw||raw.app!=='checkin'||raw.version!==VERSION||!Number.isSafeInteger(raw.updatedAt)||raw.updatedAt<0)throw new Error('Not a valid Check-in backup.');
+    if(!raw||raw.app!=='checkin'||![3,VERSION].includes(raw.version)||!Number.isSafeInteger(raw.updatedAt)||raw.updatedAt<0)throw new Error('Not a valid Check-in backup.');
     return {app:'checkin',version:VERSION,updatedAt:raw.updatedAt,...CheckinCore.state(raw)};
   }
   function create(options){

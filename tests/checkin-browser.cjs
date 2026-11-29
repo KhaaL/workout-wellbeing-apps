@@ -101,7 +101,7 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
 
     await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
     assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),['2026-01-20','Sleep hours: 6-7 h','Sleep quality: 4/5 Good','Mood: 3/5 Okay',
-      'Soreness: 2/5 Mild','Fatigue: 5/5 Severe','Symptoms: Headache 1/5','Note: Slept 5 hours'].join('\n'));
+      'Soreness: 2/5 Mild','Fatigue: 5/5 Severe','Symptoms: Headache 1/5 from 09:05','Note: Slept 5 hours'].join('\n'));
     console.log('PASS Copy today’s state puts the day’s latest scores on the clipboard');
 
     await page.clock.fastForward('05:00:00');
@@ -152,28 +152,48 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await page.click('#backToToday');
     console.log('PASS History lists one row per day and opens a day to edit');
 
-    // Start time: a long-press on a score records it and asks when the symptom started.
+    // Scores through the day: a tap adds a timed score, a long-press on a score picks its time,
+    // a long-press on the name lists the day's scores.
     const hold=async locator=>{await locator.scrollIntoViewIfNeeded();await page.evaluate(()=>{document.getElementById('toast').hidden=true;});const box=await locator.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.clock.runFor(600);await page.mouse.up();};
+    const readings=async()=>(await summary('2026-01-21')).readings.anxiety;
+    assert.deepEqual(await readings(),[{time:'14:05',value:3}],'a tap on today is timed');
+    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'from 14:05');
     await hold(level('Anxiety','4'));
-    assert.equal(await page.isVisible('#startDialog'),true,'a 500 ms hold opens the start time');
-    assert.equal(await page.textContent('#startTitle'),'Anxiety started at');assert.match(await page.textContent('#startDay'),/Today · 4\/5/);
-    assert.equal((await summary('2026-01-21')).values.anxiety,4,'the held score is recorded once');
-    await page.fill('#startTime','14:30');await page.click('#startForm button[type=submit]');
-    assert.equal(await page.isVisible('#startDialog'),false);
-    assert.deepEqual((await summary('2026-01-21')).times,{anxiety:'14:30'});
-    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'from 14:30','the row shows the time only once set');
-    assert.equal(await row('Headache').locator('.start-btn').count(),0);
-    await level('Anxiety','3').click();assert.equal((await summary('2026-01-21')).values.anxiety,3,'a plain tap still only sets the score');
-    assert.equal(await page.isVisible('#startDialog'),false);
-    await level('Anxiety','3').click({button:'right'});
-    assert.equal(await page.isVisible('#startDialog'),true,'the context menu opens it too');assert.equal(await page.inputValue('#startTime'),'14:30');
-    await page.click('#startRemove');assert.deepEqual((await summary('2026-01-21')).times,{},'Remove clears it');
-    await page.click('#toastAction');assert.deepEqual((await summary('2026-01-21')).times,{anxiety:'14:30'},'Undo restores it');
-    await row('Anxiety').locator('.start-btn').click();assert.equal(await page.isVisible('#startDialog'),true,'the time opens the editor');
-    await page.click('#startCancel');
+    assert.equal(await page.isVisible('#startDialog'),true,'a 500 ms hold opens the time');
+    assert.equal(await page.textContent('#startTitle'),'Anxiety 4/5 at');assert.equal(await page.textContent('#startDay'),'Today');
+    assert.equal((await readings()).length,1,'nothing is recorded before Save');
+    await page.fill('#startTime','12:00');await page.click('#startForm button[type=submit]');
+    assert.deepEqual(await readings(),[{time:'12:00',value:4},{time:'14:05',value:3}],'the held score is added at its time');
+    assert.equal((await summary('2026-01-21')).values.anxiety,3,'the latest score stays chosen');
+    assert.equal(await level('Anxiety','3').getAttribute('aria-pressed'),'true');
+    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'12:00 · 2 scores','the row says the day holds more than one score');
+    assert.equal(await row('Headache').locator('.start-btn').count(),0,'an ongoing symptom with nothing today has no chip');
+    await page.clock.fastForward('20:00');
+    await level('Anxiety','5').click();await level('Anxiety','2').click();
+    assert.deepEqual(await readings(),[{time:'12:00',value:4},{time:'14:05',value:3},{time:'14:25',value:2}],'a later tap adds a score; a second tap within 10 minutes corrects it');
+    await level('Anxiety','2').click({button:'right'});
+    assert.equal(await page.isVisible('#startDialog'),true,'the context menu opens it too');assert.equal(await page.inputValue('#startTime'),'14:25','the latest score’s time');
+    await page.click('#startCancel');assert.equal((await readings()).length,3,'Cancel records nothing');
+
+    await hold(row('Anxiety').getByRole('button',{name:'Anxiety history'}));
+    assert.equal(await page.isVisible('#timelineDialog'),true,'a long-press on the name opens the day’s scores');assert.equal(await page.isVisible('#historyDialog'),false);
+    assert.equal(await page.textContent('#timelineTitle'),'Anxiety · Today');
+    const times=()=>page.locator('#timelineList input[type=time]').evaluateAll(nodes=>nodes.map(n=>n.value));
+    assert.deepEqual(await times(),['12:00','14:05','14:25']);
+    await page.getByLabel('Score 1',{exact:true}).selectOption('5');
+    assert.equal((await readings())[0].value,5,'a score saves on change');
+    await page.getByRole('button',{name:'Delete score 2'}).click();
+    assert.deepEqual(await times(),['12:00','14:25']);
+    await page.fill('#timelineTime','13:00');await page.selectOption('#timelineScore','1');await page.click('#timelineAdd button[type=submit]');
+    assert.deepEqual(await times(),['12:00','13:00','14:25'],'an added score takes its place in time order');
+    await page.click('#toastAction');assert.deepEqual(await times(),['12:00','14:25'],'Undo works inside the list');
+    await page.locator('#timelineList input[type=time]').nth(1).fill('15:10');
+    assert.deepEqual((await readings()).map(r=>r.time),['12:00','15:10'],'a time saves on change');
+    await page.click('#timelineClose');
+    await row('Anxiety').locator('.start-btn').click();assert.equal(await page.isVisible('#timelineDialog'),true,'the chip opens the list too');await page.click('#timelineClose');
     await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
-    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Symptoms: .*Anxiety 3\/5 from 14:30/m);
-    console.log('PASS a long-press on a score sets the symptom start time, shown only once set');
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Symptoms: Anxiety peak 5\/5: 12:00 5, 15:10 2/m,'the copy reports the worst score and the sequence');
+    console.log('PASS scores through the day: timed taps, long-press times, and the day’s list from a long-press on the name');
 
     // Symptom history: a symptom's name opens its days, the Symptoms heading opens all.
     await row('Headache').getByRole('button',{name:'Headache history'}).click();
