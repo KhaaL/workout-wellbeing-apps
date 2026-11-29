@@ -68,6 +68,12 @@ Symptoms: Headache 3/5
 Note: Slept 5 hours
 ```
 
+## Symptom history
+
+Tap a symptom's name to list every day it was recorded, latest first, with
+its score in color. Tap **Symptoms ›** for every symptom, archived ones
+included. Tapping a day opens it on Today to edit.
+
 ## Lasting symptoms
 
 A symptom recorded at 1 or worse in the 7 days before a day keeps its row on

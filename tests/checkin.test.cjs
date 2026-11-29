@@ -195,6 +195,16 @@ test('archived symptoms and scales are never ongoing; other symptoms in a check-
   C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.ongoing(s,dd(12))),['Anxiety']);
 });
 
+test('symptom history lists recorded days latest first, per symptom or for all',()=>{
+  const s=fresh();
+  C.setValue(s,'headache',2,dd(10),day(10),id);C.setValue(s,'headache',0,dd(12),day(12),id);C.setValue(s,'headache',4,dd(11),day(11),id);C.setValue(s,'nausea',1,dd(11),day(11),id);
+  const [one]=C.symptomHistory(s,'headache');
+  assert.deepEqual(plain(one.days),[{day:dd(12),value:0},{day:dd(11),value:4},{day:dd(10),value:2}]);assert.equal(one.present,2,'gone days do not count');
+  assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'all symptoms with a record, in list order');
+  assert.deepEqual(plain(C.symptomHistory(s,'anxiety')[0].days),[],'a symptom with no record has an empty list');
+  C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'archived symptoms keep their history');
+});
+
 test('findActive matches names ignoring case; adding an archived name keeps the requested pin state',()=>{
   const s=fresh();assert.equal(C.findActive(s,'symptom',' headache ').id,'headache');assert.equal(C.findActive(s,'symptom','Runny nose'),null);
   C.archiveItem(s,'nausea',true);assert.equal(C.findActive(s,'symptom','Nausea'),null);

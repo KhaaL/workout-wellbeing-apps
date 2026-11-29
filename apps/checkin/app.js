@@ -38,6 +38,8 @@
   const day=()=>shownDay&&shownDay<today()?shownDay:today();
   function showDay(target){shownDay=target>=today()?null:target;$('quickAdd').hidden=true;renderToday();}
   const longDate=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  // "Wed 25 Nov", with the year only when it differs from this year.
+  const shortDate=date=>new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short',...(date.slice(0,4)===today().slice(0,4)?{}:{year:'numeric'})});
   function dayName(date){
     const t=today();if(date===t)return 'Today';if(date===C.shiftDate(t,-1))return 'Yesterday';
     return new Date(date+'T12:00:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
@@ -93,7 +95,9 @@
         button.setAttribute('aria-label',it.name+' '+label.toLowerCase());
         button.addEventListener('click',()=>setLevel(it,value));group.append(button);
       }
-      const head=el('div',{className:'ongoing-head'},el('strong',{textContent:it.name}));
+      const name=el('button',{type:'button',className:'name-btn'},el('strong',{textContent:it.name}));
+      name.setAttribute('aria-label',it.name+' history');name.addEventListener('click',()=>openHistory(it.id));
+      const head=el('div',{className:'ongoing-head'},name);
       if(o.value!=null){
         const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this day');
         remove.addEventListener('click',()=>removeSymptom(it));head.append(remove);
@@ -131,6 +135,27 @@
     $('dayEmpty').hidden=!!cur;$('copyToday').hidden=!cur;
     $('copyToday').textContent=d===t?'Copy today’s state':'Copy this day’s state';
   }
+  /* Symptom history: a symptom's name opens its days; the Symptoms heading
+     opens every symptom. A row opens its day on Today to edit. */
+  function openHistory(itemId){
+    const groups=C.symptomHistory(S(),itemId),dialog=$('historyDialog');
+    $('historyTitle').textContent=itemId?groups[0].item.name:'Symptom history';
+    $('historyEmptyAll').hidden=!!groups.length;
+    $('historyBody').replaceChildren(...groups.map(g=>{
+      const count=g.days.length?plural(g.present,'day')+' with symptoms'+(g.days.length>g.present?' · '+plural(g.days.length-g.present,'day')+' marked gone':''):'No days recorded yet.';
+      const list=el('ul',{className:'history-days'},...g.days.map(d=>{
+        const score=toned(el('span',{className:'history-score',textContent:d.value===0?'Gone':d.value+'/'+C.SCORES}),g.item,d.value);
+        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)}),score);
+        open.setAttribute('aria-label',g.item.name+' '+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
+        open.addEventListener('click',()=>{dialog.close();showDay(d.day);});
+        return el('li',{},open);
+      }));
+      return el('section',{className:'history-group'},itemId?null:el('h3',{textContent:g.item.name+(g.item.archived?' (archived)':'')}),el('p',{className:'hint',textContent:count}),list);
+    }));
+    if(!dialog.open)dialog.showModal();
+  }
+  $('historyAll').addEventListener('click',()=>openHistory(null));
+  $('historyClose').addEventListener('click',()=>$('historyDialog').close());
   $('prevDay').addEventListener('click',()=>showDay(C.shiftDate(day(),-1)));
   $('nextDay').addEventListener('click',()=>showDay(C.shiftDate(day(),1)));
   $('backToToday').addEventListener('click',()=>showDay(today()));

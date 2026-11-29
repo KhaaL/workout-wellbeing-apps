@@ -198,6 +198,19 @@ const CheckinCore = (() => {
       .map(it => byId.get(it.id) || {item:it, ongoing:false, value:values[it.id]});
   }
 
+  /* Symptom history: every day a symptom was recorded, latest first, with the
+     number of days it was 1 or worse. Pass no id for every symptom with a
+     record, in list order; archived symptoms keep their history. */
+  function symptomHistory(s, itemId){
+    const out = [];
+    for (const it of s.items){
+      if (it.kind !== 'symptom' || (itemId && it.id !== itemId)) continue;
+      const days = s.entries.filter(e => it.id in e.values).map(e => ({day:e.day, value:e.values[it.id]})).reverse();
+      if (days.length || itemId) out.push({item:it, days, present:days.filter(d => d.value >= 1).length});
+    }
+    return out;
+  }
+
   /* Items. */
   // Items added from Today are unpinned: they show while recorded or ongoing.
   function addItem(s, {kind, name, pinned = true}, id){
@@ -265,5 +278,5 @@ const CheckinCore = (() => {
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, setNote, symptomRows, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
+    entryFor, setValue, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
 })();

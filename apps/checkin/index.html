@@ -54,6 +54,12 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .levels{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.levels.five{grid-template-columns:repeat(5,minmax(0,1fr))}
 .ongoing-list:not(:empty){margin-bottom:16px}.ongoing-head strong{margin-right:auto}
 .remove-btn{flex:none;width:44px;height:44px;margin:-8px -6px -8px 0;border:0;background:none;color:var(--muted);font-size:24px;line-height:1;border-radius:var(--radius)}
+.name-btn{border:0;background:none;padding:6px 0;margin:-6px 0;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted var(--muted);text-underline-offset:4px;min-height:44px}.legend-btn{font-weight:650}.legend-btn span{color:var(--muted)}
+.ongoing-head .name-btn{margin-right:auto}
+.history-dialog{padding:16px 20px 20px}.history-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.history-head h2{margin:0}
+.history-group{margin-top:12px}.history-group h3{margin:8px 0 0}.history-days{list-style:none;margin:4px 0 0;padding:0}
+.history-day{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font:inherit;font-size:15px;text-align:left}
+.history-score{flex:none;min-width:56px;text-align:center;padding:4px 8px;border-radius:var(--radius);font-weight:650;font-variant-numeric:tabular-nums;background:var(--surface-2)}.history-score[data-tone]{background:var(--tone);color:var(--on-tone)}
 .level-btn{min-height:48px;padding:6px 0;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:600}
 .level-btn[aria-pressed=true],.level-btn[data-tone][aria-pressed=true]{background:var(--tone,var(--accent-strong));border:1px solid var(--tone,var(--accent-strong));color:var(--on-tone,var(--on-accent));box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tone,var(--accent-strong))}
 .window{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 12px}
@@ -88,7 +94,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 <button id="backToToday" class="btn back-today" type="button" hidden>Back to today</button>
 <div class="panel">
 <div id="scaleBox"></div>
-<fieldset id="symptomBox"><legend>Symptoms</legend>
+<fieldset id="symptomBox"><legend><button id="historyAll" class="name-btn legend-btn" type="button" aria-label="Symptom history">Symptoms <span aria-hidden="true">›</span></button></legend>
 <ul id="symptomRows" class="ongoing-list" aria-label="Recorded and ongoing symptoms"></ul>
 <div id="symptomChips" class="symptoms"></div>
 <form id="quickAdd" class="add-row quick-add" hidden><label class="field">Other symptom<input id="quickName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" required></label><button class="btn btn-primary" type="submit">Record</button><button id="quickCancel" class="btn" type="button">Cancel</button></form>
@@ -131,6 +137,11 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 </div></section>
 </main>
 
+<dialog id="historyDialog" class="shared-dialog history-dialog" aria-labelledby="historyTitle">
+<div class="history-head"><h2 id="historyTitle">Symptom history</h2><button id="historyClose" class="remove-btn" type="button" aria-label="Close">×</button></div>
+<p id="historyEmptyAll" class="hint" hidden>No symptoms recorded yet.</p>
+<div id="historyBody"></div>
+</dialog>
 <div id="toast" class="toast" role="status" hidden><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
 <script>
 /* app-foundation:start */

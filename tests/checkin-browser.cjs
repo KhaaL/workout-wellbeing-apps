@@ -152,6 +152,20 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await page.click('#backToToday');
     console.log('PASS History lists one row per day and opens a day to edit');
 
+    // Symptom history: a symptom's name opens its days, the Symptoms heading opens all.
+    await row('Headache').getByRole('button',{name:'Headache history'}).click();
+    assert.equal(await page.isVisible('#historyDialog'),true);assert.equal(await page.textContent('#historyTitle'),'Headache');
+    assert.deepEqual(await page.locator('#historyBody .history-score').allTextContents(),['1/5'],'one day, yesterday');
+    assert.match(await page.textContent('#historyBody .hint'),/1 day with symptoms/);
+    await page.locator('#historyBody .history-day').first().click();
+    assert.equal(await page.isVisible('#historyDialog'),false);assert.equal(await page.textContent('#todayTitle'),'Yesterday','a history row opens its day');
+    await page.click('#backToToday');
+    await page.click('#historyAll');
+    assert.deepEqual(await page.locator('#historyBody h3').allTextContents(),['Headache','Anxiety','Nausea']);
+    assert.equal(await page.locator('#historyBody .history-score',{hasText:'4/5'}).getAttribute('data-tone'),'2','scores keep their colors');
+    await fits('symptom history');await page.click('#historyClose');
+    console.log('PASS a symptom name or the Symptoms heading opens the symptom history');
+
     await nav('settings');
     await page.fill('#newItemName','Dizziness');await page.getByRole('button',{name:'Add symptom'}).click();
     assert.match(await page.textContent('#itemsStatus'),/Dizziness added to Today/);assert.equal(await page.inputValue('#newItemName'),'');
