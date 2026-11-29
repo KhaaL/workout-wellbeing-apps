@@ -16,7 +16,7 @@ const fresh=()=>({settings:C.settings(),items:C.defaults(),entries:[]});
 let n=0;const id=()=>'c'+(++n);
 // Records a value on the day a time falls on, as a tap on that day would.
 const put=(s,item,value,t)=>C.setValue(s,item,value,C.dayFor(t),t,id);
-const backup=extra=>({app:'checkin',version:3,updatedAt:5,settings:{dayStart:'04:00'},items:C.defaults(),entries:[],...extra});
+const backup=extra=>({app:'checkin',version:4,updatedAt:5,settings:{dayStart:'04:00'},items:C.defaults(),entries:[],...extra});
 
 test('defaults hold five scales and four symptoms, all on Today',()=>{
   const items=C.defaults();
@@ -115,7 +115,7 @@ test('items: add, rename, archive and restore keep names unique among active ite
 test('descriptions list scales first, then symptoms by severity',()=>{
   const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
   put(s,'nausea',1,t);put(s,'headache',4,t);put(s,'mood',2,t);put(s,'sleep-hours',4,t);
-  assert.equal(C.describe(s,s.entries[0]),'Sleep hours 6-7 h, Mood 2/5 Low, Headache 4/5, Nausea 1/5');
+  assert.equal(C.describe(s,s.entries[0]),'Sleep hours 6-7 h, Mood 2/5 Low, Headache 4/5 from 09:00, Nausea 1/5 from 09:00','a tap on today is timed');
   C.renameItem(s,'headache','Migraine');assert.match(C.describe(s,s.entries[0]),/Migraine 4\/5/,'history follows a rename');
 });
 
@@ -127,7 +127,7 @@ test('a day’s state copies the latest value of each item on that day',()=>{
   const later=t+4*3600000;put(s,'mood',4,later);put(s,'soreness',2,later);put(s,'headache',3,later);put(s,'nausea',0,later);
   put(s,'fatigue',5,at('2026-01-21T09:00:00+01:00'));
   assert.equal(C.dayText(s,'2026-01-20'),['2026-01-20','Sleep hours: 5-6 h','Sleep quality: 4/5 Good','Mood: 4/5 Good','Soreness: 2/5 Mild',
-    'Symptoms: Headache 3/5, Nausea gone','Note: Slept late'].join('\n'));
+    'Symptoms: Headache 3/5 from 12:00; Nausea peak 2/5: 08:00 2, 12:00 gone','Note: Slept late'].join('\n'));
 });
 
 test('days list latest first',()=>{
@@ -147,7 +147,8 @@ test('storage prepare rebuilds known fields only',()=>{
 });
 
 test('storage prepare refuses newer versions, other apps and broken rows',()=>{
-  assert.throws(()=>Store.prepare(backup({version:4})),/newer Check-in version/);
+  assert.throws(()=>Store.prepare(backup({version:5})),/newer Check-in version/);
+  assert.equal(Store.prepare(backup({version:3})).version,4,'version 3 data loads as version 4');
   assert.throws(()=>Store.prepare(backup({version:2})),/Not a valid Check-in backup/,'earlier versions are refused');
   assert.equal(Store.prepare(backup({entries:[{id:'a',at:1,day:'2026-01-20',values:{headache:0}}]})).entries[0].values.headache,0,'gone is a recorded value');
   assert.throws(()=>Store.prepare(backup({app:'foodlog'})),/Not a valid Check-in backup/);
@@ -199,30 +200,66 @@ test('symptom history lists recorded days latest first, per symptom or for all',
   const s=fresh();
   C.setValue(s,'headache',2,dd(10),day(10),id);C.setValue(s,'headache',0,dd(12),day(12),id);C.setValue(s,'headache',4,dd(11),day(11),id);C.setValue(s,'nausea',1,dd(11),day(11),id);
   const [one]=C.symptomHistory(s,'headache');
-  assert.deepEqual(plain(one.days),[{day:dd(12),value:0,start:null},{day:dd(11),value:4,start:null},{day:dd(10),value:2,start:null}]);assert.equal(one.present,2,'gone days do not count');
+  assert.deepEqual(plain(one.days),[{day:dd(12),value:0,count:1,start:'09:00'},{day:dd(11),value:4,count:1,start:'09:00'},{day:dd(10),value:2,count:1,start:'09:00'}]);assert.equal(one.present,2,'gone days do not count');
   assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'all symptoms with a record, in list order');
   assert.deepEqual(plain(C.symptomHistory(s,'anxiety')[0].days),[],'a symptom with no record has an empty list');
   C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'archived symptoms keep their history');
 });
 
-test('start times: set on a symptom recorded that day, cleared with its score, shown in text',()=>{
-  const s=fresh(),d=dd(10),t=day(10);
-  assert.throws(()=>C.setStart(s,'headache','14:30',d,t),/Record a score first/);
-  C.setValue(s,'headache',3,d,t,id);C.setStart(s,'headache','14:30',d,t);
-  assert.equal(C.startOf(s,'headache',d),'14:30');
-  assert.throws(()=>C.setStart(s,'headache','2pm',d,t),/HH:MM/);
-  assert.equal(C.describe(s,C.entryFor(s,d)),'Headache 3/5 from 14:30');
-  assert.match(C.dayText(s,d),/^Symptoms: Headache 3\/5 from 14:30$/m);
-  assert.equal(C.symptomHistory(s,'headache')[0].days[0].start,'14:30');
-  C.setValue(s,'headache',4,d,t,id);assert.equal(C.startOf(s,'headache',d),'14:30','a new score keeps the time');
-  C.setValue(s,'headache',0,d,t,id);assert.equal(C.startOf(s,'headache',d),null,'gone clears it');
-  C.setValue(s,'headache',2,d,t,id);C.setStart(s,'headache','08:00',d,t);C.setStart(s,'headache',null,d,t);assert.equal(C.startOf(s,'headache',d),null);
-  C.setStart(s,'headache','08:00',d,t);C.setValue(s,'headache',null,d,t,id);assert.deepEqual(plain(C.entryFor(s,d)?.times||{}),{},'removing the symptom clears it');
-  const st=Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:2},times:{headache:'07:15'}}]}));
-  assert.deepEqual(plain(st.entries[0].times),{headache:'07:15'});
-  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:0},times:{headache:'07:15'}}]})),/needs a symptom recorded/);
-  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{mood:2},times:{mood:'07:15'}}]})),/needs a symptom recorded/);
-  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:2},times:{headache:'7am'}}]})),/HH:MM/);
+const clock=(d,hhmm)=>at('2026-01-'+String(d).padStart(2,'0')+'T'+hhmm+':00+01:00');
+
+test('readings: taps on today add timed scores, a tap within 10 minutes corrects, the day reports its worst',()=>{
+  const s=fresh(),d=dd(10),tap=(v,hhmm)=>C.setValue(s,'headache',v,d,clock(10,hhmm),id),list=()=>plain(C.readingsOf(s,'headache',d));
+  tap(2,'08:10');tap(3,'08:15');
+  assert.deepEqual(list(),[{time:'08:10',value:3}],'a tap within 10 minutes corrects the latest score');
+  tap(3,'09:00');assert.equal(list().length,1,'the same score again adds nothing');
+  tap(4,'14:30');tap(0,'20:00');
+  assert.deepEqual(list(),[{time:'08:10',value:3},{time:'14:30',value:4},{time:'20:00',value:0}]);
+  assert.equal(C.entryFor(s,d).values.headache,0,'the latest score drives Gone and carry-over');
+  assert.equal(C.startOf(s,'headache',d),'08:10','the first score’s time is the start');
+  assert.equal(C.describe(s,C.entryFor(s,d)),'Headache peak 4/5: 08:10 3, 14:30 4, 20:00 gone');
+  assert.match(C.dayText(s,d),/^Symptoms: Headache peak 4\/5: 08:10 3, 14:30 4, 20:00 gone$/m);
+  assert.deepEqual(plain(C.symptomHistory(s,'headache')[0].days),[{day:d,value:4,count:3,start:'08:10'}],'history shows the worst score');
+  assert.deepEqual(names(C.ongoing(s,dd(11))),[],'gone at the end of the day ends it');
+  C.setValue(s,'headache',null,d,clock(10,'21:00'),id);assert.equal(C.entryFor(s,d),null,'× clears every score that day');
+});
+
+test('readings: earlier days change the latest score; the list edits, adds, deletes and keeps time order',()=>{
+  const s=fresh(),d=dd(10),now=clock(12,'09:00'),list=()=>plain(C.readingsOf(s,'nausea',d));
+  C.setValue(s,'nausea',2,d,now,id);assert.deepEqual(list(),[{time:null,value:2}],'an earlier day gets an untimed score');
+  C.setValue(s,'nausea',3,d,now,id);assert.deepEqual(list(),[{time:null,value:3}],'and a tap changes it');
+  C.addReading(s,'nausea',{time:'15:00',value:4},d,now,id);C.addReading(s,'nausea',{time:'09:30',value:1},d,now,id);
+  assert.deepEqual(list(),[{time:null,value:3},{time:'09:30',value:1},{time:'15:00',value:4}],'untimed first, then by time');
+  C.addReading(s,'nausea',{time:'01:30',value:2},d,now,id);
+  assert.equal(list().at(-1).time,'01:30','with the day starting at 04:00, 01:30 comes after 15:00');
+  C.updateReading(s,'nausea',1,{time:'16:00'},d,now);assert.deepEqual(list().map(r=>r.time),[null,'15:00','16:00','01:30']);
+  C.updateReading(s,'nausea',0,{time:'08:00'},d,now);assert.equal(C.startOf(s,'nausea',d),'08:00');
+  assert.throws(()=>C.updateReading(s,'nausea',0,{value:9},d,now),/Invalid value/);
+  assert.throws(()=>C.addReading(s,'nausea',{time:'2pm',value:1},d,now,id),/HH:MM/);
+  for(let i=0;i<4;i++)C.removeReading(s,'nausea',0,d,now);
+  assert.equal(C.entryFor(s,d),null,'deleting the last score removes the symptom and the empty day');
+  assert.throws(()=>C.updateReading(s,'nausea',0,{value:1},d,now),/Record a score first/);
+});
+
+test('readings: a long-press time moves the latest score with that value, or adds one',()=>{
+  const s=fresh(),d=dd(10),now=clock(10,'12:00'),list=()=>plain(C.readingsOf(s,'headache',d));
+  C.setValue(s,'headache',3,d,now,id);
+  C.timeScore(s,'headache',3,'08:00',d,now,id);assert.deepEqual(list(),[{time:'08:00',value:3}],'the same score moves its time');
+  C.timeScore(s,'headache',5,'10:15',d,now,id);assert.deepEqual(list(),[{time:'08:00',value:3},{time:'10:15',value:5}],'another score is added at that time');
+  C.timeScore(s,'anxiety',2,'07:00',dd(9),now,id);assert.deepEqual(plain(C.readingsOf(s,'anxiety',dd(9))),[{time:'07:00',value:2}],'it starts an empty day');
+});
+
+test('readings: version 3 values and start times load as single readings; bad readings are refused',()=>{
+  const v3=Store.prepare(backup({version:3,entries:[{id:'a',at:1,day:dd(10),values:{headache:2,nausea:0,mood:3},times:{headache:'07:15'}}]}));
+  assert.deepEqual(plain(v3.entries[0].readings),{headache:[{time:'07:15',value:2}],nausea:[{time:null,value:0}]});
+  assert.equal('times' in v3.entries[0],false);
+  const v4=Store.prepare(backup({entries:[{id:'a',at:1,day:dd(10),values:{headache:1},readings:{headache:[{time:'14:00',value:4},{time:'09:00',value:2}]}}]}));
+  assert.deepEqual(plain(v4.entries[0].readings.headache),[{time:'09:00',value:2},{time:'14:00',value:4}],'sorted by time');
+  assert.equal(v4.entries[0].values.headache,4,'the stored value is rebuilt from the latest reading');
+  const day10=extra=>backup({entries:[{id:'a',at:1,day:dd(10),values:{mood:3},...extra}]});
+  for(const [extra,message] of [[{readings:{mood:[{time:null,value:1}]}},/tracked symptom/],[{readings:{headache:[]}},/Invalid readings/],
+    [{readings:{headache:[{time:'9am',value:1}]}},/HH:MM/],[{readings:{headache:[{time:null,value:6}]}},/Invalid value/],[{readings:[]},/Invalid symptom readings/]])
+    assert.throws(()=>Store.prepare(day10(extra)),message,JSON.stringify(extra));
 });
 
 test('findActive matches names ignoring case; adding an archived name keeps the requested pin state',()=>{

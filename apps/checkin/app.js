@@ -94,15 +94,19 @@
         button.setAttribute('aria-pressed',String(o.value===value));
         button.setAttribute('aria-label',it.name+' '+label.toLowerCase());
         button.addEventListener('click',()=>setLevel(it,value));
-        if(value>=1){button.setAttribute('aria-description','Long-press to set when it started');onLongPress(button,()=>openStart(it,value));}
+        if(value>=1){button.setAttribute('aria-description','Long-press to set its time');onLongPress(button,()=>openTime(it,value));}
         group.append(button);
       }
       const name=el('button',{type:'button',className:'name-btn'},el('strong',{textContent:it.name}));
-      name.setAttribute('aria-label',it.name+' history');name.addEventListener('click',()=>openHistory(it.id));
-      const head=el('div',{className:'ongoing-head'},name),start=C.startOf(S(),it.id,day());
-      if(start){
-        const edit=el('button',{type:'button',className:'start-btn',textContent:'from '+start});
-        edit.setAttribute('aria-label',it.name+' started at '+start+'. Change start time');edit.addEventListener('click',()=>openStart(it,o.value));head.append(edit);
+      // Tap: history across days. Long-press: this day's scores in time order.
+      name.setAttribute('aria-label',it.name+' history');name.setAttribute('aria-description','Long-press for this day’s scores');
+      name.addEventListener('click',()=>openHistory(it.id));onLongPress(name,()=>openTimeline(it));
+      const head=el('div',{className:'ongoing-head'},name);
+      // One chip: the start time, and a count once the day holds more than one score.
+      if(o.start||o.count>1){
+        const text=o.count>1?[o.start,o.count+' scores'].filter(Boolean).join(' · '):'from '+o.start;
+        const chip=el('button',{type:'button',className:'start-btn',textContent:text});
+        chip.setAttribute('aria-label',it.name+': '+text+'. Show this day’s scores');chip.addEventListener('click',()=>openTimeline(it));head.append(chip);
       }
       if(o.value!=null){
         const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this day');
@@ -140,6 +144,7 @@
     if(document.activeElement!==$('note'))$('note').value=cur?.note||'';
     $('dayEmpty').hidden=!!cur;$('copyToday').hidden=!cur;
     $('copyToday').textContent=d===t?'Copy today’s state':'Copy this day’s state';
+    if($('timelineDialog').open)renderTimeline();
   }
   /* Long-press: a 500 ms touch or mouse hold, or the context menu (right-click,
      Android long-press, the keyboard menu key). The click that ends a hold is
@@ -153,28 +158,57 @@
     node.addEventListener('contextmenu',event=>{event.preventDefault();fire();setTimeout(()=>{fired=false;},0);});
     node.addEventListener('click',event=>{if(fired){event.stopImmediatePropagation();event.preventDefault();fired=false;}},true);
   }
-  /* Start time: a long-press on a score records that score, then asks when the
-     symptom started on the day on screen. Save validates the time; Remove clears it. */
-  let startItem=null;
-  function openStart(it,value){
-    if(value>=1&&valueOf(it)!==value)change(record(it,value),it.name+': '+C.label(it,value)+'.');
-    if(!(valueOf(it)>=1))return;
-    startItem=it;const d=day(),current=C.startOf(S(),it.id,d);
-    $('startTitle').textContent=it.name+' started at';$('startDay').textContent=dayName(d)+' · '+C.label(it,valueOf(it));
-    $('startTime').value=current||C.localTime(new Date());$('startRemove').hidden=!current;$('startStatus').textContent='';
-    // The score's Undo toast moves into the dialog, so it stays visible above the backdrop.
+  /* Long-press on a score: pick the time of that score. When the latest
+     reading already has the score, its time moves; otherwise a new reading is
+     added at the chosen time. Nothing is recorded until Save. */
+  let timeItem=null,timeValue=0;
+  function openTime(it,value){
+    timeItem=it;timeValue=value;const d=day(),last=C.readingsOf(S(),it.id,d).at(-1);
+    $('startTitle').textContent=it.name+' '+C.label(it,value)+' at';$('startDay').textContent=dayName(d);
+    $('startTime').value=(last?.value===value&&last.time)||C.localTime(new Date());
     $('startDialog').showModal();if(!$('toast').hidden)$('startDialog').append($('toast'));$('startTime').focus();
   }
   $('startForm').addEventListener('submit',event=>{
     event.preventDefault();if(!$('startForm').reportValidity())return;
-    const it=startItem,time=$('startTime').value,d=day();
-    $('startDialog').close();change(now=>C.setStart(S(),it.id,time,d,now),it.name+' started at '+time+'.');
-  });
-  $('startRemove').addEventListener('click',()=>{
-    const it=startItem,d=day();$('startDialog').close();
-    change(now=>C.setStart(S(),it.id,null,d,now),it.name+' start time removed.');
+    const it=timeItem,value=timeValue,time=$('startTime').value,d=day();
+    $('startDialog').close();change(now=>C.timeScore(S(),it.id,value,time,d,now,()=>newId('c-')),it.name+' '+C.label(it,value)+' at '+time+'.');
   });
   $('startCancel').addEventListener('click',()=>$('startDialog').close());
+
+  /* Timeline: long-press on a symptom's name lists that day's scores in time
+     order. Each time and score saves on change; × deletes a score; Add score
+     takes a time and a score. */
+  let timelineItem=null;
+  const scoreSelect=(value,label)=>{
+    const select=el('select',{},...C.LEVELS.map((text,v)=>el('option',{value:String(v),textContent:v===0?'Gone':v+'/'+C.SCORES,selected:v===value})));
+    select.setAttribute('aria-label',label);return select;
+  };
+  function openTimeline(it){
+    timelineItem=it;renderTimeline();
+    if(!$('timelineDialog').open)$('timelineDialog').showModal();
+  }
+  function renderTimeline(){
+    const it=timelineItem,d=day(),list=C.readingsOf(S(),it.id,d);
+    $('timelineTitle').textContent=it.name+' · '+dayName(d);
+    $('timelineEmpty').hidden=!!list.length;
+    $('timelineList').replaceChildren(...list.map((r,index)=>{
+      const n=index+1,time=el('input',{type:'time',value:r.time||''});time.setAttribute('aria-label','Time of score '+n);
+      time.addEventListener('change',()=>{if(time.value)change(now=>C.updateReading(S(),it.id,index,{time:time.value},d,now),it.name+': time changed to '+time.value+'.');});
+      const score=toned(scoreSelect(r.value,'Score '+n),it,r.value);
+      score.addEventListener('change',()=>{const v=+score.value;change(now=>C.updateReading(S(),it.id,index,{value:v},d,now),it.name+': score changed to '+C.label(it,v)+'.');});
+      const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Delete score '+n);
+      remove.addEventListener('click',()=>change(now=>C.removeReading(S(),it.id,index,d,now),it.name+': score deleted.'));
+      return el('li',{className:'timeline-row'},time,score,remove);
+    }));
+    $('timelineTime').value=d===today()?C.localTime(new Date()):'';
+    $('timelineScore').replaceWith(Object.assign(scoreSelect(list.at(-1)?.value??1,'Score to add'),{id:'timelineScore'}));
+  }
+  $('timelineAdd').addEventListener('submit',event=>{
+    event.preventDefault();if(!$('timelineAdd').reportValidity())return;
+    const it=timelineItem,time=$('timelineTime').value,value=+$('timelineScore').value,d=day();
+    change(now=>C.addReading(S(),it.id,{time,value},d,now,()=>newId('c-')),it.name+' '+C.label(it,value)+' at '+time+' added.');
+  });
+  $('timelineClose').addEventListener('click',()=>$('timelineDialog').close());
 
   /* Symptom history: a symptom's name opens its days; the Symptoms heading
      opens every symptom. A row opens its day on Today to edit. */
@@ -186,8 +220,9 @@
       const count=g.days.length?plural(g.present,'day')+' with symptoms'+(g.days.length>g.present?' · '+plural(g.days.length-g.present,'day')+' marked gone':''):'No days recorded yet.';
       const list=el('ul',{className:'history-days'},...g.days.map(d=>{
         const score=toned(el('span',{className:'history-score',textContent:d.value===0?'Gone':d.value+'/'+C.SCORES}),g.item,d.value);
-        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)+(d.start?' · from '+d.start:'')}),score);
-        open.setAttribute('aria-label',g.item.name+' '+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
+        const detail=[d.start?'from '+d.start:'',d.count>1?d.count+' scores':''].filter(Boolean).join(' · ');
+        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)+(detail?' · '+detail:'')}),score);
+        open.setAttribute('aria-label',g.item.name+(d.count>1?' peak ':' ')+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
         open.addEventListener('click',()=>{dialog.close();showDay(d.day);});
         return el('li',{},open);
       }));

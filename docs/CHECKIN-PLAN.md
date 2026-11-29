@@ -189,6 +189,11 @@ The list matches the files the Foodlog commit (`f339907`) touched.
    Symptom history opens from a symptom's name or the Symptoms heading. A
    long-press on a symptom score sets its start time that day (`times` on the
    day's check-in, "HH:MM" per symptom recorded at 1 or worse).
+   Scores through the day (data version 4): symptoms keep timed readings per
+   day, replacing `times`. A tap on today adds a reading (a tap within 10
+   minutes corrects it), a long-press on a score picks its time, and a
+   long-press on a symptom's name lists the day's readings. The day reports
+   its worst reading; the latest drives Gone and carry-over.
 2. Usable daily: number and tag items, More… sheet, edit and remove a
    check-in, earlier days, a 7 versus 28 day comparison in History, CSV and
    JSON export.
