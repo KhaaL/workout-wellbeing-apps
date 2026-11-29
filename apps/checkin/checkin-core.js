@@ -75,7 +75,17 @@ const CheckinCore = (() => {
     }
     const note = text(raw.note, 1000, 'Note');
     if (!Object.keys(values).length && !note) fail('A check-in holds no values.');
-    return {id:raw.id, at:raw.at, day:raw.day, values, note};
+    // Start times: "HH:MM" per symptom recorded at 1 or worse that day.
+    const times = {};
+    if (raw.times != null){
+      if (typeof raw.times !== 'object' || Array.isArray(raw.times)) fail('Invalid symptom start times.');
+      for (const [id, time] of Object.entries(raw.times)){
+        if (!(values[id] >= 1) || items.get(id).kind !== 'symptom') fail('A start time needs a symptom recorded that day.');
+        if (typeof time !== 'string' || !TIME.test(time)) fail('Start times must be HH:MM.');
+        times[id] = time;
+      }
+    }
+    return {id:raw.id, at:raw.at, day:raw.day, values, times, note};
   }
 
   // Rebuilds state from known fields only, so stray fields never reach storage.
@@ -101,7 +111,8 @@ const CheckinCore = (() => {
     }).sort((a, b) => a.at - b.at).forEach(e => {
       const kept = byDay.get(e.day);
       if (!kept){ byDay.set(e.day, e); return; }
-      Object.assign(kept.values, e.values);
+      Object.assign(kept.values, e.values);Object.assign(kept.times, e.times);
+      for (const id of Object.keys(kept.times)) if (!(kept.values[id] >= 1)) delete kept.times[id];
       kept.note = [kept.note, e.note].filter(Boolean).join('\n').slice(0, 1000);
       kept.at = e.at;
     });
@@ -147,7 +158,7 @@ const CheckinCore = (() => {
     let e = entryFor(s, day);
     if (e) return e;
     if (s.entries.length >= LIMITS.entries) fail('The log holds the maximum of ' + LIMITS.entries + ' check-ins.');
-    e = {id:newId(), at:now, day, values:{}, note:''};
+    e = {id:newId(), at:now, day, values:{}, times:{}, note:''};
     const index = s.entries.findIndex(x => x.day > day);
     s.entries.splice(index < 0 ? s.entries.length : index, 0, e);
     return e;
@@ -161,9 +172,21 @@ const CheckinCore = (() => {
     if (value == null && !entryFor(s, day)) return null;
     const e = open(s, day, now, newId);
     if (value == null) delete e.values[itemId]; else e.values[itemId] = value;
+    if (!(value >= 1)) delete e.times[itemId];
     e.at = now;
     return prune(s, e);
   }
+  // Sets or clears when a symptom started on a day. The symptom must be
+  // recorded at 1 or worse that day.
+  function setStart(s, itemId, time, day, now){
+    const e = entryFor(s, day);
+    if (!(e?.values[itemId] >= 1)) fail('Record a score first.');
+    if (time == null || time === ''){ delete e.times[itemId]; e.at = now; return e; }
+    if (typeof time !== 'string' || !TIME.test(time)) fail('Enter a time as HH:MM.');
+    e.times[itemId] = time;e.at = now;
+    return e;
+  }
+  const startOf = (s, itemId, day) => entryFor(s, day)?.times[itemId] || null;
   function setNote(s, note, day, now, newId){
     const clean = text(note, 1000, 'Note');
     if (!clean && !entryFor(s, day)) return null;
@@ -205,7 +228,7 @@ const CheckinCore = (() => {
     const out = [];
     for (const it of s.items){
       if (it.kind !== 'symptom' || (itemId && it.id !== itemId)) continue;
-      const days = s.entries.filter(e => it.id in e.values).map(e => ({day:e.day, value:e.values[it.id]})).reverse();
+      const days = s.entries.filter(e => it.id in e.values).map(e => ({day:e.day, value:e.values[it.id], start:e.times[it.id] || null})).reverse();
       if (days.length || itemId) out.push({item:it, days, present:days.filter(d => d.value >= 1).length});
     }
     return out;
@@ -257,7 +280,7 @@ const CheckinCore = (() => {
     const rank = it => ({scale:0, symptom:1, number:2, tag:3})[it.kind];
     return s.items.filter(it => it.id in e.values)
       .sort((a, b) => rank(a) - rank(b) || (a.kind === 'symptom' ? e.values[b.id] - e.values[a.id] : 0) || s.items.indexOf(a) - s.items.indexOf(b))
-      .map(it => ({item:it, value:e.values[it.id], text:(it.name + ' ' + label(it, e.values[it.id])).trim()}));
+      .map(it => ({item:it, value:e.values[it.id], text:(it.name + ' ' + label(it, e.values[it.id]) + (e.times?.[it.id] ? ' from ' + e.times[it.id] : '')).trim()}));
   }
   const describe = (s, e) => parts(s, e).map(p => p.text).join(', ');
   const days = s => s.entries.map(e => e.day).reverse();
@@ -265,18 +288,18 @@ const CheckinCore = (() => {
   /* A day's state as plain text to paste elsewhere. Items not recorded that day are left out. */
   function dayState(s, day){
     const e = entryFor(s, day), latest = new Map(Object.entries(e?.values || {})), notes = e?.note ? [e.note] : [];
-    const recorded = kind => s.items.filter(it => it.kind === kind && latest.has(it.id)).map(it => ({item:it, value:latest.get(it.id)}));
+    const recorded = kind => s.items.filter(it => it.kind === kind && latest.has(it.id)).map(it => ({item:it, value:latest.get(it.id), start:e.times[it.id] || null}));
     const symptoms = recorded('symptom').sort((a, b) => b.value - a.value);
     return {day, scales:recorded('scale'), symptoms, notes};
   }
   function dayText(s, day){
     const st = dayState(s, day), lines = [day];
     for (const {item:it, value} of st.scales) lines.push(it.name + ': ' + label(it, value));
-    if (st.symptoms.length) lines.push('Symptoms: ' + st.symptoms.map(({item:it, value}) => it.name + ' ' + label(it, value)).join(', '));
+    if (st.symptoms.length) lines.push('Symptoms: ' + st.symptoms.map(({item:it, value, start}) => it.name + ' ' + label(it, value) + (start ? ' from ' + start : '')).join(', '));
     for (const note of st.notes) lines.push('Note: ' + note.replace(/\s+/g, ' '));
     return lines.join('\n');
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
+    entryFor, setValue, setStart, startOf, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
 })();

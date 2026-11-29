@@ -93,11 +93,17 @@
         const button=toned(el('button',{type:'button',className:'level-btn',textContent:label}),it,value);button.dataset.value=String(value);
         button.setAttribute('aria-pressed',String(o.value===value));
         button.setAttribute('aria-label',it.name+' '+label.toLowerCase());
-        button.addEventListener('click',()=>setLevel(it,value));group.append(button);
+        button.addEventListener('click',()=>setLevel(it,value));
+        if(value>=1){button.setAttribute('aria-description','Long-press to set when it started');onLongPress(button,()=>openStart(it,value));}
+        group.append(button);
       }
       const name=el('button',{type:'button',className:'name-btn'},el('strong',{textContent:it.name}));
       name.setAttribute('aria-label',it.name+' history');name.addEventListener('click',()=>openHistory(it.id));
-      const head=el('div',{className:'ongoing-head'},name);
+      const head=el('div',{className:'ongoing-head'},name),start=C.startOf(S(),it.id,day());
+      if(start){
+        const edit=el('button',{type:'button',className:'start-btn',textContent:'from '+start});
+        edit.setAttribute('aria-label',it.name+' started at '+start+'. Change start time');edit.addEventListener('click',()=>openStart(it,o.value));head.append(edit);
+      }
       if(o.value!=null){
         const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this day');
         remove.addEventListener('click',()=>removeSymptom(it));head.append(remove);
@@ -135,6 +141,41 @@
     $('dayEmpty').hidden=!!cur;$('copyToday').hidden=!cur;
     $('copyToday').textContent=d===t?'Copy today’s state':'Copy this day’s state';
   }
+  /* Long-press: a 500 ms touch or mouse hold, or the context menu (right-click,
+     Android long-press, the keyboard menu key). The click that ends a hold is
+     swallowed, so a long-press never also changes the score twice. */
+  function onLongPress(node,run){
+    let timer=0,fired=false;
+    const fire=()=>{if(fired)return;fired=true;clearTimeout(timer);run();};
+    const cancel=()=>clearTimeout(timer);
+    node.addEventListener('pointerdown',event=>{if(event.button>0)return;fired=false;clearTimeout(timer);timer=setTimeout(fire,500);});
+    for(const type of ['pointerup','pointerleave','pointercancel'])node.addEventListener(type,cancel);
+    node.addEventListener('contextmenu',event=>{event.preventDefault();fire();setTimeout(()=>{fired=false;},0);});
+    node.addEventListener('click',event=>{if(fired){event.stopImmediatePropagation();event.preventDefault();fired=false;}},true);
+  }
+  /* Start time: a long-press on a score records that score, then asks when the
+     symptom started on the day on screen. Save validates the time; Remove clears it. */
+  let startItem=null;
+  function openStart(it,value){
+    if(value>=1&&valueOf(it)!==value)change(record(it,value),it.name+': '+C.label(it,value)+'.');
+    if(!(valueOf(it)>=1))return;
+    startItem=it;const d=day(),current=C.startOf(S(),it.id,d);
+    $('startTitle').textContent=it.name+' started at';$('startDay').textContent=dayName(d)+' · '+C.label(it,valueOf(it));
+    $('startTime').value=current||C.localTime(new Date());$('startRemove').hidden=!current;$('startStatus').textContent='';
+    // The score's Undo toast moves into the dialog, so it stays visible above the backdrop.
+    $('startDialog').showModal();if(!$('toast').hidden)$('startDialog').append($('toast'));$('startTime').focus();
+  }
+  $('startForm').addEventListener('submit',event=>{
+    event.preventDefault();if(!$('startForm').reportValidity())return;
+    const it=startItem,time=$('startTime').value,d=day();
+    $('startDialog').close();change(now=>C.setStart(S(),it.id,time,d,now),it.name+' started at '+time+'.');
+  });
+  $('startRemove').addEventListener('click',()=>{
+    const it=startItem,d=day();$('startDialog').close();
+    change(now=>C.setStart(S(),it.id,null,d,now),it.name+' start time removed.');
+  });
+  $('startCancel').addEventListener('click',()=>$('startDialog').close());
+
   /* Symptom history: a symptom's name opens its days; the Symptoms heading
      opens every symptom. A row opens its day on Today to edit. */
   function openHistory(itemId){
@@ -145,7 +186,7 @@
       const count=g.days.length?plural(g.present,'day')+' with symptoms'+(g.days.length>g.present?' · '+plural(g.days.length-g.present,'day')+' marked gone':''):'No days recorded yet.';
       const list=el('ul',{className:'history-days'},...g.days.map(d=>{
         const score=toned(el('span',{className:'history-score',textContent:d.value===0?'Gone':d.value+'/'+C.SCORES}),g.item,d.value);
-        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)}),score);
+        const open=el('button',{type:'button',className:'history-day'},el('span',{textContent:shortDate(d.day)+(d.start?' · from '+d.start:'')}),score);
         open.setAttribute('aria-label',g.item.name+' '+C.label(g.item,d.value)+', '+longDate(d.day)+'. Open this day');
         open.addEventListener('click',()=>{dialog.close();showDay(d.day);});
         return el('li',{},open);

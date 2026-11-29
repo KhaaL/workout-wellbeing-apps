@@ -199,10 +199,30 @@ test('symptom history lists recorded days latest first, per symptom or for all',
   const s=fresh();
   C.setValue(s,'headache',2,dd(10),day(10),id);C.setValue(s,'headache',0,dd(12),day(12),id);C.setValue(s,'headache',4,dd(11),day(11),id);C.setValue(s,'nausea',1,dd(11),day(11),id);
   const [one]=C.symptomHistory(s,'headache');
-  assert.deepEqual(plain(one.days),[{day:dd(12),value:0},{day:dd(11),value:4},{day:dd(10),value:2}]);assert.equal(one.present,2,'gone days do not count');
+  assert.deepEqual(plain(one.days),[{day:dd(12),value:0,start:null},{day:dd(11),value:4,start:null},{day:dd(10),value:2,start:null}]);assert.equal(one.present,2,'gone days do not count');
   assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'all symptoms with a record, in list order');
   assert.deepEqual(plain(C.symptomHistory(s,'anxiety')[0].days),[],'a symptom with no record has an empty list');
   C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.symptomHistory(s)),['Headache','Nausea'],'archived symptoms keep their history');
+});
+
+test('start times: set on a symptom recorded that day, cleared with its score, shown in text',()=>{
+  const s=fresh(),d=dd(10),t=day(10);
+  assert.throws(()=>C.setStart(s,'headache','14:30',d,t),/Record a score first/);
+  C.setValue(s,'headache',3,d,t,id);C.setStart(s,'headache','14:30',d,t);
+  assert.equal(C.startOf(s,'headache',d),'14:30');
+  assert.throws(()=>C.setStart(s,'headache','2pm',d,t),/HH:MM/);
+  assert.equal(C.describe(s,C.entryFor(s,d)),'Headache 3/5 from 14:30');
+  assert.match(C.dayText(s,d),/^Symptoms: Headache 3\/5 from 14:30$/m);
+  assert.equal(C.symptomHistory(s,'headache')[0].days[0].start,'14:30');
+  C.setValue(s,'headache',4,d,t,id);assert.equal(C.startOf(s,'headache',d),'14:30','a new score keeps the time');
+  C.setValue(s,'headache',0,d,t,id);assert.equal(C.startOf(s,'headache',d),null,'gone clears it');
+  C.setValue(s,'headache',2,d,t,id);C.setStart(s,'headache','08:00',d,t);C.setStart(s,'headache',null,d,t);assert.equal(C.startOf(s,'headache',d),null);
+  C.setStart(s,'headache','08:00',d,t);C.setValue(s,'headache',null,d,t,id);assert.deepEqual(plain(C.entryFor(s,d)?.times||{}),{},'removing the symptom clears it');
+  const st=Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:2},times:{headache:'07:15'}}]}));
+  assert.deepEqual(plain(st.entries[0].times),{headache:'07:15'});
+  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:0},times:{headache:'07:15'}}]})),/needs a symptom recorded/);
+  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{mood:2},times:{mood:'07:15'}}]})),/needs a symptom recorded/);
+  assert.throws(()=>Store.prepare(backup({entries:[{id:'a',at:1,day:d,values:{headache:2},times:{headache:'7am'}}]})),/HH:MM/);
 });
 
 test('findActive matches names ignoring case; adding an archived name keeps the requested pin state',()=>{

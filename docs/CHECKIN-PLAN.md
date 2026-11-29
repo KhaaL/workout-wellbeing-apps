@@ -186,6 +186,9 @@ The list matches the files the Foodlog commit (`f339907`) touched.
    One check-in per day: the merge window and its setting are gone. Today has
    a day pager (‹, ›, Back to today) and History rows open a day to edit.
    Ongoing symptom rows show no earlier score or date.
+   Symptom history opens from a symptom's name or the Symptoms heading. A
+   long-press on a symptom score sets its start time that day (`times` on the
+   day's check-in, "HH:MM" per symptom recorded at 1 or worse).
 2. Usable daily: number and tag items, More… sheet, edit and remove a
    check-in, earlier days, a 7 versus 28 day comparison in History, CSV and
    JSON export.

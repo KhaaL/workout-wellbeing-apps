@@ -152,6 +152,29 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await page.click('#backToToday');
     console.log('PASS History lists one row per day and opens a day to edit');
 
+    // Start time: a long-press on a score records it and asks when the symptom started.
+    const hold=async locator=>{await locator.scrollIntoViewIfNeeded();await page.evaluate(()=>{document.getElementById('toast').hidden=true;});const box=await locator.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.clock.runFor(600);await page.mouse.up();};
+    await hold(level('Anxiety','4'));
+    assert.equal(await page.isVisible('#startDialog'),true,'a 500 ms hold opens the start time');
+    assert.equal(await page.textContent('#startTitle'),'Anxiety started at');assert.match(await page.textContent('#startDay'),/Today · 4\/5/);
+    assert.equal((await summary('2026-01-21')).values.anxiety,4,'the held score is recorded once');
+    await page.fill('#startTime','14:30');await page.click('#startForm button[type=submit]');
+    assert.equal(await page.isVisible('#startDialog'),false);
+    assert.deepEqual((await summary('2026-01-21')).times,{anxiety:'14:30'});
+    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'from 14:30','the row shows the time only once set');
+    assert.equal(await row('Headache').locator('.start-btn').count(),0);
+    await level('Anxiety','3').click();assert.equal((await summary('2026-01-21')).values.anxiety,3,'a plain tap still only sets the score');
+    assert.equal(await page.isVisible('#startDialog'),false);
+    await level('Anxiety','3').click({button:'right'});
+    assert.equal(await page.isVisible('#startDialog'),true,'the context menu opens it too');assert.equal(await page.inputValue('#startTime'),'14:30');
+    await page.click('#startRemove');assert.deepEqual((await summary('2026-01-21')).times,{},'Remove clears it');
+    await page.click('#toastAction');assert.deepEqual((await summary('2026-01-21')).times,{anxiety:'14:30'},'Undo restores it');
+    await row('Anxiety').locator('.start-btn').click();assert.equal(await page.isVisible('#startDialog'),true,'the time opens the editor');
+    await page.click('#startCancel');
+    await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Symptoms: .*Anxiety 3\/5 from 14:30/m);
+    console.log('PASS a long-press on a score sets the symptom start time, shown only once set');
+
     // Symptom history: a symptom's name opens its days, the Symptoms heading opens all.
     await row('Headache').getByRole('button',{name:'Headache history'}).click();
     assert.equal(await page.isVisible('#historyDialog'),true);assert.equal(await page.textContent('#historyTitle'),'Headache');

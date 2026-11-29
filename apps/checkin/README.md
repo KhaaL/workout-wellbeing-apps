@@ -68,6 +68,14 @@ Symptoms: Headache 3/5
 Note: Slept 5 hours
 ```
 
+## Symptom start time
+
+Long-press a symptom's score (or right-click it) to record that score and set
+when the symptom started that day. The row then shows "from 14:30"; tap it to
+change or remove the time. Rows without a time look as before. Marking the
+symptom gone or removing it clears the time. The copied day and the symptom
+history include it.
+
 ## Symptom history
 
 Tap a symptom's name to list every day it was recorded, latest first, with
