@@ -6,7 +6,7 @@
    adjacent readings at most 5 seconds apart fill 5-second bins of active time. */
 const PowerCore = (() => {
   const FITNESS_MACHINE = 0x1826, INDOOR_BIKE_DATA = 0x2AD2, CYCLING_POWER = 0x1818, CYCLING_POWER_MEASUREMENT = 0x2A63;
-  const FRESH_MS = 5000, MAX_GAP_MS = 5000, MAX_WATTS = 2500, MAX_RPM = 250;
+  const FRESH_MS = 5000, MAX_GAP_MS = 5000, MAX_WATTS = 2500, MAX_RPM = 250, CRANK_STALE_MS = 3000;
   const watts = n => Number.isFinite(n) && n >= 0 && n <= MAX_WATTS ? n : null;
   const rpm = n => Number.isFinite(n) && n >= 0 && n <= MAX_RPM ? Math.round(n * 10) / 10 : null;
   // Fields in Indoor Bike Data order; bit 0 set means instantaneous speed is absent.
@@ -25,10 +25,12 @@ const PowerCore = (() => {
     if (power === null && cadence === null) return null;
     return {watts:power === null ? null : watts(power), cadence:cadence === null ? null : rpm(cadence), valid:true};
   }
-  function parseCyclingPower(value, previous) {
+  // now (ms, optional) dates crank events: with no new event for CRANK_STALE_MS
+  // the rider has stopped, so cadence reads 0 instead of holding the last value.
+  function parseCyclingPower(value, previous, now) {
     if (!value || typeof value.getUint16 !== 'function' || value.byteLength < 4) return null;
     const flags = value.getUint16(0, true), power = value.getInt16(2, true);
-    let offset = 4, crank = null, cadence = null;
+    let offset = 4, crank = null, cadence = null, crankAt = null;
     const skip = n => { offset += n; return offset <= value.byteLength; };
     if (flags & 1 && !skip(1)) return null;
     if (flags & 4 && !skip(2)) return null;
@@ -37,13 +39,16 @@ const PowerCore = (() => {
       if (!skip(4)) return null;
       crank = {revs:value.getUint16(offset - 4, true), time:value.getUint16(offset - 2, true)};
       const last = previous?.crank;
+      crankAt = now ?? null;
       if (last) {
         const revs = (crank.revs - last.revs + 65536) % 65536, ticks = (crank.time - last.time + 65536) % 65536;
-        // No new crank event since the last packet: keep the last cadence.
-        cadence = ticks > 0 && revs < 20 ? rpm(revs * 60 * 1024 / ticks) : ticks === 0 ? previous.cadence ?? null : null;
+        // No new crank event since the last packet: keep the last cadence, until it goes stale.
+        if (ticks === 0) crankAt = previous.crankAt ?? crankAt;
+        const stale = ticks === 0 && Number.isFinite(now) && Number.isFinite(crankAt) && now - crankAt > CRANK_STALE_MS;
+        cadence = stale ? 0 : ticks > 0 && revs < 20 ? rpm(revs * 60 * 1024 / ticks) : ticks === 0 ? previous.cadence ?? null : null;
       }
     }
-    return {watts:watts(power), cadence, crank, valid:true};
+    return {watts:watts(power), cadence, crank, crankAt, valid:true};
   }
   const fresh = (reading, now) => Boolean(reading?.valid && Number.isFinite(reading.at) && now >= reading.at && now - reading.at <= FRESH_MS);
   const createStats = () => ({version:1, measuredMs:0, samples:0, last:null, watts:BikeTrace.create(), rpm:BikeTrace.create()});

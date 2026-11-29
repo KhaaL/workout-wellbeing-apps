@@ -305,7 +305,8 @@
     updates=WorkoutUpdates.create({workerUrl:'service-worker.js',isActive:()=>!!active(),flush:()=>checkpoint(),onChange:state=>{if(updates)WorkoutUpdates.render($('updatesPanel'),updates,state);}});
     WorkoutUpdates.render($('updatesPanel'),updates);
   }
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){checkpoint();releaseWake();}else{renderTimer();requestWake();storage.remote.remoteStartupSync();}});
+  // Android suspends page audio during calls and app switches; primeAudio resumes it, or says sound is unavailable.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){checkpoint();releaseWake();}else{renderTimer();requestWake();primeAudio();storage.remote.remoteStartupSync();}});
   window.addEventListener('pagehide',()=>{checkpoint();releaseWake();});
   window.addEventListener('pageshow',()=>{renderTimer();requestWake();});
   window.addEventListener('online',()=>storage.remote.remoteStartupSync());

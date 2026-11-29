@@ -62,15 +62,10 @@ jobs:
         run: npm run test:s3-cors
       - name: Build the site and test storage
         run: npm test
-      - name: Regression suite
-        run: node apps/liftlog/tests/regression.cjs
-      # runs even when the regression suite failed, so one red run reports both
-      - name: Security suite
-        if: ${{ !cancelled() }}
-        run: node apps/liftlog/tests/security.cjs
-      - name: Local recovery browser suite
-        if: ${{ !cancelled() }}
-        run: node apps/liftlog/tests/recovery.cjs
+      # Every Liftlog browser suite: regression, security and recovery first,
+      # then the workout-flow suites (about a minute in total).
+      - name: Liftlog browser suites
+        run: npm run test:liftlog-browser
       - name: Bike Cardio browser suite
         if: ${{ !cancelled() }}
         run: npm run test:bike-browser

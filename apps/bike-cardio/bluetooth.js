@@ -18,9 +18,12 @@ class SensorConnection {
     let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=this.env.setTimeout(()=>{const error=new Error('Bluetooth connection timed out');error.name='TimeoutError';reject(error);},12000);})]);}
     finally{this.env.clearTimeout(timer);}
   }
+  // Three tries (1, 2, 4 s) when idle. During a ride (env.keepTrying) retries
+  // continue, every 30 s at most, so a long dropout does not end recording.
   scheduleRetry() {
-    if(this.manual || !this.device || this.retryTimer!==null || this.attempts>=3 || !this.env.visible())return;
-    const delay=1000*2**this.attempts++;
+    if(this.manual || !this.device || this.retryTimer!==null || !this.env.visible())return;
+    if(this.attempts>=3&&!this.env.keepTrying?.())return;
+    const delay=Math.min(30000,1000*2**this.attempts++);
     this.retryTimer=this.env.setTimeout(()=>{this.retryTimer=null;if(!this.manual && this.env.visible())this.connect(true);},delay);
     this.emit();
   }
@@ -50,7 +53,7 @@ class SensorConnection {
       const {characteristic,parse}=found;this.characteristic=characteristic;let previous=null;
       this.onPacket=event=>{
         if(token!==this.generation || !device.gatt.connected)return;
-        const parsed=parse(event.target.value,previous);if(parsed)previous=parsed;
+        const parsed=parse(event.target.value,previous,this.now());if(parsed)previous=parsed;
         this.reading=parsed?{...parsed,at:this.now()}:null;
         this.error=parsed?this.profile.status(parsed):'Unreadable sensor packet. Waiting for a fresh reading.';
         this.env.onMeasurement?.(this.reading);this.emit();

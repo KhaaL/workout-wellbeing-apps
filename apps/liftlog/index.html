@@ -1496,12 +1496,15 @@ function fmtDuration(ms){
   if (m < 60) return m + ' min';
   return Math.floor(m/60) + ' h ' + String(m%60).padStart(2,'0') + ' min';
 }
-function fmtDate(ts){
-  return new Date(ts).toLocaleDateString(undefined,{ weekday:'short', month:'short', day:'numeric' });
-}
+/* One formatter each: toLocaleString builds a new Intl formatter per call,
+   which dominated History renders. Same output as before. */
+const DATE_FMT = new Intl.DateTimeFormat(undefined,{ weekday:'short', month:'short', day:'numeric' });
+const SHORT_DATE_FMT = new Intl.DateTimeFormat(undefined,{ month:'short', day:'numeric' });
+const NUM_FMT = new Intl.NumberFormat(undefined,{ maximumFractionDigits:2 });
+function fmtDate(ts){ return DATE_FMT.format(new Date(ts)); }
 function fmtNum(n){
   if (n == null || isNaN(n)) return '–';
-  return Number(n).toLocaleString(undefined,{ maximumFractionDigits:2 });
+  return NUM_FMT.format(Number(n));
 }
 function unitLabel(){ return state.settings.unit === 'lb' ? 'lb' : 'kg'; }
 /* "3 sets" / "1 set" without an if at every call site */
@@ -3090,6 +3093,8 @@ function pauseAllTimers(){
    from the configured length. */
 function addThirty(){
   if(workoutHandoff.held())return;
+  /* remaining is only updated while paused; a running clock counts from endsAt */
+  if (timer.running) timer.remaining = timerLeft(timer);
   timer.remaining += 30;
   timer.total = Math.max(timer.total, timer.remaining);
   if (timer.running){
@@ -4136,7 +4141,9 @@ function setUndoTarget(w,ex,set){return {kind:'set',workout:w.id,exerciseId:ex.e
 function trackChange(target,label,change,coalesce=false){
   if(!target)return change();
   const before=WorkoutStorage.copy(readUndoTarget(target));const result=change();
-  if(flushSave())recentChanges.record({target,before,after:WorkoutStorage.copy(readUndoTarget(target)),label,deleted:readUndoTarget(target)===null,coalesce});
+  /* Typing (coalesce) leaves the write to the 300 ms debounced save its binder
+     queues; flushing on every keystroke rewrote the whole state each digit. */
+  if(coalesce ? !localStore.failed : flushSave())recentChanges.record({target,before,after:WorkoutStorage.copy(readUndoTarget(target)),label,deleted:readUndoTarget(target)===null,coalesce});
   return result;
 }
 function deleteRecoverableSet(w,ex,set){
@@ -5295,7 +5302,7 @@ function nextLoadFor({ cue, ex, item }){
   return { last:sign + fmtNum(load.last) + ' ' + (load.kind === 'bw' ? load.unit : exerciseLoadLabel(ex)),
     next:sign + fmtNum(load.next) + ' ' + load.unit, reps, planned };
 }
-function fmtShortDate(ts){ return new Date(ts).toLocaleDateString(undefined, { month:'short', day:'numeric' }); }
+function fmtShortDate(ts){ return SHORT_DATE_FMT.format(new Date(ts)); }
 /* One row per movement whose target was met: when, what was lifted, and what
    to put on the stack next time. What can be done about a result — look at
    it, hide it, stop suggesting — is behind the row's ⋯, since it is
