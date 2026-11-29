@@ -27,7 +27,7 @@ serves as a pattern source for baseline comparison only.
 | File | Role |
 |---|---|
 | `apps/checkin/index.html` | Markup, marker pairs for shared code, one h1 per view |
-| `apps/checkin/checkin-core.js` | Pure functions: schema, validation, day keys, merge window, summaries, export. No DOM |
+| `apps/checkin/checkin-core.js` | Pure functions: schema, validation, day keys, one check-in per day, summaries, export. No DOM |
 | `apps/checkin/storage-adapter.js` | `CheckinStorage.create()`: `prepare`, seed, `createLocal`, `createRemote`, `restore` |
 | `apps/checkin/app.js` | Shell, views, events, Settings composition |
 | `apps/checkin/service-worker.js` | Copy of Foodlog's 16-line worker with the update-worker marker |
@@ -39,7 +39,7 @@ serves as a pattern source for baseline comparison only.
 ```js
 {
   app: 'checkin', version: 1, updatedAt,
-  settings: { dayStart: '04:00', mergeMinutes: 30 },
+  settings: { dayStart: '04:00' },
   items: [ // what can be tracked; user-defined, seeded with a small default set
     { id, kind: 'mood'|'symptom'|'number'|'tag', name, pinned, order, archived,
       unit?, min?, max?, step? }       // number items only
@@ -81,9 +81,8 @@ Sleep    [ − 7.5 h + ]                     <- number items use shared steppers
 Today: 09:12 mood 3, headache mild · 21:40 mood 4
 ```
 
-- Merge window: taps within `mergeMinutes` (default 30) of the latest
-  check-in edit that check-in. Later taps start a new one. This keeps one
-  row per sitting without a Start or Save step.
+- One check-in per day: every tap edits the check-in of the day on screen,
+  without a Start or Save step. A day pager reaches earlier days.
 - Pinned items show on Today. Unpinned, unarchived items sit under **More…**
   in a sheet with search, ordered like Foodlog's add sheet: used today,
   pinned, most used, name.
@@ -122,7 +121,7 @@ The order follows `AGENTS.md`:
 
 1. Storage status (shared card)
 2. App preferences: **Tracked items** (pin, order, archive, add) and
-   **Check-in** (day change time, merge window). Each control saves on
+   **Check-in** (day change time). Each control saves on
    change, because each holds one value.
 3. Appearance (shared)
 4. Backups & cloud storage: `WorkoutStorage.createStoragePanel({appName:
@@ -160,7 +159,7 @@ The list matches the files the Foodlog commit (`f339907`) touched.
 
 - `tests/checkin.test.cjs`: `prepare` accepts and rejects (newer version,
   foreign app, duplicate ids, unknown item ids, out-of-range values), day
-  keys around 04:00 and DST changes, merge window edges, summaries with
+  keys around 04:00 and DST changes, merging several check-ins on one day, summaries with
   missing values, CSV escaping.
 - `tests/checkin-browser.cjs`: phone width under the built CSP, the tap
   counts in the table above, Undo, offline reload, recovery of an
@@ -184,6 +183,9 @@ The list matches the files the Foodlog commit (`f339907`) touched.
    `better` end; symptoms score 0 gone or 1 to 5. Score buttons are colored
    blue, teal, amber, orange, rose from the best end to the worst. **Copy
    today's state** copies the latest value of each item recorded today.
+   One check-in per day: the merge window and its setting are gone. Today has
+   a day pager (‹, ›, Back to today) and History rows open a day to edit.
+   Ongoing symptom rows show no earlier score or date.
 2. Usable daily: number and tag items, More… sheet, edit and remove a
    check-in, earlier days, a 7 versus 28 day comparison in History, CSV and
    JSON export.

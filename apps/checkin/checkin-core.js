@@ -1,4 +1,4 @@
-/* Check-in model: tracked items, check-ins, validation, days and the merge window. No DOM. */
+/* Check-in model: tracked items, check-ins, validation, days and one check-in per day. No DOM. */
 /* exported CheckinCore */
 const CheckinCore = (() => {
   'use strict';
@@ -24,10 +24,9 @@ const CheckinCore = (() => {
 
   function settings(raw = {}){
     if (!raw || typeof raw !== 'object') fail('Invalid Check-in settings.');
-    const dayStart = raw.dayStart ?? '04:00', mergeMinutes = raw.mergeMinutes ?? 30;
+    const dayStart = raw.dayStart ?? '04:00';
     if (typeof dayStart !== 'string' || !TIME.test(dayStart)) fail('Day change time must be HH:MM.');
-    if (!Number.isSafeInteger(mergeMinutes) || mergeMinutes < 0 || mergeMinutes > 240) fail('The check-in window must be 0 to 240 minutes.');
-    return {dayStart, mergeMinutes};
+    return {dayStart};
   }
 
   function item(raw){
@@ -91,13 +90,22 @@ const CheckinCore = (() => {
       if (!it.archived) names.add(key);
       items.set(it.id, it);
     }
-    const ids = new Set();
-    const entries = raw.entries.map(row => {
+    // One check-in per day. Several rows for one day (from versions that kept a
+    // check-in per sitting) merge in time order: later values win, notes join.
+    const ids = new Set(), byDay = new Map();
+    raw.entries.map(row => {
       const e = entry(row, items);
       if (ids.has(e.id)) fail('Duplicate check-in id.');
       ids.add(e.id);
       return e;
-    }).sort((a, b) => a.at - b.at);
+    }).sort((a, b) => a.at - b.at).forEach(e => {
+      const kept = byDay.get(e.day);
+      if (!kept){ byDay.set(e.day, e); return; }
+      Object.assign(kept.values, e.values);
+      kept.note = [kept.note, e.note].filter(Boolean).join('\n').slice(0, 1000);
+      kept.at = e.at;
+    });
+    const entries = [...byDay.values()].sort((a, b) => a.day < b.day ? -1 : 1);
     return {settings:settings(raw.settings), items:[...items.values()], entries};
   }
 
@@ -131,38 +139,36 @@ const CheckinCore = (() => {
   }
   function shiftDate(date, days){ const d = new Date(date + 'T12:00:00'); d.setDate(d.getDate() + days); return localDate(d); }
 
-  /* The merge window: taps within mergeMinutes of a check-in's start edit that
-     check-in, so one sitting is one row without a Start or Save step. */
-  function current(s, now){
-    const last = s.entries.at(-1), windowMs = s.settings.mergeMinutes * 60000;
-    if (!last || last.day !== dayFor(now, s.settings.dayStart)) return null;
-    return now >= last.at && now - last.at < windowMs ? last : null;
+  /* One check-in per day. Every tap edits the check-in of the day on screen,
+     today or an earlier day, and starts it when needed. "at" is the last edit. */
+  const entryFor = (s, day) => s.entries.find(e => e.day === day) || null;
+  function open(s, day, now, newId){
+    if (typeof day !== 'string' || !DATE.test(day)) fail('Invalid check-in day.');
+    let e = entryFor(s, day);
+    if (e) return e;
+    if (s.entries.length >= LIMITS.entries) fail('The log holds the maximum of ' + LIMITS.entries + ' check-ins.');
+    e = {id:newId(), at:now, day, values:{}, note:''};
+    const index = s.entries.findIndex(x => x.day > day);
+    s.entries.splice(index < 0 ? s.entries.length : index, 0, e);
+    return e;
   }
-  // Sets or clears one value on the current check-in, starting one when needed.
-  // A check-in left with no values and no note is removed. Returns the entry or null.
-  function setValue(s, itemId, value, now, newId){
+  // Sets or clears one value on a day's check-in. A check-in left with no values
+  // and no note is removed. Returns the entry or null.
+  function setValue(s, itemId, value, day, now, newId){
     const it = s.items.find(i => i.id === itemId);
     if (!it) fail('Unknown tracked item.');
     if (value != null && !valid(it, value)) fail('Invalid value for ' + it.name + '.');
-    let e = current(s, now);
-    if (!e){
-      if (value == null) return null;
-      if (s.entries.length >= LIMITS.entries) fail('The log holds the maximum of ' + LIMITS.entries + ' check-ins.');
-      e = {id:newId(), at:now, day:dayFor(now, s.settings.dayStart), values:{}, note:''};
-      s.entries.push(e);
-    }
+    if (value == null && !entryFor(s, day)) return null;
+    const e = open(s, day, now, newId);
     if (value == null) delete e.values[itemId]; else e.values[itemId] = value;
+    e.at = now;
     return prune(s, e);
   }
-  function setNote(s, note, now, newId){
+  function setNote(s, note, day, now, newId){
     const clean = text(note, 1000, 'Note');
-    let e = current(s, now);
-    if (!e){
-      if (!clean) return null;
-      e = {id:newId(), at:now, day:dayFor(now, s.settings.dayStart), values:{}, note:''};
-      s.entries.push(e);
-    }
-    e.note = clean;
+    if (!clean && !entryFor(s, day)) return null;
+    const e = open(s, day, now, newId);
+    e.note = clean;e.at = now;
     return prune(s, e);
   }
   function prune(s, e){
@@ -171,40 +177,25 @@ const CheckinCore = (() => {
     return null;
   }
 
-  /* Ongoing symptoms: the latest record before the open check-in, within
-     ONGOING_DAYS, is mild or worse. "since" is the first day of that run: it
-     stops at a gone record or at a gap of ONGOING_DAYS days or more. Derived on
-     every read, so no episode record can disagree with the check-ins. */
-  function ongoing(s, now){
-    const cur = current(s, now), from = shiftDate(dayFor(now, s.settings.dayStart), 1 - ONGOING_DAYS), out = [];
+  /* Ongoing symptoms on a day: the latest record in the ONGOING_DAYS before it
+     is 1 or worse. Derived on every read, so no episode record can disagree
+     with the check-ins. */
+  function ongoing(s, day){
+    const from = shiftDate(day, -ONGOING_DAYS), before = s.entries.filter(e => e.day >= from && e.day < day), values = entryFor(s, day)?.values || {}, out = [];
     for (const it of s.items){
       if (it.kind !== 'symptom' || it.archived) continue;
-      let index = -1;
-      for (let i = s.entries.length - 1; i >= 0; i--){
-        const e = s.entries[i];
-        if (e.day < from) break;
-        if (e !== cur && it.id in e.values){ index = i; break; }
-      }
-      if (index < 0 || s.entries[index].values[it.id] < 1) continue;
-      const last = s.entries[index];
-      let since = last.day;
-      for (let i = index - 1; i >= 0; i--){
-        const e = s.entries[i];
-        if (!(it.id in e.values)) continue;
-        if (e.values[it.id] < 1 || e.day <= shiftDate(since, -ONGOING_DAYS)) break;
-        since = e.day;
-      }
-      out.push({item:it, last:{value:last.values[it.id], at:last.at, day:last.day}, since, value:cur?.values[it.id]});
+      const last = before.findLast(e => it.id in e.values);
+      if (last && last.values[it.id] >= 1) out.push({item:it, ongoing:true, value:values[it.id]});
     }
     return out;
   }
-  /* Symptom rows on Today: every symptom that is ongoing or recorded in the open
-     check-in, in list order. A row's levels never remove it; only an explicit
-     remove clears its value, so trying levels is safe. */
-  function symptomRows(s, now){
-    const values = current(s, now)?.values || {}, byId = new Map(ongoing(s, now).map(o => [o.item.id, o]));
+  /* Symptom rows on a day: every symptom that is ongoing or recorded that day,
+     in list order. A row's scores never remove it; only an explicit remove
+     clears its value, so trying scores is safe. */
+  function symptomRows(s, day){
+    const values = entryFor(s, day)?.values || {}, byId = new Map(ongoing(s, day).map(o => [o.item.id, o]));
     return s.items.filter(it => it.kind === 'symptom' && (byId.has(it.id) || it.id in values))
-      .map(it => byId.get(it.id) || {item:it, last:null, since:null, value:values[it.id]});
+      .map(it => byId.get(it.id) || {item:it, ongoing:false, value:values[it.id]});
   }
 
   /* Items. */
@@ -256,21 +247,11 @@ const CheckinCore = (() => {
       .map(it => ({item:it, value:e.values[it.id], text:(it.name + ' ' + label(it, e.values[it.id])).trim()}));
   }
   const describe = (s, e) => parts(s, e).map(p => p.text).join(', ');
-  const entriesFor = (s, day) => s.entries.filter(e => e.day === day);
-  function days(s){
-    const seen = new Set(), out = [];
-    for (let i = s.entries.length - 1; i >= 0; i--){ const d = s.entries[i].day; if (!seen.has(d)){ seen.add(d); out.push(d); } }
-    return out.sort().reverse();
-  }
+  const days = s => s.entries.map(e => e.day).reverse();
 
-  /* Today's state: the latest value of each item across a day's check-ins, as
-     plain text to paste elsewhere. Items not recorded that day are left out. */
+  /* A day's state as plain text to paste elsewhere. Items not recorded that day are left out. */
   function dayState(s, day){
-    const latest = new Map(), notes = [];
-    for (const e of entriesFor(s, day)){
-      for (const [id, value] of Object.entries(e.values)) latest.set(id, value);
-      if (e.note) notes.push(e.note);
-    }
+    const e = entryFor(s, day), latest = new Map(Object.entries(e?.values || {})), notes = e?.note ? [e.note] : [];
     const recorded = kind => s.items.filter(it => it.kind === kind && latest.has(it.id)).map(it => ({item:it, value:latest.get(it.id)}));
     const symptoms = recorded('symptom').sort((a, b) => b.value - a.value);
     return {day, scales:recorded('scale'), symptoms, notes};
@@ -284,5 +265,5 @@ const CheckinCore = (() => {
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    current, setValue, setNote, symptomRows, addItem, renameItem, archiveItem, visible, label, parts, describe, entriesFor, days};
+    entryFor, setValue, setNote, symptomRows, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
 })();

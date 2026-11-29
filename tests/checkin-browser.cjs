@@ -1,5 +1,5 @@
-// Check-in at phone width under its production CSP: tap counts for common check-ins, the merge
-// window, 1 to 5 scores with colors, copying today's state, undo, notes, history, tracked items, timing settings,
+// Check-in at phone width under its production CSP: tap counts for common check-ins, one
+// check-in per day, browsing and editing earlier days, 1 to 5 scores with colors, copying today's state, undo, notes, history, tracked items, timing settings,
 // deleting all check-ins with a recovery copy, backup restore and 320 px layouts.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -28,12 +28,14 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     const symptom=name=>page.locator('#symptomChips .symptom',{hasText:name});
     const row=name=>page.locator('#symptomRows .ongoing',{has:page.locator('strong',{hasText:name})});
     const level=(name,label)=>row(name).getByRole('button',{name:name+' '+label,exact:true});
-    const entries=()=>page.locator('#dayEntries li');
+    // The day's check-in as History describes it.
+    const summary=async day=>(await saved()).entries.find(e=>e.day===day);
     // Taps counted from an app already open on Today.
     let taps=0;const tap=async locator=>{taps++;await locator.click();};
 
     assert.equal(await page.textContent('#todayTitle'),'Today');
-    assert.match(await page.textContent('#dayEmpty'),/No check-ins yet today/);
+    assert.match(await page.textContent('#dayEmpty'),/Nothing recorded for this day/);
+    assert.equal(await page.isDisabled('#nextDay'),true,'no future days');assert.equal(await page.isVisible('#backToToday'),false);
     assert.deepEqual(await page.locator('#scaleBox legend').allTextContents(),['Sleep hours (h)','Sleep quality','Mood','Soreness','Fatigue']);
     assert.equal(await page.locator('#scaleBox .score').count(),25,'5 scores per scale');
     assert.deepEqual(await scale('Sleep hours').locator('.score strong').allTextContents(),['<4','4-5','5-6','6-7','>7']);
@@ -46,21 +48,19 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     assert.equal(taps,1,'mood only takes 1 tap');
     let state=await saved();assert.equal(state.entries.length,1);assert.deepEqual(state.entries[0].values,{mood:3});
     assert.equal(await mood(3).getAttribute('aria-pressed'),'true');
-    assert.match(await page.textContent('#windowState'),/Updating the 09:00 check-in until 09:30/);
-    assert.match(await entries().first().textContent(),/09:00Mood 3\/5 Okay/);
+    assert.equal((await summary('2026-01-20')).values.mood,3);
     console.log('PASS mood takes 1 tap and saves at once');
 
     taps=0;await page.clock.fastForward('05:00');
     await tap(symptom('Headache'));
-    state=await saved();assert.equal(state.entries.length,1,'a tap inside the window edits the same check-in');
+    state=await saved();assert.equal(state.entries.length,1,'every tap on a day edits its one check-in');
     assert.deepEqual(state.entries[0].values,{mood:3,headache:1});
     assert.equal(await symptom('Headache').count(),0,'a recorded symptom leaves the chips');
     assert.equal(await level('Headache','1').getAttribute('aria-pressed'),'true');
-    assert.equal(await row('Headache').locator('.level-btn').count(),5,'a new symptom shows scores 1 to 5');assert.equal(await row('Headache').locator('.hint').textContent(),'New in this check-in');
+    assert.equal(await row('Headache').locator('.level-btn').count(),5,'a new symptom shows scores 1 to 5');assert.equal(await row('Headache').locator('.hint').count(),0,'a row names no earlier day');
     assert.equal(await row('Headache').getByRole('button',{name:'Headache gone'}).count(),0,'a new symptom has no Gone level');
     await tap(symptom('Nausea'));await tap(level('Nausea','5'));
     assert.equal(taps,3);assert.equal((await saved()).entries[0].values.nausea,5,'a score of 5 takes 2 taps');
-    assert.match(await entries().first().textContent(),/Mood 3\/5 Okay, Nausea 5\/5, Headache 1\/5/);
     assert.equal(await fill(level('Nausea','5')),'rgb(190, 18, 60)','a chosen symptom score of 5 is rose');
     assert.equal(await fill(level('Headache','1')),'rgb(59, 130, 246)','a chosen symptom score of 1 is blue');
     console.log('PASS a chip records 1 and opens a row of scores; 5 takes 2 taps');
@@ -70,11 +70,11 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
       assert.equal(await row('Nausea').count(),1,'the row stays after '+label);
     }
     assert.equal((await saved()).entries[0].values.nausea,1,'trying scores keeps the last one chosen; tapping the chosen one changes nothing');
-    await row('Nausea').getByRole('button',{name:'Remove Nausea from this check-in'}).click();
+    await row('Nausea').getByRole('button',{name:'Remove Nausea from this day'}).click();
     assert.equal('nausea' in (await saved()).entries[0].values,false,'× removes it');
     assert.equal(await symptom('Nausea').count(),1,'and the chip returns');
     await page.click('#toastAction');assert.equal((await saved()).entries[0].values.nausea,1,'Undo brings it back');
-    await row('Nausea').getByRole('button',{name:'Remove Nausea from this check-in'}).click();
+    await row('Nausea').getByRole('button',{name:'Remove Nausea from this day'}).click();
     console.log('PASS trying scores never removes a symptom; only × does, with Undo');
 
     await tap(mood(4));assert.equal((await saved()).entries[0].values.mood,4,'another mood replaces the first');
@@ -97,7 +97,6 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
 
     await page.click('#noteBox summary');await page.fill('#note','Slept 5 hours');await page.locator('#note').blur();
     assert.equal((await saved()).entries[0].note,'Slept 5 hours');
-    assert.match(await entries().first().locator('.note').textContent(),/Slept 5 hours/);
     console.log('PASS a note joins the open check-in');
 
     await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
@@ -105,22 +104,53 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
       'Soreness: 2/5 Mild','Fatigue: 5/5 Severe','Symptoms: Headache 1/5','Note: Slept 5 hours'].join('\n'));
     console.log('PASS Copy today’s state puts the day’s latest scores on the clipboard');
 
-    await page.clock.fastForward('30:00');
-    assert.match(await page.textContent('#windowState'),/next tap starts a new check-in/,'Today refreshes when the window closes');
-    assert.equal(await mood(3).getAttribute('aria-pressed'),'false');assert.equal(await page.inputValue('#note'),'');
-    assert.equal(await row('Headache').getByRole('button',{name:'Headache gone'}).count(),1,'the 09:00 headache is now ongoing, with Gone');
-    taps=0;await tap(mood(2));await tap(symptom('Anxiety'));await tap(level('Anxiety','3'));
-    assert.equal(taps,3);state=await saved();assert.equal(state.entries.length,2);
-    assert.deepEqual(state.entries[1].values,{mood:2,anxiety:3});
+    await page.clock.fastForward('05:00:00');
+    taps=0;await tap(mood(2));
+    state=await saved();assert.equal(state.entries.length,1,'a tap later the same day edits the same check-in');assert.equal(state.entries[0].values.mood,2);
     await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
     assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^Mood: 2\/5 Low$/m,'the copy holds the latest mood of the day');
-    assert.deepEqual(await entries().locator('time').allTextContents(),['09:35','09:00'],'latest first');
-    console.log('PASS after the window a tap starts a new check-in; mood and a moderate symptom take 3 taps');
+    console.log('PASS one check-in per day: a later tap edits it');
+
+    await page.clock.fastForward('24:00:00');
+    assert.equal(await page.textContent('#todayTitle'),'Today','Today follows the day change');assert.match(await page.textContent('#todayDate'),/21/);
+    assert.equal(await mood(2).getAttribute('aria-pressed'),'false');assert.equal(await page.inputValue('#note'),'');
+    assert.equal(await row('Headache').getByRole('button',{name:'Headache gone'}).count(),1,'yesterday’s headache is ongoing, with Gone');
+    assert.equal(await row('Headache').locator('[aria-pressed="true"]').count(),0,'and nothing chosen for today');
+    assert.equal(await row('Headache').locator('.hint').count(),0,'the row names no earlier day');
+    taps=0;await tap(mood(4));await tap(symptom('Anxiety'));await tap(level('Anxiety','3'));
+    assert.equal(taps,3);state=await saved();assert.equal(state.entries.length,2);
+    assert.deepEqual(state.entries[1].values,{mood:4,anxiety:3});
+    console.log('PASS a new day starts a new check-in; ongoing symptoms carry over without a reference to the day before');
+
+    // Browsing back: earlier days open with their own values and take edits and new symptoms.
+    await page.click('#prevDay');
+    assert.equal(await page.textContent('#todayTitle'),'Yesterday');assert.equal(await page.isDisabled('#nextDay'),false);assert.equal(await page.isVisible('#backToToday'),true);
+    assert.equal(await mood(2).getAttribute('aria-pressed'),'true');assert.equal(await page.inputValue('#note'),'Slept 5 hours');
+    assert.equal(await row('Headache').locator('.level-btn').count(),5,'on its first day the headache is new, so no Gone');
+    assert.equal(await row('Anxiety').count(),0,'today’s symptoms stay on today');
+    await mood(3).click();await symptom('Nausea').click();await level('Nausea','4').click();
+    state=await saved();assert.deepEqual(state.entries[0].values,{...state.entries[0].values,mood:3,nausea:4});assert.equal(state.entries[0].day,'2026-01-20');
+    assert.equal(state.entries.length,2,'edits land on yesterday’s check-in');
+    assert.equal(await page.textContent('#copyToday'),'Copy this day’s state');
+    await page.click('#copyToday');await page.locator('#toastText',{hasText:'copied'}).waitFor();
+    assert.match(await page.evaluate(()=>navigator.clipboard.readText()),/^2026-01-20\n[\s\S]*Mood: 3\/5 Okay[\s\S]*Nausea 4\/5/);
+    await page.click('#prevDay');
+    assert.equal(await page.isVisible('#dayEmpty'),true,'a day with nothing recorded is empty');
+    await score('Sleep hours',3).click();state=await saved();
+    assert.deepEqual(state.entries.map(e=>e.day),['2026-01-19','2026-01-20','2026-01-21'],'an earlier day slots in by date');
+    await score('Sleep hours',3).click();assert.equal((await saved()).entries.length,2,'clearing its only value removes it');
+    await page.click('#backToToday');
+    assert.equal(await page.textContent('#todayTitle'),'Today');assert.equal(await page.isDisabled('#nextDay'),true);
+    assert.deepEqual(await page.locator('#symptomRows strong').allTextContents(),['Headache','Anxiety','Nausea'],'yesterday’s added symptom now carries into today');
+    console.log('PASS earlier days open with their values, take edits and new symptoms, and Back to today returns');
 
     await nav('history');
-    assert.match(await page.textContent('#dayList h2'),/Today · 2 check-ins/);
-    assert.equal(await page.locator('#dayList .entries li').count(),2);
-    console.log('PASS History lists the day with both check-ins');
+    assert.deepEqual(await page.locator('#dayList .day-open strong').allTextContents(),['Today','Yesterday']);
+    assert.match(await page.locator('#dayList .day-open').nth(1).textContent(),/Mood 3\/5 Okay.*Nausea 4\/5.*Headache 1\/5/);
+    await page.locator('#dayList .day-open').nth(1).click();
+    assert.equal(await page.isVisible('#today'),true);assert.equal(await page.textContent('#todayTitle'),'Yesterday','a History row opens its day');
+    await page.click('#backToToday');
+    console.log('PASS History lists one row per day and opens a day to edit');
 
     await nav('settings');
     await page.fill('#newItemName','Dizziness');await page.getByRole('button',{name:'Add symptom'}).click();
@@ -134,13 +164,12 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await nav('today');
     assert.deepEqual(await page.locator('#symptomChips .symptom').allTextContents(),['Dizziness','+ Other']);
     assert.deepEqual(await page.locator('#symptomRows strong').allTextContents(),['Migraine','Anxiety'],'the ongoing headache under its new name, and Anxiety from the open check-in');
-    assert.match(await entries().last().textContent(),/Migraine 1\/5/,'history follows the rename');
+    await nav('history');assert.match(await page.locator('#dayList .day-open').nth(1).textContent(),/Migraine 1\/5/,'history follows the rename');
     console.log('PASS Settings add, rename, hide and archive symptoms; Today and history follow');
 
     await nav('settings');
-    await page.fill('#mergeMinutes','10');await page.locator('#mergeMinutes').blur();
     await page.fill('#dayStart','03:00');await page.locator('#dayStart').blur();
-    state=await saved();assert.equal(state.settings.mergeMinutes,10);assert.equal(state.settings.dayStart,'03:00');
+    state=await saved();assert.equal(state.settings.dayStart,'03:00');assert.equal('mergeMinutes' in state.settings,false);
     console.log('PASS timing settings save on change');
 
     await page.click('text=Backups & cloud storage');
@@ -159,7 +188,7 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await confirmAction(page,()=>page.setInputFiles('#importBackup',backupPath));
     await page.waitForFunction(()=>/Backup restored/.test(document.getElementById('toast').textContent));
     await page.reload();
-    assert.equal((await saved()).entries.length,2);assert.equal(await entries().count(),2,'check-ins survive a reload');
+    assert.equal((await saved()).entries.length,2);assert.equal(await mood(4).getAttribute('aria-pressed'),'true','check-ins survive a reload');
     console.log('PASS a backup file restores and survives a reload');
 
     // A symptom that lasts days: added on Today, then one tap per day in the Ongoing row.
@@ -177,19 +206,16 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     assert.equal(await row('Runny nose').count(),1,'a symptom added from Today stays while trying every score');
     await page.clock.fastForward('24:00:00');
     assert.deepEqual(await page.locator('#symptomRows strong').allTextContents(),['Migraine','Anxiety','Runny nose']);
-    assert.match(await row('Runny nose').locator('.hint').textContent(),/^last 1\/5 yesterday$/);
-    assert.equal(await row('Runny nose').locator('[data-last="true"]').textContent(),'1','the last score is outlined');
+    assert.equal(await row('Runny nose').locator('.hint, [data-last]').count(),0,'no reference to the day before');
     assert.equal(await row('Runny nose').locator('.level-btn').count(),6,'an ongoing symptom adds Gone to scores 1 to 5');
     assert.equal(await symptom('Runny nose').count(),0,'an ongoing symptom leaves the chips');
     taps=0;await tap(row('Runny nose').getByRole('button',{name:'Runny nose 3',exact:true}));
     assert.equal(taps,1,'updating an ongoing symptom takes 1 tap');
-    state=await saved();assert.equal(state.entries.at(-1).values[runny.id],3);assert.equal(state.entries.at(-1).day,'2026-01-21');
+    state=await saved();assert.equal(state.entries.at(-1).values[runny.id],3);assert.equal(state.entries.at(-1).day,'2026-01-22');
     assert.equal(await row('Runny nose').locator('[aria-pressed="true"]').textContent(),'3');
     await page.clock.fastForward('24:00:00');
-    assert.match(await row('Runny nose').locator('.hint').textContent(),/^Since .*20.* · last 3\/5 yesterday$/,'the run started on 20 Jan');
     await tap(row('Runny nose').getByRole('button',{name:/Runny nose gone/}));
     assert.equal((await saved()).entries.at(-1).values[runny.id],0);
-    assert.match(await entries().first().textContent(),/Runny nose gone/);
     await page.clock.fastForward('24:00:00');
     assert.equal(await row('Runny nose').count(),0,'gone ends it');assert.equal(await symptom('Runny nose').count(),0,'and it leaves Today');
     console.log('PASS a lasting symptom: added from Today in 2 taps, then 1 tap a day in Ongoing until marked gone');

@@ -23,7 +23,11 @@ main{max-width:640px;margin:auto;padding:16px 16px 32px}h1{font-size:var(--fs-xl
 summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:650}summary::before{content:'＋';margin-right:10px;color:var(--muted)}details[open]>summary::before{content:'−'}
 .form-actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.form-actions>*{flex:1}
 .notice{padding:12px 16px;background:var(--warning-soft);color:var(--text);border:1px solid var(--warning);border-radius:var(--radius);font-size:14px;margin-bottom:16px}
-#todayDate{margin:0 0 12px}
+#todayDate{margin:0}
+.day-pager{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center;margin:4px 0 12px}.pager-title{text-align:center;min-width:0}.pager-title h1{margin:0}
+.pager-btn{width:48px;padding:0;font-size:24px;line-height:1}.back-today{width:100%;margin-bottom:12px}
+.day-open{display:grid;gap:4px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font:inherit;font-size:15px}
+.day-open .note{font-size:14px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}#copyToday{margin-top:4px}
 fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;padding:0;margin-bottom:8px}
 /* Score colors: tone 1 is the worst end of an item, 5 the best. Severity palette: 5 none or
    minimal (blue), 4 mild (teal), 3 moderate (amber), 2 severe (orange), 1 extreme (rose).
@@ -52,7 +56,6 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .remove-btn{flex:none;width:44px;height:44px;margin:-8px -6px -8px 0;border:0;background:none;color:var(--muted);font-size:24px;line-height:1;border-radius:var(--radius)}
 .level-btn{min-height:48px;padding:6px 0;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:600}
 .level-btn[aria-pressed=true],.level-btn[data-tone][aria-pressed=true]{background:var(--tone,var(--accent-strong));border:1px solid var(--tone,var(--accent-strong));color:var(--on-tone,var(--on-accent));box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tone,var(--accent-strong))}
-.level-btn[data-last=true]{outline:2px dashed var(--accent);outline-offset:-5px}
 .window{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 12px}
 .entries,.day-list,.item-list{list-style:none;margin:8px 0;padding:0}
 .entries li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:15px}
@@ -77,21 +80,22 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 <p id="storageWarning" class="notice" role="status" hidden></p>
 
 <section id="today" aria-labelledby="todayTitle">
-<h1 id="todayTitle">Today</h1>
-<p id="todayDate" class="hint"></p>
+<nav class="day-pager" aria-label="Choose a day">
+<button id="prevDay" class="btn pager-btn" type="button" aria-label="Previous day">‹</button>
+<div class="pager-title"><h1 id="todayTitle" aria-live="polite">Today</h1><p id="todayDate" class="hint"></p></div>
+<button id="nextDay" class="btn pager-btn" type="button" aria-label="Next day">›</button>
+</nav>
+<button id="backToToday" class="btn back-today" type="button" hidden>Back to today</button>
 <div class="panel">
-<p class="window hint" id="windowState" role="status"></p>
 <div id="scaleBox"></div>
 <fieldset id="symptomBox"><legend>Symptoms</legend>
 <ul id="symptomRows" class="ongoing-list" aria-label="Recorded and ongoing symptoms"></ul>
 <div id="symptomChips" class="symptoms"></div>
 <form id="quickAdd" class="add-row quick-add" hidden><label class="field">Other symptom<input id="quickName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" required></label><button class="btn btn-primary" type="submit">Record</button><button id="quickCancel" class="btn" type="button">Cancel</button></form>
 <p class="hint">Tap a symptom to record it as 1, then pick its score from 1 (mild) to 5 (severe) in its row. Trying scores never removes it; × does. A symptom recorded in the last 7 days stays until you mark it Gone.</p></fieldset>
-<details id="noteBox"><summary>Note</summary><label class="field">Note for this check-in<textarea id="note" rows="3" maxlength="1000"></textarea></label></details>
+<details id="noteBox"><summary>Note</summary><label class="field">Note for this day<textarea id="note" rows="3" maxlength="1000"></textarea></label></details>
 </div>
-<h2 id="dayEntriesTitle">Today’s check-ins</h2>
-<p id="dayEmpty" class="hint">No check-ins yet today. Tap a score or a symptom to start one.</p>
-<ul id="dayEntries" class="entries" aria-labelledby="dayEntriesTitle"></ul>
+<p id="dayEmpty" class="hint">Nothing recorded for this day. Tap a score or a symptom to start.</p>
 <button id="copyToday" class="btn" type="button" hidden>Copy today’s state</button>
 </section>
 
@@ -114,9 +118,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 </section>
 <section class="stack" aria-labelledby="timingTitle"><h2 id="timingTitle">Check-in timing</h2>
 <label class="field">New day starts at<input id="dayStart" type="time" required></label>
-<p class="hint">Check-ins before this time count toward the previous day.</p>
-<label class="field">Minutes one check-in stays open<input id="mergeMinutes" type="number" inputmode="numeric" min="0" max="240" step="5" required data-stepper></label>
-<p class="hint">Taps within this time of a check-in’s start update it. Later taps start a new check-in.</p>
+<p class="hint">Taps before this time count toward the previous day.</p>
 </section>
 <h2>Appearance</h2>
 <label class="field">Theme<select id="themeChoice"></select></label>

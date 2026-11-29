@@ -22,8 +22,7 @@ every button.
 1. Settings › Tracked items: rename, hide or archive any item.
 2. Add symptom: one per thing you want to follow. Symptoms added here stay on
    Today across days.
-3. Settings › Check-in timing: the day change time and how long one check-in
-   stays open.
+3. Settings › Check-in timing: the day change time.
 
 ## Each check-in
 
@@ -41,11 +40,22 @@ every button.
 - Tapping the chosen scale score again clears it.
 - Undo: in the toast after each tap.
 
-## Copy today's state
+## One check-in per day
 
-**Copy today's state** under Today's check-ins copies plain text: the date,
-the latest value of each item recorded today, today's symptoms by score and
-any notes. Items not recorded today are left out.
+Each day holds one check-in. Every tap edits the check-in of the day on
+screen, so taps in the morning and the evening land in the same place.
+
+- ‹ and › step between days. › stops at today.
+- **Back to today** appears on an earlier day.
+- History lists one row per day. Tapping a row opens that day to edit: change
+  scores, add symptoms or edit the note.
+- Clearing a day's last value removes its check-in.
+
+## Copy a day's state
+
+**Copy today's state** (or **Copy this day's state** on an earlier day)
+copies plain text: the date, every item recorded that day, the day's symptoms
+by score and the note. Items not recorded that day are left out.
 
 ```
 2026-01-20
@@ -58,19 +68,16 @@ Symptoms: Headache 3/5
 Note: Slept 5 hours
 ```
 
-## One sitting
-
-Taps within 30 minutes of a check-in's start update it. The line above the
-scales says which check-in is open and until when. After that, the next tap
-starts a new check-in.
-
 ## Lasting symptoms
 
-A symptom recorded at 1 or worse in the last 7 days keeps its row: Gone, 1 to
-5, with the last score outlined. Tap today's score each day. Gone ends it. A
-symptom added through + Other leaves Today once it is gone.
+A symptom recorded at 1 or worse in the 7 days before a day keeps its row on
+that day: Gone, 1 to 5, with nothing chosen. The row shows no earlier score
+or date. Tap the day's score. Gone ends it. A symptom added through + Other
+leaves Today once it is gone.
 
 ## Data version
 
-Version 3 data. Data saved by earlier versions is refused; on load it moves to
-the recovery copy (`checkin.v1.unreadable`) and Today starts empty.
+Version 3 data. Several check-ins on one day, saved before one check-in per
+day, merge on load: later values win and notes join. Data saved by versions 1
+and 2 is refused; on load it moves to the recovery copy
+(`checkin.v1.unreadable`) and Today starts empty.

@@ -14,7 +14,9 @@ const plain=value=>JSON.parse(JSON.stringify(value));
 const at=iso=>new Date(iso).getTime();
 const fresh=()=>({settings:C.settings(),items:C.defaults(),entries:[]});
 let n=0;const id=()=>'c'+(++n);
-const backup=extra=>({app:'checkin',version:3,updatedAt:5,settings:{dayStart:'04:00',mergeMinutes:30},items:C.defaults(),entries:[],...extra});
+// Records a value on the day a time falls on, as a tap on that day would.
+const put=(s,item,value,t)=>C.setValue(s,item,value,C.dayFor(t),t,id);
+const backup=extra=>({app:'checkin',version:3,updatedAt:5,settings:{dayStart:'04:00'},items:C.defaults(),entries:[],...extra});
 
 test('defaults hold five scales and four symptoms, all on Today',()=>{
   const items=C.defaults();
@@ -39,51 +41,61 @@ test('the day changes at the configured time, across a DST change',()=>{
   assert.equal(C.shiftDate('2026-03-29',-1),'2026-03-28');assert.equal(C.shiftDate('2026-10-25',1),'2026-10-26');
 });
 
-test('taps inside the merge window edit one check-in, later taps start another',()=>{
+test('one check-in per day: every tap on a day edits it, earlier days included',()=>{
   const s=fresh(),t0=at('2026-01-20T09:00:00+01:00');
-  C.setValue(s,'mood',3,t0,id);C.setValue(s,'headache',1,t0+29*60000,id);
+  C.setValue(s,'mood',3,'2026-01-20',t0,id);C.setValue(s,'headache',1,'2026-01-20',t0+5*3600000,id);
   assert.equal(s.entries.length,1);assert.deepEqual(plain(s.entries[0].values),{mood:3,headache:1});
-  assert.equal(s.entries[0].at,t0,'the start time stays');
-  C.setValue(s,'mood',4,t0+30*60000,id);
-  assert.equal(s.entries.length,2,'the window ends at exactly 30 minutes');
-  assert.equal(C.current(s,t0+31*60000).id,s.entries[1].id);
-  s.settings.mergeMinutes=0;assert.equal(C.current(s,t0+30*60000),null,'0 minutes makes every tap a new check-in');
+  assert.equal(s.entries[0].at,t0+5*3600000,'at is the last edit');
+  C.setValue(s,'mood',2,'2026-01-18',t0,id);C.setValue(s,'mood',4,'2026-01-19',t0,id);
+  assert.deepEqual(plain(s.entries.map(e=>e.day)),['2026-01-18','2026-01-19','2026-01-20'],'an earlier day slots in by date');
+  C.setValue(s,'nausea',2,'2026-01-18',t0,id);assert.deepEqual(plain(C.entryFor(s,'2026-01-18').values),{mood:2,nausea:2});
+  assert.throws(()=>C.setValue(s,'mood',1,'18 Jan',t0,id),/Invalid check-in day/);
 });
 
-test('the merge window never crosses the day change',()=>{
+test('the day change time decides which day a late tap belongs to',()=>{
   const s=fresh(),t0=at('2026-01-20T03:50:00+01:00');
-  C.setValue(s,'mood',2,t0,id);C.setValue(s,'mood',3,t0+15*60000,id);
+  put(s,'mood',2,t0);put(s,'mood',3,t0+15*60000);
   assert.deepEqual(plain(s.entries.map(e=>e.day)),['2026-01-19','2026-01-20']);
 });
 
-test('clearing the last value removes the check-in, and clearing with none open does nothing',()=>{
-  const s=fresh(),t0=at('2026-01-20T09:00:00+01:00');
-  C.setValue(s,'mood',3,t0,id);assert.equal(C.setValue(s,'mood',null,t0+1000,id),null);
+test('clearing the last value removes the day’s check-in, and clearing an empty day does nothing',()=>{
+  const s=fresh(),t0=at('2026-01-20T09:00:00+01:00'),d='2026-01-20';
+  C.setValue(s,'mood',3,d,t0,id);assert.equal(C.setValue(s,'mood',null,d,t0+1000,id),null);
   assert.equal(s.entries.length,0);
-  assert.equal(C.setValue(s,'mood',null,t0+2000,id),null);assert.equal(s.entries.length,0);
-  C.setNote(s,'  slept badly ',t0,id);assert.equal(s.entries[0].note,'slept badly');
-  C.setNote(s,'',t0+1000,id);assert.equal(s.entries.length,0,'a note-only check-in goes with its note');
+  assert.equal(C.setValue(s,'mood',null,d,t0+2000,id),null);assert.equal(s.entries.length,0);
+  C.setNote(s,'  slept badly ',d,t0,id);assert.equal(s.entries[0].note,'slept badly');
+  C.setNote(s,'',d,t0+1000,id);assert.equal(s.entries.length,0,'a note-only check-in goes with its note');
+});
+
+test('loading merges several check-ins on one day: later values win, notes join',()=>{
+  const st=Store.prepare(backup({entries:[
+    {id:'a',at:1000,day:'2026-01-20',values:{mood:2,headache:1},note:'morning'},
+    {id:'b',at:3000,day:'2026-01-20',values:{mood:4},note:'evening'},
+    {id:'c',at:2000,day:'2026-01-19',values:{mood:3}}]}));
+  assert.deepEqual(plain(st.entries.map(e=>[e.id,e.day,e.values,e.note,e.at])),[['c','2026-01-19',{mood:3},'',2000],['a','2026-01-20',{mood:4,headache:1},'morning\nevening',3000]]);
 });
 
 test('symptom rows hold recorded and ongoing symptoms in list order, and only removal clears one',()=>{
-  const s=fresh(),t0=at('2026-01-20T09:00:00+01:00');
-  assert.deepEqual(plain(C.symptomRows(s,t0)),[]);
-  C.setValue(s,'nausea',1,t0,id);C.setValue(s,'headache',3,t0,id);
-  let rows=C.symptomRows(s,t0+60000);
-  assert.deepEqual(plain(rows.map(r=>[r.item.id,r.value,r.last])),[['headache',3,null],['nausea',1,null]],'new in this check-in, so no last record');
-  const next=t0+86400000;C.setValue(s,'anxiety',5,next,id);
-  rows=C.symptomRows(s,next+60000);
-  assert.deepEqual(plain(rows.map(r=>[r.item.id,r.value??null,r.last?.value??null])),[['headache',null,3],['anxiety',5,null],['nausea',null,1]],'ongoing rows carry the last record');
-  C.setValue(s,'anxiety',null,next+120000,id);
-  assert.deepEqual(plain(C.symptomRows(s,next+180000).map(r=>r.item.id)),['headache','nausea'],'a removed new symptom leaves the rows');
+  const s=fresh(),t0=at('2026-01-20T09:00:00+01:00'),d='2026-01-20',next='2026-01-21';
+  assert.deepEqual(plain(C.symptomRows(s,d)),[]);
+  put(s,'nausea',1,t0);put(s,'headache',3,t0);
+  let rows=C.symptomRows(s,d);
+  assert.deepEqual(plain(rows.map(r=>[r.item.id,r.value,r.ongoing])),[['headache',3,false],['nausea',1,false]],'new on this day');
+  C.setValue(s,'anxiety',5,next,t0,id);
+  rows=C.symptomRows(s,next);
+  assert.deepEqual(plain(rows.map(r=>[r.item.id,r.value??null,r.ongoing])),[['headache',null,true],['anxiety',5,false],['nausea',null,true]],'ongoing rows carry no earlier record');
+  assert.equal('last' in rows[0],false,'a row holds no reference to an earlier day');
+  C.setValue(s,'anxiety',null,next,t0,id);
+  assert.deepEqual(plain(C.symptomRows(s,next).map(r=>r.item.id)),['headache','nausea'],'a removed new symptom leaves the rows');
+  assert.deepEqual(plain(C.symptomRows(s,d).map(r=>r.ongoing)),[false,false],'an earlier day sees only what came before it');
   assert.deepEqual(plain(C.LEVELS),['Gone','1','2','3','4','5']);
 });
 
 test('values outside each kind’s range are refused',()=>{
   const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
   for(const [item,value] of [['mood',0],['mood',6],['mood',2.5],['sleep-hours',0],['soreness',6],['headache',6],['headache',-1],['headache',true]])
-    assert.throws(()=>C.setValue(s,item,value,t,id),/Invalid value/,item+' '+value);
-  assert.throws(()=>C.setValue(s,'nope',1,t,id),/Unknown tracked item/);
+    assert.throws(()=>put(s,item,value,t),/Invalid value/,item+' '+value);
+  assert.throws(()=>put(s,'nope',1,t),/Unknown tracked item/);
   assert.equal(s.entries.length,0);
 });
 
@@ -102,34 +114,32 @@ test('items: add, rename, archive and restore keep names unique among active ite
 
 test('descriptions list scales first, then symptoms by severity',()=>{
   const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
-  C.setValue(s,'nausea',1,t,id);C.setValue(s,'headache',4,t,id);C.setValue(s,'mood',2,t,id);C.setValue(s,'sleep-hours',4,t,id);
+  put(s,'nausea',1,t);put(s,'headache',4,t);put(s,'mood',2,t);put(s,'sleep-hours',4,t);
   assert.equal(C.describe(s,s.entries[0]),'Sleep hours 6-7 h, Mood 2/5 Low, Headache 4/5, Nausea 1/5');
   C.renameItem(s,'headache','Migraine');assert.match(C.describe(s,s.entries[0]),/Migraine 4\/5/,'history follows a rename');
 });
 
-test('today’s state copies the latest value of each item across the day’s check-ins',()=>{
+test('a day’s state copies the latest value of each item on that day',()=>{
   const s=fresh(),t=at('2026-01-20T08:00:00+01:00');
   assert.equal(C.dayText(s,'2026-01-20'),'2026-01-20','an empty day is the date only');
-  C.setValue(s,'sleep-hours',3,t,id);C.setValue(s,'sleep-quality',4,t,id);C.setValue(s,'mood',3,t,id);C.setValue(s,'nausea',2,t,id);
-  C.setNote(s,'Slept\nlate',t,id);
-  const later=t+4*3600000;C.setValue(s,'mood',4,later,id);C.setValue(s,'soreness',2,later,id);C.setValue(s,'headache',3,later,id);C.setValue(s,'nausea',0,later,id);
-  C.setValue(s,'fatigue',5,at('2026-01-21T09:00:00+01:00'),id);
+  put(s,'sleep-hours',3,t);put(s,'sleep-quality',4,t);put(s,'mood',3,t);put(s,'nausea',2,t);
+  C.setNote(s,'Slept\nlate','2026-01-20',t,id);
+  const later=t+4*3600000;put(s,'mood',4,later);put(s,'soreness',2,later);put(s,'headache',3,later);put(s,'nausea',0,later);
+  put(s,'fatigue',5,at('2026-01-21T09:00:00+01:00'));
   assert.equal(C.dayText(s,'2026-01-20'),['2026-01-20','Sleep hours: 5-6 h','Sleep quality: 4/5 Good','Mood: 4/5 Good','Soreness: 2/5 Mild',
     'Symptoms: Headache 3/5, Nausea gone','Note: Slept late'].join('\n'));
 });
 
 test('days list latest first',()=>{
   const s=fresh();
-  for(const iso of ['2026-01-18T09:00:00+01:00','2026-01-20T09:00:00+01:00','2026-01-20T21:00:00+01:00','2026-01-19T09:00:00+01:00'])C.setValue(s,'mood',3,at(iso),id);
-  s.entries.sort((a,b)=>a.at-b.at);
+  for(const iso of ['2026-01-18T09:00:00+01:00','2026-01-20T09:00:00+01:00','2026-01-20T21:00:00+01:00','2026-01-19T09:00:00+01:00'])put(s,'mood',3,at(iso));
   assert.deepEqual(plain(C.days(s)),['2026-01-20','2026-01-19','2026-01-18']);
-  assert.equal(C.entriesFor(s,'2026-01-20').length,2);
 });
 
 test('storage prepare rebuilds known fields only',()=>{
-  const raw=backup({entries:[{id:'b',at:2000,day:'2026-01-20',values:{mood:4},note:'',extra:1},{id:'a',at:1000,day:'2026-01-20',values:{headache:2}}],stray:true});
+  const raw=backup({entries:[{id:'b',at:2000,day:'2026-01-20',values:{mood:4},note:'',extra:1},{id:'a',at:1000,day:'2026-01-19',values:{headache:2}}],stray:true});
   const s=Store.prepare(raw);
-  assert.deepEqual(plain(s.entries.map(e=>e.id)),['a','b'],'sorted by time');
+  assert.deepEqual(plain(s.entries.map(e=>e.id)),['a','b'],'sorted by day');
   assert.equal('extra' in s.entries[1],false);assert.equal('stray' in s,false);assert.equal(s.entries[0].note,'');
   const numberItem={id:'sleep',kind:'number',name:'Sleep',unit:'h',min:0,max:14,step:0.5},tag={id:'coffee',kind:'tag',name:'Coffee'};
   const later=Store.prepare(backup({items:[...C.defaults(),numberItem,tag],entries:[{id:'x',at:1,day:'2026-01-20',values:{sleep:7.5,coffee:true}}]}));
@@ -152,8 +162,7 @@ test('storage prepare refuses newer versions, other apps and broken rows',()=>{
     [{items:[{id:'m',kind:'mood',name:'Mood'}]},/Unknown tracked item kind/],
     [{items:[{id:'q',kind:'scale',name:'Quality',better:'up'}]},/scale direction/],
     [{items:[{id:'q',kind:'scale',name:'Quality',options:['a','b']}]},/needs 5 options/],
-    [{settings:{dayStart:'4am'}},/HH:MM/],
-    [{settings:{mergeMinutes:500}},/0 to 240/]];
+    [{settings:{dayStart:'4am'}},/HH:MM/]];
   for(const [extra,message] of bad)assert.throws(()=>Store.prepare(backup(extra)),message,JSON.stringify(extra));
 });
 
@@ -161,37 +170,29 @@ test('storage prepare refuses newer versions, other apps and broken rows',()=>{
 const day=(d,hh='09:00')=>at('2026-01-'+String(d).padStart(2,'0')+'T'+hh+':00+01:00');
 const names=list=>plain(list.map(o=>o.item.name));
 
-test('a symptom recorded mild or worse stays ongoing for 7 days, until marked gone',()=>{
-  const s=fresh(),runny=C.addItem(s,{kind:'symptom',name:'Runny nose',pinned:false},'s-runny');
-  assert.equal(runny.pinned,false);
-  C.setValue(s,'s-runny',1,day(10),id);
-  assert.deepEqual(names(C.ongoing(s,day(10,'09:10'))),[],'the open check-in itself does not count');
-  let row=C.ongoing(s,day(11))[0];
-  assert.equal(row.item.id,'s-runny');assert.deepEqual(plain(row.last),{value:1,at:day(10),day:'2026-01-10'});assert.equal(row.since,'2026-01-10');assert.equal(row.value,undefined);
-  C.setValue(s,'s-runny',2,day(11),id);
-  row=C.ongoing(s,day(11,'09:05'))[0];assert.equal(row.value,2,'the open check-in value shows as chosen');assert.equal(row.last.value,1,'last stays the earlier record');
-  assert.equal(C.ongoing(s,day(17))[0].last.value,2,'still ongoing 6 days later');
-  assert.deepEqual(names(C.ongoing(s,day(18))),[],'gone from the row after 7 days without a record');
-  C.setValue(s,'s-runny',0,day(12),id);s.entries.sort((a,b)=>a.at-b.at);
-  assert.equal(C.ongoing(s,day(12,'09:05'))[0].value,0,'gone shows while its check-in is open');
-  assert.deepEqual(names(C.ongoing(s,day(13))),[],'gone ends it');
-});
+const dd=d=>'2026-01-'+String(d).padStart(2,'0');
 
-test('since covers the whole run and stops at gone or a 7-day gap',()=>{
-  const s=fresh();
-  for(const [d,v] of [[1,2],[3,0],[4,1],[6,3],[8,2]])C.setValue(s,'headache',v,day(d),id);
-  assert.equal(C.ongoing(s,day(9))[0].since,'2026-01-04','the run starts after the gone record');
-  const t=fresh();for(const [d,v] of [[1,2],[9,1],[12,2]])C.setValue(t,'anxiety',v,day(d),id);
-  assert.equal(C.ongoing(t,day(13))[0].since,'2026-01-09','an 8-day gap starts a new run');
-  const u=fresh();for(const [d,v] of [[1,2],[7,1]])C.setValue(u,'anxiety',v,day(d),id);
-  assert.equal(C.ongoing(u,day(8))[0].since,'2026-01-01','a 6-day gap keeps the run');
+test('a symptom recorded at 1 or worse stays ongoing for 7 days, until marked gone',()=>{
+  const s=fresh();C.addItem(s,{kind:'symptom',name:'Runny nose',pinned:false},'s-runny');
+  C.setValue(s,'s-runny',1,dd(10),day(10),id);
+  assert.deepEqual(names(C.ongoing(s,dd(10))),[],'the day itself does not count');
+  let row=C.ongoing(s,dd(11))[0];
+  assert.equal(row.item.id,'s-runny');assert.equal(row.ongoing,true);assert.equal(row.value,undefined);
+  C.setValue(s,'s-runny',2,dd(11),day(11),id);
+  assert.equal(C.ongoing(s,dd(11))[0].value,2,'the day’s value shows as chosen');
+  assert.equal(C.ongoing(s,dd(18)).length,1,'still ongoing 7 days after the last record');
+  assert.deepEqual(names(C.ongoing(s,dd(19))),[],'gone from the rows after 8 days without a record');
+  C.setValue(s,'s-runny',0,dd(12),day(12),id);
+  assert.equal(C.ongoing(s,dd(12))[0].value,0,'gone shows on its own day');
+  assert.deepEqual(names(C.ongoing(s,dd(13))),[],'gone ends it');
+  assert.equal(C.ongoing(s,dd(12)).length,1,'an earlier day still sees the symptom it carried');
 });
 
 test('archived symptoms and scales are never ongoing; other symptoms in a check-in do not disturb the lookup',()=>{
-  const s=fresh();C.setValue(s,'mood',2,day(10),id);C.setValue(s,'nausea',2,day(10),id);C.setValue(s,'anxiety',1,day(10),id);
-  C.setValue(s,'mood',3,day(11),id);
-  assert.deepEqual(names(C.ongoing(s,day(11,'12:00'))),['Anxiety','Nausea'],'list order');
-  C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.ongoing(s,day(12))),['Anxiety']);
+  const s=fresh();put(s,'mood',2,day(10));put(s,'nausea',2,day(10));put(s,'anxiety',1,day(10));
+  put(s,'mood',3,day(11));
+  assert.deepEqual(names(C.ongoing(s,dd(11))),['Anxiety','Nausea'],'list order');
+  C.archiveItem(s,'nausea',true);assert.deepEqual(names(C.ongoing(s,dd(12))),['Anxiety']);
 });
 
 test('findActive matches names ignoring case; adding an archived name keeps the requested pin state',()=>{
