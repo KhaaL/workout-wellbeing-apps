@@ -65,6 +65,8 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .history-dialog{padding:16px 20px 20px}.history-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.history-head h2{margin:0}
 .history-group{margin-top:12px}.history-group h3{margin:8px 0 0}.history-days{list-style:none;margin:4px 0 0;padding:0}
 .history-day{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:48px;padding:6px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font:inherit;font-size:15px;text-align:left}
+.history-when{display:grid;gap:2px;min-width:0}.history-context,.timeline-context{color:var(--muted);font-size:13px}
+.timeline-context{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:2px}
 .history-score{flex:none;min-width:56px;text-align:center;padding:4px 8px;border-radius:var(--radius);font-weight:650;font-variant-numeric:tabular-nums;background:var(--surface-2)}.history-score[data-tone]{background:var(--tone);color:var(--on-tone)}
 .level-btn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-height:48px;padding:6px 0;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:600}
 .level-btn[aria-pressed=true],.level-btn[data-tone][aria-pressed=true]{background:var(--tone,var(--accent-strong));border:1px solid var(--tone,var(--accent-strong));color:var(--on-tone,var(--on-accent));box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tone,var(--accent-strong))}
@@ -157,6 +159,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 </dialog>
 <dialog id="timelineDialog" class="shared-dialog history-dialog" aria-labelledby="timelineTitle">
 <div class="history-head"><h2 id="timelineTitle">Scores</h2><button id="timelineClose" class="remove-btn" type="button" aria-label="Close">×</button></div>
+<ul id="timelineContext" class="timeline-context" aria-label="Workouts this day and the day before" hidden></ul>
 <p id="timelineEmpty" class="hint" hidden>No scores this day.</p>
 <ol id="timelineList" class="timeline-list" aria-label="Scores in time order"></ol>
 <form id="timelineAdd" class="timeline-add" novalidate><input id="timelineTime" type="time" required aria-label="Time of the score to add"><select id="timelineScore" aria-label="Score to add"></select><button class="btn" type="submit">Add score</button></form>

@@ -96,6 +96,16 @@ Tap a symptom's name to list every day it was recorded, latest first, with
 its score in color. Tap **Symptoms ›** for every symptom, archived ones
 included. Tapping a day opens it on Today to edit.
 
+## Workouts nearby
+
+The symptom history and the day's score list show Liftlog workouts and Bike
+Cardio rides saved on this device, on that day and the day before, as plain
+times: "Zone 2 ride 07:30", "Lift workout 18:10 yesterday" ("the day before" on
+earlier days). Check-in only reads them and claims no link to a symptom.
+
+Liftlog reads Check-in the same way: during a workout on a day with no
+check-in it shows a dismissible "Remember to check-in" line linking here.
+
 ## Lasting symptoms
 
 A symptom recorded at 1 or worse in the 7 days before a day keeps its row on

@@ -13,7 +13,7 @@ const concat=async(dir,names)=>(await Promise.all(names.map(name=>read(dir,name)
    so source files never carry a second copy of a module. Edit the canonical
    files; open or test the built app in dist/. */
 const shared={
-  'app-foundation':await concat('packages/app-ui',['foundation.js','comparisons.js','markdown.js']),
+  'app-foundation':await concat('packages/app-ui',['foundation.js','comparisons.js','markdown.js','activity.js']),
   'app-ui-styles':await concat('packages/app-ui',['themes.css','components.css']),
   'theme-bootstrap':await read('packages/app-ui','theme-bootstrap.js'),
   'storage-engine':await concat('packages/storage-engine',['local.js','remote.js','handoff.js','undo.js']),

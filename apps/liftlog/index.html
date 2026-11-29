@@ -334,6 +334,9 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ex-links{ display:inline-flex; gap:var(--sp-3); align-items:center; }
 /* On the title row the links are icons: three 44px targets beside the name. */
 .workout-title-row{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
+.checkin-reminder{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); margin:var(--sp-3) 0 0; padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4); border:1px solid var(--warning); border-radius:var(--radius); background:var(--warning-soft); color:var(--text); }
+.checkin-reminder a{ color:var(--text); font-weight:650; min-height:44px; display:flex; align-items:center; }
+.checkin-reminder button{ flex:none; width:44px; height:44px; border:0; background:none; color:var(--muted); font-size:22px; line-height:1; border-radius:var(--radius); }
 .workout-title-row .ex-name{ flex:0 1 auto; min-width:0; }
 .workout-title-row .ex-links{ flex:none; }
 .ex-links.is-icons{ gap:2px; }
@@ -5355,6 +5358,17 @@ function syncShellActions(){
   const want = state.activeWorkout && ui.view === 'today' && !workoutHandoff.held() ? SHELL_FINISH : '';
   if (slot.dataset.html !== want){ slot.innerHTML = want; slot.dataset.html = want; }
 }
+/* Check-in reminder: during a workout on a day with no check-in, one line links
+   to Check-in. It reads Check-in's saved data on this device through
+   WorkoutActivity, never blocks the workout, and × hides it for this workout. */
+const CHECKIN_REMINDER_KEY = 'liftlog.v1.checkin-reminder-dismissed';
+function htmlCheckinReminder(w){
+  let dismissed = '';
+  try { dismissed = localStorage.getItem(CHECKIN_REMINDER_KEY) || ''; } catch {}
+  if (dismissed === w.id || WorkoutActivity.hasCheckin(Date.now())) return '';
+  return '<p class="checkin-reminder" role="status"><a href="/checkin/">Remember to check-in</a>' +
+    '<button type="button" data-action="dismiss-checkin-reminder" data-id="' + esc(w.id) + '" aria-label="Dismiss check-in reminder">×</button></p>';
+}
 function htmlActiveWorkout(w){
   const ex = currentExercise();
   const doneSets = workoutSets(w);
@@ -5373,7 +5387,7 @@ function htmlActiveWorkout(w){
           '<button type="button" class="btn btn-primary" data-action="finish-workout">' + IC.flag +
             '<span>Finish<span class="narrow-hide"> workout</span></span></button>' +
         '</div>' +
-      '</div>' +
+      '</div>' + htmlCheckinReminder(w) +
     '</div>';
 
   if (ex){
@@ -7576,6 +7590,10 @@ const actions = {
     render();
   },
   'cue-dismiss'(d){ ui.cueMenuId = null; dismissLoadCue(d.id); },
+  'dismiss-checkin-reminder'(d){
+    try { localStorage.setItem(CHECKIN_REMINDER_KEY, d.id); } catch {}
+    render();
+  },
   'cue-off'(d){ ui.cueMenuId = null; setLoadCuesOff(d.id, true); },
   'cue-on'(d){ setLoadCuesOff(d.id, false); },
   'cue-undismiss'(d){
@@ -8461,6 +8479,8 @@ function init(){
       return;
     }
     remoteStartupSync();
+    // Back from Check-in: a check-in saved there clears the reminder.
+    if (document.querySelector('.checkin-reminder') && WorkoutActivity.hasCheckin(Date.now())) render();
     wakeLockDenied = false;
     syncWakeLock();
     if (timer.running && (timer.endsAt - Date.now()) / 1000 <= 0) completeRest();
@@ -8477,6 +8497,8 @@ function init(){
   window.addEventListener('storage',event=>{
     // Another app on this site saved or forgot the shared connection.
     if(event.key===WorkoutStorage.SHARED_CONNECTION_KEY){storagePanel.reload();render();}
+    // A check-in saved in Check-in clears the reminder during a workout.
+    else if(event.key===WorkoutActivity.KEYS.checkin){if(document.querySelector('.checkin-reminder'))render();}
     else if(!event.key||event.key.startsWith('liftlog.'))renderStorageStatus();
   });
 

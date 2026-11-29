@@ -77,46 +77,44 @@ Version 1 and 2 data load unchanged, and older releases refuse version 3 data.
 
 ## Check-in
 
-Check-in records mood and symptoms in a few taps. Today shows a 1 to 5 mood row
-(Very low to Very good) and a chip per symptom. Every tap saves at once, with
-Undo in the toast.
+Check-in records one check-in per day: sleep, mood, soreness, fatigue and
+symptoms, each scored 1 to 5 with colors from blue (best) to rose (worst).
+Every tap saves at once, with Undo in the toast.
 
-- **Symptoms:** tapping a chip records the symptom as mild and moves it to a
-  row of levels (Mild, Moderate, Severe). Tapping a level sets it; tapping the
-  chosen level changes nothing, so trying levels never removes the symptom.
-  Only **×** on the row removes it from the check-in, with Undo. A symptom with
-  no tap is not recorded, and Check-in never counts it as absent.
-- **One sitting, one check-in:** taps within 30 minutes of a check-in's start
-  update it (adjustable from 0 to 240 minutes). Later taps start a new one.
-  Tapping the chosen mood again clears it, and a check-in with nothing left is
-  removed.
-- **Ongoing symptoms:** a symptom recorded mild or worse in the last 7 days
-  keeps its row in later check-ins. The row adds Gone and outlines the last
-  level, so one tap records today's level.
-  Gone ends it. The row notes when the run started; a gone record or a gap of
-  7 days starts a new run. Runs are worked out from the check-ins, with no
-  separate record.
-- **Other symptoms:** **+ Other** on Today records a symptom by name as mild.
-  A new name becomes a tracked item that shows on Today only while it is
-  recorded or ongoing.
-- **Note:** the collapsed Note box adds text to the open check-in.
-- **Days:** check-ins before 04:00 (adjustable) count toward the previous day.
-  History lists each day's check-ins, latest first.
+- **Day scores:** Sleep hours (<4 to >7), Sleep quality, Mood, Soreness and
+  Fatigue take one tap each. Tapping the chosen score again clears it.
+- **Symptoms:** a chip records 1 and opens a row of scores. On today each tap
+  records a timed score, so a symptom can change during the day; a second tap
+  within 10 minutes corrects it. Only **×** removes the symptom from the day.
+  A symptom with no tap is not recorded, and Check-in never counts it as
+  absent.
+- **Times and the day's scores:** long-press a score to pick its time.
+  Long-press a symptom's name for the day's scores in time order: edit, delete
+  or add. Tap the name for its history across days.
+- **Ongoing symptoms:** a symptom whose latest score in the 7 days before a day
+  is 1 or worse keeps its row on that day, with Gone added. The row shows no
+  earlier score or date.
+- **Days:** ‹ and › step between days, and History opens a day to edit. Taps
+  before 04:00 (adjustable) count toward the previous day.
+- **Copy a day's state:** plain text with every item recorded that day, the
+  symptoms' worst scores and their sequence, and the note.
+- **Workouts nearby:** the symptom history and the day's scores list Liftlog
+  workouts and Bike Cardio rides from this device on that day and the day
+  before, as plain times ("Lift workout 18:10 yesterday"). Check-in claims no
+  link between a session and a symptom.
 - **Tracked items:** Settings adds, renames, hides from Today and archives
   symptoms. Check-ins refer to items by id, so a rename shows in history and an
-  archived item keeps its history. Adding an archived name restores it.
+  archived item keeps its history.
 - **Delete all check-ins…** under Advanced & destructive actions confirms,
   keeps tracked items and settings, saves a recovery copy and pauses cloud
   backups.
 
 Check-in uses the shared local saving, recovery, backup files, cloud backups and
 updates, with its own `checkin.v1` namespace and `checkin-backup.json` default
-object. Capacity is 200 tracked items and 50,000 check-ins. Data version 2 adds
-symptom value 0 (gone). Version 1 data loads unchanged, and version 1 releases
-refuse version 2 data. Number and tag items already validate for a later
-release. Tap counts are in
-[apps/checkin/README.md](apps/checkin/README.md) and the remaining work is in
-[docs/CHECKIN-PLAN.md](docs/CHECKIN-PLAN.md).
+object. Capacity is 200 tracked items and 50,000 check-ins. Data version 4
+keeps timed symptom readings; version 3 data loads, and earlier versions are
+refused. Details are in [apps/checkin/README.md](apps/checkin/README.md) and
+the remaining work is in [docs/CHECKIN-PLAN.md](docs/CHECKIN-PLAN.md).
 
 ## Tabata timer
 
@@ -290,7 +288,7 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `packages/storage-engine/handoff.js` | Paused transfer validation, source holds, reviewed receipt and recovery |
 | `packages/storage-engine/remote.js` | S3 signing, separate-file backups, conditional sync, retries and recovery |
 | `packages/storage-ui/` | Shared storage summary, Backups & cloud storage panel, provider checks, backup browser and handoff presentation |
-| `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering and safe updates |
+| `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates and read-only activity across apps (`activity.js`) |
 | `apps/bike-cardio/history.js`, `apps/liftlog/comparisons.js` | Comparable workout interpretation |
 | `scripts/build.mjs` | Site build: home page, app folders, per-folder security headers, redirects and offline cache versions |
 | `site/` | Home page and site-wide 404 page sources |
