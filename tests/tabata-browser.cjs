@@ -117,8 +117,8 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     await sounds.addInitScript(()=>{
       window.tones=[];window.bells=[];window.whistles=[];window.decoded=[];
       window.AudioContext=class {
-        constructor(){this.state='suspended';this.currentTime=0;this.destination={};}
-        resume(){return new Promise(resolve=>{window.resumeAudio=()=>{this.state='running';resolve();};});}
+        constructor(){this.state='suspended';this.currentTime=0;this.destination={};window.audioContext=this;window.resumeCalls=0;}
+        resume(){window.resumeCalls++;return new Promise(resolve=>{window.resumeAudio=()=>{this.state='running';resolve();};});}
         // The app decodes the bell first, then the whistle.
         decodeAudioData(bytes){const name=window.decoded.length?'whistle':'bell';window.decoded.push({name,bytes:bytes.byteLength});return Promise.resolve({name,duration:name==='bell'?3:.9});}
         createBufferSource(){let timer;const source={connect(){},disconnect(){},start(at){(source.buffer.name==='bell'?window.bells:window.whistles).push({at});timer=setTimeout(()=>source.onended?.(),(at+source.buffer.duration)*1000);},stop(){clearTimeout(timer);source.onended?.();}};return source;}
@@ -142,6 +142,9 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     await soundPage.click('#pause');await soundPage.evaluate(()=>window.resumeAudio());await soundPage.clock.fastForward(3000);
     const rest=await cues();assert.equal(rest.whistles,2,'Resuming work whistles again');assert.equal(rest.bells,2,'Rest rings one bell strike');
     await soundPage.clock.fastForward(3000);assert.deepEqual([(await cues()).whistles,(await cues()).bells],[3,2],'The next round starts with a whistle');
+    // Android suspends audio during a call; coming back to the app resumes it.
+    const resumed=await soundPage.evaluate(()=>{const before=window.resumeCalls;window.audioContext.state='suspended';document.dispatchEvent(new Event('visibilitychange'));return window.resumeCalls-before;});
+    assert.equal(resumed,1,'Returning to the app resumes suspended audio');await soundPage.evaluate(()=>window.resumeAudio());
     await soundPage.clock.fastForward(4000);assert.equal((await cues()).bells,5,'Completion rings the recorded bell three times');
     assert.deepEqual(await soundPage.evaluate(()=>window.bells.slice(-3).map(b=>b.at)),[0,.18,.36],'Triple bell completes its strikes within 360 ms');
     await soundPage.click('#again');await soundPage.evaluate(()=>window.resumeAudio());await confirmAction(soundPage,()=>soundPage.click('#end'));

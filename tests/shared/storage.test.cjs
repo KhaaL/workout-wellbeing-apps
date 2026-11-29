@@ -448,3 +448,37 @@ test('a first conditional connection with data on both sides pauses, and a later
   await d.bike.remote.autoRemoteBackup();
   assert.deepEqual(calls,['GET'],'a later edit stays local while sync is paused');
 });
+
+test('conditional sync never overwrites unreadable saved data that has no recovery copy',async()=>{
+  const map=new Map([['bike-cardio.state.v1','{broken'],['bike-cardio.v1.unreadable','previous']]),d=setup(map);
+  assert.equal(d.bike.local.blocked,true);d.bike.remote.saveRemoteConfig({...cfg});
+  const cloud=d.bike.backup();cloud.updatedAt=Date.now();cloud.history=[legacyRecord()];
+  const calls=[];d.ctx.fetch=async(url,options)=>{calls.push(options.method);return new Response(JSON.stringify(cloud),{headers:{etag:'"1"'}});};
+  await d.bike.remote.remoteStartupSync();
+  assert.equal(map.get('bike-cardio.state.v1'),'{broken','the unreadable original stays in place');
+  await d.bike.remote.remoteBackup();
+  assert.equal(calls.includes('PUT'),false,'nothing is uploaded from a blocked copy');assert.equal(map.get('bike-cardio.state.v1'),'{broken');
+});
+
+test('a tab that lost a save conflict to another tab does not upload its stale copy',async()=>{
+  const map=new Map(),a=setup(map);a.bike.local.save({touch:false,remote:false,immediate:true});const b=setup(map);
+  a.bike.write('bike-cardio.history.v1',[legacyRecord()]);
+  const other=legacyRecord();other.id='stale';assert.equal(b.bike.write('bike-cardio.history.v1',[other]),false);
+  assert.equal(b.bike.local.conflict,true);
+  b.bike.remote.saveRemoteConfig({...cfg});const calls=[];
+  b.ctx.fetch=async(url,options)=>{calls.push(options.method);return new Response('',{status:404});};
+  await b.bike.remote.remoteBackup();
+  assert.equal(calls.includes('PUT'),false,'the stale tab uploads nothing');
+  assert.match(b.messages.join(' '),/Another tab changed/);
+});
+
+test('conditional startup sync during an active session waits for the backup interval',async()=>{
+  const d=setup();const last=Date.now()-60000;
+  d.bike.write('bike-cardio.history.v1',[legacyRecord()]);const cloud=d.bike.backup();
+  d.bike.remote.saveRemoteConfig({...cfg,lastUploadedModifiedAt:cloud.updatedAt,lastBackupAt:last});
+  const active=vm.runInContext("WorkoutCore.create({},Date.now(),'active')",d.ctx);d.bike.write('bike-cardio.active.v1',active);
+  const calls=[];d.ctx.fetch=async(url,options)=>{calls.push(options.method);return new Response(JSON.stringify(cloud),{headers:{etag:'"1"'}});};
+  await d.bike.remote.remoteStartupSync();
+  const work=d.bike.remote.readRemoteWork();assert.equal(work.pending,true);
+  assert.ok(work.nextAt>=last+5*60*1000,'an unlock mid-session waits for the 5-minute interval');assert.deepEqual(calls,['GET']);
+});

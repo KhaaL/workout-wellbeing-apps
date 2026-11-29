@@ -58,6 +58,16 @@ test('returning to the page retries again after three failed reconnects',async()
   d.setVisible(false);d.connection.visibilityChanged();d.setVisible(true);d.connection.visibilityChanged();
   assert.equal(d.timers.size,1);assert.equal([...d.timers.values()][0].delay,1000);
 });
+test('during a ride reconnects keep going after three failures, at most every 30 seconds',async()=>{
+  const d=setup();let riding=true;d.connection.env.keepTrying=()=>riding;await d.connection.connect();
+  d.device.gatt.connect=async()=>{throw Object.assign(new Error('gone'),{name:'NetworkError'});};
+  d.device.gatt.connected=false;d.device.dispatchEvent(new Event('gattserverdisconnected'));
+  const delays=[];
+  for(let attempt=0;attempt<7;attempt++){const [key,timer]=[...d.timers].at(-1);delays.push(timer.delay);d.timers.delete(key);timer.fn();await new Promise(resolve=>setImmediate(resolve));}
+  assert.deepEqual(delays,[1000,2000,4000,8000,16000,30000,30000]);assert.equal(d.timers.size,1,'still retrying');
+  riding=false;const [key,timer]=[...d.timers].at(-1);d.timers.delete(key);timer.fn();await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(d.timers.size,0,'once the ride ends the retries stop');
+});
 test('manual HR remains available when Bluetooth cannot be used',async()=>{
   const connection=new Connection({secure:false,protocol:'https:'});
   await connection.connect();assert.equal(connection.state,'unavailable');assert.match(connection.error,/HTTPS/);
@@ -80,6 +90,10 @@ test('bike power and cadence parse from Indoor Bike Data and Cycling Power packe
   const first=P.parseCyclingPower(bytes([0x20,2],[180,2],[100,2],[1000,2]));assert.equal(first.watts,180);assert.equal(first.cadence,null,'one crank event is not a cadence');
   const second=P.parseCyclingPower(bytes([0x20,2],[185,2],[101,2],[1683,2]),first);assert.equal(Math.round(second.cadence),90);
   assert.equal(P.parseCyclingPower(bytes([0x20,2],[185,2],[101,2],[1683,2]),second).cadence,second.cadence,'no new crank event keeps the cadence');
+  const timed1=P.parseCyclingPower(bytes([0x20,2],[180,2],[100,2],[1000,2]),null,10000),timed2=P.parseCyclingPower(bytes([0x20,2],[185,2],[101,2],[1683,2]),timed1,11000);
+  assert.equal(P.parseCyclingPower(bytes([0x20,2],[0,2],[101,2],[1683,2]),timed2,13500).cadence,timed2.cadence,'2.5 s without a crank event keeps the cadence');
+  const stopped=P.parseCyclingPower(bytes([0x20,2],[0,2],[101,2],[1683,2]),timed2,14100);assert.equal(stopped.cadence,0,'after 3 s without a crank event the rider has stopped');
+  assert.equal(P.parseCyclingPower(bytes([0x20,2],[0,2],[101,2],[1683,2]),stopped,20000).cadence,0,'and stays stopped');
   const wrapped=P.parseCyclingPower(bytes([0x20,2],[190,2],[0,2],[147,2]),{crank:{revs:65535,time:65000},cadence:null});assert.equal(Math.round(wrapped.cadence),90,'counters wrap at 65536');
   assert.equal(P.parseCyclingPower(bytes([0x25,2],[150,2],[50,1],[10,2],[101,2],[1683,2]),first).watts,150,'balance and torque fields are skipped');
 });

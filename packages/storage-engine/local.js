@@ -20,7 +20,7 @@ globalThis.WorkoutStorage = (() => {
   }
   function createLocal(options) {
     const storage = options.storage || globalThis.localStorage;
-    let timer = 0, pending = false, failed = false, blocked = false, existing = false, warning = '', baseline, observed;
+    let timer = 0, pending = false, failed = false, blocked = false, conflict = false, existing = false, warning = '', baseline, observed;
     const cached=new Map(),cacheKeys=new Set(options.cacheKeys||[]);
     function invalidate(changed){for(const key of changed||cacheKeys)cached.delete(key);}
     function serialize(state){
@@ -66,8 +66,8 @@ globalThis.WorkoutStorage = (() => {
       if (blocked) { failed = true; notify(); return false; }
       try {
         const serialized=serialize(options.getState()),current=storage.getItem(options.key);
-        if(baseline!==undefined&&current!==baseline&&current!==serialized){pending=true;failed=true;warning='Another tab changed this app’s data. Download a backup of this tab’s changes, then reload to review the saved copy.';notify();return false;}
-        if(current!==serialized)storage.setItem(options.key,serialized);baseline=serialized;observed=serialized;failed=false;notify();return true;
+        if(baseline!==undefined&&current!==baseline&&current!==serialized){pending=true;failed=true;conflict=true;warning='Another tab changed this app’s data. Download a backup of this tab’s changes, then reload to review the saved copy.';notify();return false;}
+        if(current!==serialized)storage.setItem(options.key,serialized);baseline=serialized;observed=serialized;failed=false;conflict=false;notify();return true;
       }
       catch (error) { pending = true; failed = true; notify(); return false; }
     }
@@ -87,14 +87,17 @@ globalThis.WorkoutStorage = (() => {
     function commit(candidate, recovery) {
       try {
         const serialized=JSON.stringify(candidate),current=storage.getItem(options.key);
-        if(baseline!==undefined&&current!==baseline&&current!==serialized){failed=true;warning='Another tab changed this app’s data. Download a backup of this tab’s changes, then reload before replacing it.';notify();return false;}
+        if(baseline!==undefined&&current!==baseline&&current!==serialized){failed=true;conflict=true;warning='Another tab changed this app’s data. Download a backup of this tab’s changes, then reload before replacing it.';notify();return false;}
         if (recovery) storage.setItem(recovery.key, JSON.stringify(recovery.payload));
         storage.setItem(options.key,serialized);baseline=serialized;observed=serialized;cached.clear();
       } catch (error) { failed = true; notify(); return false; }
-      clearTimeout(timer); timer = 0; pending = false; failed = false; blocked = false; existing = true; warning = '';
+      clearTimeout(timer); timer = 0; pending = false; failed = false; blocked = false; conflict = false; existing = true; warning = '';
       options.setState(candidate); notify(); return true;
     }
-    return {load, save, flush, commit, rescue, get failed(){return failed;}, get blocked(){return blocked;},
+    // conflict: another tab saved over this tab's baseline. This tab's memory
+    // is then stale, so it must not reach the cloud, where it would replace
+    // the newer copy on the next sync.
+    return {load, save, flush, commit, rescue, get failed(){return failed;}, get blocked(){return blocked;}, get conflict(){return conflict;},
       get pending(){return pending;}, get warning(){return warning;}, get existing(){return existing;}, set existing(value){existing = value;}};
   }
   // One cloud connection for every app on the site; see remote.js.

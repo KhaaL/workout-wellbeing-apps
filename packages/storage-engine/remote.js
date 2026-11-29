@@ -432,6 +432,9 @@ function commitSnapshot(candidate){ enforceBackupLimits(candidate); validateBack
 function installRemoteSnapshot(candidate, remoteAt, expected, ctx, message){
   if (ctx) assertRemote(ctx);
   if (remoteSyncPaused()){ setRemoteStatus('paused','Local copy protected — cloud sync paused'); return false; }
+  // Unreadable saved data with no recovery copy still sits in the main key; a
+  // cloud copy must not overwrite it without the person choosing a restore.
+  if (app.local.blocked){ setRemoteStatus('error','Local data unreadable — restore a backup to replace it'); return false; }
   if (app.isActive() || (expected != null && expected !== localRevisionKey())){
     writeRemoteWork({ ...(readRemoteWork() || {}), pending:true, deferred:true, revision:remoteSnapshotTime(app.state) });
     setRemoteStatus('pending','Remote replacement deferred — workout or local edits; recheck after workout'); return false;
@@ -544,7 +547,9 @@ function resumeImmutableBackups(cfg){
 function remoteRestoreLegacy(){const cfg=configured();return remoteRestoreSnapshot(cfg.objectKey||REMOTE_OBJECT_KEY_DEFAULT,true);}
 async function putRemoteBackup(cfg, ctx){
   if(syncMode(cfg)==='immutable')return appendRemoteBackup(cfg,ctx);
+  if(app.local.blocked)throw new Error('Restore a valid local backup before uploading');
   const localSaved = flushSave();
+  if(app.local.conflict)throw new Error('Another tab changed this app’s data. Reload before backing up');
   if (!localSaved) setRemoteStatus('warning','Local saving failed — checking cloud backup');
   for (let attempt = 0; attempt < 3; attempt++){
     assertRemote(ctx);
@@ -732,7 +737,7 @@ async function remoteStartupSync(){
       const expected = localRevisionKey();
       const remote = await readRemoteBackup(cfg,ctx);
       const result = reconcileRemote(remote,expected,ctx);
-      if (result === 'upload') scheduleRemoteBackup(0);
+      if (result === 'upload') scheduleRemoteBackup();
       else if (result === 'pristine') setRemoteStatus('synced','Cloud sync on — the cloud is empty; your first change uploads this device’s data');
       else if (['same','restored'].includes(result)) markRemoteSuccess(cfg,remoteSnapshotTime(app.state),ctx,result === 'restored' ? 'Restored from remote' : 'Up to date');
     } catch(e){ retryRemoteError(e,ctx); }
