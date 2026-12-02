@@ -45,6 +45,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const menu = page.getByRole('dialog', { name:'Bench' });
     assert.deepEqual(await menu.locator('button').allTextContents(), ['Remove Bench', 'Cancel'], 'the pencil offers no move: the handle does that');
     await menu.getByRole('button', { name:'Cancel' }).click();
+    /* the menu's close handler returns focus to the pencil; wait for it so it cannot land after the move */
+    await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor') && document.activeElement && document.activeElement.id === 'ri-more-0');
     await page.locator('#ri-grip-0').press('ArrowDown');
     await page.waitForFunction(() => window.testAPI.ui.routineDraft.items.map(it => it.exerciseId).join() === 'b,a,c');
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ri-grip-1', 'focus follows the moved row, on its handle');
