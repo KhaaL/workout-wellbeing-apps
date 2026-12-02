@@ -169,10 +169,48 @@ const routinesFile = {
 
     /* The routine editor shows the plan in words and can drop it. */
     await page.evaluate(() => { const t = window.testAPI; t.navigate('today'); t.ui.routineDraft = t.newRoutineDraft(t.routineById('rt-push')); t.render(); });
-    const summaries = await page.locator('.set-plan-summary > span').allTextContents();
+    const summaries = await page.locator('.set-plan-summary > button > span').allTextContents();
     assert.deepEqual(summaries, ['Set plan · 2 warm-ups · 3 × 6–10 @ 55 (2 × 27.5) RIR 2',
       'Set plan · 2 warm-ups · top 1 × 6–8 @ 70 RIR 1 · back-off 2 × 10–12 @ 59 RIR 2']);
     assert.equal(await page.locator('#main [data-bind="ritem"][data-idx="0"]').count(), 0, 'no fields to edit that the plan would override');
+
+    /* The summary opens a per-set editor: change a type, reps and RIR, remove a warm-up, add a set. */
+    await page.locator('#ri-plan-0').click();
+    const sets = page.getByRole('dialog', { name:'Sets for Bench Press' });
+    await sets.waitFor();
+    assert.equal(await sets.locator('.sp-row').count(), 5, 'one row per planned set');
+    assert.deepEqual(await sets.locator('.sp-n').allTextContents(), ['Set 1', 'Set 2', 'Set 3', 'Set 4', 'Set 5']);
+    assert.equal(await sets.locator('.sp-row').nth(0).locator('[data-sp="rir"]').count(), 0, 'a warm-up has no RIR field');
+    await sets.locator('.sp-row').nth(2).locator('[data-sp="type"]').selectOption('top');
+    await sets.locator('.sp-row').nth(2).locator('[data-sp="weight"]').fill('60');
+    await sets.locator('.sp-row').nth(2).locator('[data-sp="reps"]').fill('4-6');
+    await sets.locator('.sp-row').nth(2).locator('[data-sp="rir"]').fill('1');
+    await sets.getByRole('button', { name:'Remove set 1' }).click();
+    assert.equal(await sets.locator('.sp-row').count(), 4);
+    await sets.getByRole('button', { name:'Add set' }).click();
+    assert.equal(await sets.locator('.sp-row').count(), 5, 'Add set copies the last non-warm-up row');
+    await sets.locator('.sp-row').nth(3).locator('[data-sp="reps"]').fill('six');
+    await sets.getByRole('button', { name:'Save sets' }).click();
+    assert.match(await sets.locator('[role="alert"]').textContent(), /count such as 8/, 'a reps field that does not parse is named');
+    await sets.locator('.sp-row').nth(3).locator('[data-sp="reps"]').fill('6-10');
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the dialog fits a phone');
+    await sets.getByRole('button', { name:'Save sets' }).click();
+    await page.waitForFunction(() => !document.querySelector('dialog.set-plan-editor'));
+    assert.deepEqual(await page.evaluate(() => { const it = window.testAPI.ui.routineDraft.items[0]; return { sets:it.sets, plan:it.setPlan }; }), { sets:4, plan:[
+      { type:'warmup', weight:45, reps:4, restSec:90 },
+      { type:'top', weight:60, repsMin:4, repsMax:6, targetRir:1 },
+      { type:'working', weight:55, repsMin:6, repsMax:10, targetRir:2 },
+      { type:'working', weight:55, repsMin:6, repsMax:10, targetRir:2 },
+      { type:'working', weight:55, repsMin:6, repsMax:10, targetRir:2 }] }, 'the edited plan is in the draft; the kept warm-up keeps its rest');
+    assert.equal(await page.locator('.set-plan-summary > button > span').first().textContent(),
+      'Set plan · 1 warm-up · top 1 × 4–6 @ 60 (2 × 30) RIR 1 · 3 × 6–10 @ 55 (2 × 27.5) RIR 2', 'the summary follows');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ri-plan-0', 'focus returns to the summary');
+    /* Cancel leaves the draft alone; the pencil opens the same editor. */
+    await page.locator('#ri-more-0').click();
+    await page.getByRole('button', { name:'Edit sets…' }).click();
+    await sets.locator('.sp-row').nth(1).locator('[data-sp="weight"]').fill('99');
+    await sets.getByRole('button', { name:'Cancel' }).click();
+    assert.equal(await page.evaluate(() => window.testAPI.ui.routineDraft.items[0].setPlan[1].weight), 60, 'Cancel discards the edits');
     await page.locator('#ri-more-1').click();
     await page.getByRole('button', { name:'Remove set plan' }).click();
     await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor'));
@@ -190,6 +228,6 @@ const routinesFile = {
       ['warmup', 'warmup', 'working', 'working', 'working'], 'the plan is still there after a reload');
 
     assert.deepEqual(errors, []);
-    console.log('set-plans: 40 checks passed');
+    console.log('set-plans: 51 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

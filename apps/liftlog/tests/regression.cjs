@@ -282,16 +282,13 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         getComputedStyle(rows[0], '::before').borderLeftColor === violet && violet !== green &&
         getComputedStyle(rows[1], '::after').content === '"OR"';
     }), true, 'adjacent alternatives have a violet bracket and one OR pill');
-    await page.locator('[data-action="ritem-menu"][data-move="Back Squat and Leg Press"]').first().click();
-    await page.getByRole('button', {name:'Move Back Squat and Leg Press down'}).click();
-    await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor'));
+    /* the handle's arrow key moves the pair as one, past the next row */
+    await page.getByRole('button', {name:/^Reorder Back Squat and Leg Press\./}).first().press('ArrowDown');
     assert.deepEqual(await page.evaluate(() => {
       const t = window.testAPI;
       return t.ui.routineDraft.items.map(it => t.state.exercises.find(ex => ex.id === it.exerciseId).name);
     }), ['Plank', 'Back Squat', 'Leg Press'], 'arrow moves both alternatives together');
-    await page.locator('[data-action="ritem-menu"][data-move="Back Squat and Leg Press"]').first().click();
-    await page.getByRole('button', {name:'Move Back Squat and Leg Press up'}).click();
-    await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor'));
+    await page.getByRole('button', {name:/^Reorder Back Squat and Leg Press\./}).first().press('ArrowUp');
     assert.deepEqual(await page.evaluate(() => {
       const t = window.testAPI;
       return t.ui.routineDraft.items.map(it => t.state.exercises.find(ex => ex.id === it.exerciseId).name);
