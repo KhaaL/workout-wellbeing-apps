@@ -174,10 +174,23 @@ const routinesFile = {
       'Set plan · 2 warm-ups · top 1 × 6–8 @ 70 RIR 1 · back-off 2 × 10–12 @ 59 RIR 2']);
     assert.equal(await page.locator('#main [data-bind="ritem"][data-idx="0"]').count(), 0, 'no fields to edit that the plan would override');
 
+    /* On a phone a plan row is the name, then the plan on one line with the pencil beside it. */
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#main .item-row.has-plan')].map(row => {
+      const plan = row.querySelector('.set-plan-open').getBoundingClientRect(), pen = row.querySelector('.ri-more').getBoundingClientRect();
+      const text = row.querySelector('.set-plan-open > span');
+      return { sameLine:pen.top < plan.bottom && pen.bottom > plan.top, oneLine:plan.height < 50, cut:text.scrollWidth > text.clientWidth,
+        nowrap:getComputedStyle(text).whiteSpace === 'nowrap' };
+    })), [{ sameLine:true, oneLine:true, cut:true, nowrap:true }, { sameLine:true, oneLine:true, cut:true, nowrap:true }],
+      'both plans are one line beside their pencil; the long text is cut off');
+
     /* The summary opens a per-set editor: change a type, reps and RIR, remove a warm-up, add a set. */
     await page.locator('#ri-plan-0').click();
     const sets = page.getByRole('dialog', { name:'Sets for Bench Press' });
     await sets.waitFor();
+    assert.equal(await sets.locator('.sp-unit').textContent(), 'Loads in kg, the total of 2 implements.', 'the unit is said once, under the title');
+    assert.deepEqual(await sets.locator('.sp-row').nth(2).locator('.field .cap').allTextContents(), ['Weight', 'Reps', 'RIR']);
+    assert.equal(await sets.locator('.sp-row').nth(2).locator('.field').evaluateAll(fs => new Set(fs.map(f => Math.round(f.getBoundingClientRect().top))).size), 1,
+      'weight, reps and RIR share one line');
     assert.equal(await sets.locator('.sp-row').count(), 5, 'one row per planned set');
     assert.deepEqual(await sets.locator('.sp-n').allTextContents(), ['Set 1', 'Set 2', 'Set 3', 'Set 4', 'Set 5']);
     assert.equal(await sets.locator('.sp-row').nth(0).locator('[data-sp="rir"]').count(), 0, 'a warm-up has no RIR field');
@@ -228,6 +241,6 @@ const routinesFile = {
       ['warmup', 'warmup', 'working', 'working', 'working'], 'the plan is still there after a reload');
 
     assert.deepEqual(errors, []);
-    console.log('set-plans: 51 checks passed');
+    console.log('set-plans: 55 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

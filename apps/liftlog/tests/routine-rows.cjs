@@ -54,8 +54,22 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.getByRole('dialog', { name:'Plank' }).getByRole('button', { name:'Remove Plank' }).click();
     await page.waitForFunction(() => window.testAPI.ui.routineDraft.items.length === 2);
 
+    /* 4. Add exercise is the footer's last button, at its far right, apart from Save and Cancel. */
+    assert.equal(await page.locator('#routine-form .routine-tools .ov-tool-title', { hasText:'Add exercise' }).count(), 0, 'no separate Add exercise band');
+    assert.deepEqual(await page.locator('#routine-form .form-footer button:visible').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim())),
+      ['Save routine', 'Cancel', 'Add exercise…']);
+    assert.equal(await page.evaluate(() => {
+      const f = document.querySelector('#routine-form .form-footer').getBoundingClientRect(), add = document.getElementById('routine-add-open').getBoundingClientRect();
+      return Math.abs(f.right - add.right) < 1 && add.top < f.bottom;
+    }), true, 'it sits at the right edge of the footer row');
+    assert.equal(await page.locator('#routine-add-open').isEnabled(), true);
+    /* with an empty library it stays, greyed out */
+    await page.evaluate(() => { const t = window.testAPI; t.state.exercises.forEach(e => { e.archived = true; }); t.render(); });
+    assert.equal(await page.locator('#routine-add-open').isDisabled(), true, 'an empty library disables it');
+    assert.match(await page.locator('#routine-add-open').getAttribute('title'), /Add one in Exercises first/);
+
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('routine-rows: 10 checks passed');
+    console.log('routine-rows: 15 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
