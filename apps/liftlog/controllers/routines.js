@@ -470,8 +470,8 @@ function routineStep(idx, dir){
   const row = dir < 0 ? d.items.indexOf(target[0]) : d.items.indexOf(target[target.length - 1]);
   const offset = groups[groupIndex].indexOf(d.items[idx]);
   const landed = (dir < 0 ? d.items.indexOf(target[0]) : d.items.indexOf(groups[groupIndex][0]) + target.length) + offset;
-  /* focus follows the moved row, on its pencil, where the move was chosen */
-  context.SORTABLES['routine-items'].drop(idx, row, 'ri-more-' + landed);
+  /* focus stays on the moved row's handle, so a held arrow key keeps moving it */
+  context.SORTABLES['routine-items'].drop(idx, row, 'ri-grip-' + landed);
 }
 function removeRoutineItem(idx){
   const d = context.ui.routineDraft; if (!d) return;

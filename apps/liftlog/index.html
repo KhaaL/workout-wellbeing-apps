@@ -759,6 +759,23 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .item-row .item-actions{ grid-column:-2 / -1; }
 .set-plan-summary{ grid-column:3 / -2; display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--muted); align-self:center; }
 .set-plan-summary strong{ color:var(--text); }
+.set-plan-open{
+  display:flex; align-items:center; gap:var(--sp-2); min-height:44px; padding:var(--sp-1) var(--sp-2); margin-inline:calc(-1 * var(--sp-2));
+  border:1px solid var(--border); border-radius:var(--radius); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer;
+}
+.set-plan-open:hover{ background:var(--surface-2); }
+/* The set plan editor scrolls its rows and keeps Add, the error and the
+   actions in reach on a phone. */
+.set-plan-editor{ max-height:min(88vh,900px); overflow-y:auto; }
+.set-plan-editor .sp-rows{ display:grid; gap:var(--sp-2); margin:var(--sp-3) 0; }
+.set-plan-editor .sp-row{ border:0; border-top:1px solid var(--border); padding:var(--sp-2) 0 0; margin:0; min-width:0; }
+.set-plan-editor .sp-head{ display:flex; align-items:center; gap:var(--sp-2); }
+.set-plan-editor .sp-n{ font-weight:600; min-width:6ch; }
+.set-plan-editor .sp-head select{ flex:1; min-width:0; min-height:44px; }
+.set-plan-editor .sp-fields{ display:grid; grid-template-columns:repeat(auto-fit, minmax(6rem, 1fr)); gap:var(--sp-2); margin-top:var(--sp-2); }
+.set-plan-editor .sp-fields .field{ margin-bottom:0; }
+.set-plan-editor .sp-add{ width:100%; margin-bottom:var(--sp-3); }
+.set-plan-editor .error-text{ margin-bottom:var(--sp-3); }
 /* Shape and label carry the meaning: a violet OR bracket for either-of, a
    green + bracket for a superset. --pair picks the colour per kind. */
 .either-pair{ --pair:var(--either); }
@@ -6263,6 +6280,112 @@ function setPlanSummary(it, def){
   }
   return [warmups ? plural(warmups, 'warm-up') : '', ...parts.map(p => p.text.replace('× ', p.n + ' × '))].filter(Boolean).join(' · ');
 }
+/* A routine item's set plan, one row per set: type, load, reps or range and
+   RIR. Edits a copy; Save writes it to the draft, which the routine's own
+   Save commits. A warm-up keeps its rest, which this dialog does not show. */
+const SET_PLAN_LABELS = { warmup:'Warm-up', working:'Working', top:'Top set', backoff:'Back-off' };
+function openSetPlanEditor(idx, openerId){
+  const d = ui.routineDraft, it = d && d.items[idx];
+  if (!it || !Array.isArray(it.setPlan)) return;
+  const def = exerciseById(it.exerciseId), name = def ? def.name : 'exercise';
+  const timed = !!def && def.unit === 'time', loaded = !!def && !timed;
+  const loadCap = (def && def.unit === 'bw' ? 'Added' : 'Weight') + (loaded ? ' (' + exerciseLoadLabel(def) + ')' : '');
+  let rows = deepCopy(it.setPlan);
+  const dlg = document.createElement('dialog');
+  dlg.className = 'numeric-editor set-plan-editor'; dlg.setAttribute('aria-label', 'Sets for ' + name);
+  dlg.innerHTML = '<h2>Sets for ' + esc(name) + '</h2>' +
+    '<p class="hint">One row per set, in order. Warm-ups count toward neither volume nor records.</p>' +
+    '<div class="sp-rows"></div>' +
+    '<button type="button" class="btn sp-add" value="add">' + IC.plus + '<span>Add set</span></button>' +
+    '<p class="error-text" role="alert" hidden></p>' +
+    '<div class="editor-actions"><div class="editor-pair"><button type="button" class="btn" value="cancel">Cancel</button>' +
+    '<button type="button" class="btn btn-primary" value="save">Save sets</button></div></div>';
+  const box = dlg.querySelector('.sp-rows'), error = dlg.querySelector('.error-text');
+  const field = (cap, k, attrs, value) => '<label class="field"><span class="cap">' + cap + '</span>' +
+    '<input data-sp="' + k + '" ' + attrs + ' value="' + esc(value == null ? '' : value) + '" placeholder="–"></label>';
+  const paint = () => {
+    box.innerHTML = rows.map((e, k) => {
+      const warm = e.type === 'warmup', label = 'Set ' + (k + 1);
+      const count = warm ? (e.reps != null ? String(e.reps) : '')
+        : targetRangeLabel({ targetRepsMin:e.repsMin, targetRepsMax:e.repsMax }).replace(/^–$/, '');
+      return '<fieldset class="sp-row" data-k="' + k + '"><legend class="sr-only">' + esc(label) + '</legend>' +
+        '<div class="sp-head"><span class="sp-n" aria-hidden="true">' + esc(label) + '</span>' +
+          '<select data-sp="type" aria-label="' + esc(label) + ' type">' + SET_PLAN_TYPES.map(t =>
+            '<option value="' + t + '"' + (t === e.type ? ' selected' : '') + '>' + SET_PLAN_LABELS[t] + '</option>').join('') + '</select>' +
+          '<button type="button" class="icon-btn sp-rm" data-k="' + k + '" aria-label="Remove ' + esc(label.toLowerCase()) + '"' +
+            (rows.length < 2 ? ' disabled' : '') + '>' + IC.trash + '</button></div>' +
+        '<div class="sp-fields">' +
+          (loaded ? field(loadCap, 'weight', 'type="number" min="0" step="any" inputmode="decimal"', e.weight) : '') +
+          field(timed ? 'Sec' : 'Reps', 'reps', 'type="text" inputmode="text" autocomplete="off" spellcheck="false" title="' +
+            (warm ? 'A count such as 8' : 'A count such as 8, or a range such as 8-12') + '"', count) +
+          (warm ? '' : field('RIR', 'rir', 'type="number" min="0" max="10" step="1" inputmode="numeric"', e.targetRir)) +
+        '</div></fieldset>';
+    }).join('');
+  };
+  /* The rows as typed, with the text kept where it does not parse so Save can
+     name the set; anything this dialog does not show (a warm-up's rest) stays. */
+  const read = () => {
+    let bad = null;
+    rows = [...box.querySelectorAll('.sp-row')].map(row => {
+      const prev = rows[Number(row.dataset.k)] || {}, get = k => { const el = row.querySelector('[data-sp="' + k + '"]'); return el ? el.value.trim() : ''; };
+      const e = { type:get('type') };
+      if (loaded){ const w = toNum(get('weight')); if (w != null && w >= 0) e.weight = w; }
+      else if (prev.weight != null) e.weight = prev.weight;
+      const text = get('reps'), range = text === '' ? null : parseRepRange(text);
+      if (text !== '' && !range && !bad) bad = (e.type === 'warmup' ? 'A warm-up' : 'Each set') + ' needs a count such as 8' + (e.type === 'warmup' ? '.' : ', or a range such as 8-12.');
+      if (e.type === 'warmup'){
+        if (range) e.reps = range.max;
+        if (prev.type === 'warmup' && prev.restSec != null) e.restSec = prev.restSec;
+      } else {
+        if (range){ e.repsMin = range.min; e.repsMax = range.max; }
+        const rir = toNum(get('rir'));
+        e.targetRir = row.querySelector('[data-sp="rir"]') ? (rir == null ? null : rir)
+          : prev.targetRir != null ? prev.targetRir : it.targetRir != null ? it.targetRir : null;
+      }
+      return e;
+    });
+    return bad;
+  };
+  const focusRow = (k, sel) => { const el = box.querySelector('.sp-row[data-k="' + k + '"] ' + sel); if (el) el.focus(); };
+  box.addEventListener('change', e => { if (e.target.dataset.sp === 'type'){ const k = e.target.closest('.sp-row').dataset.k; read(); paint(); focusRow(k, '[data-sp="type"]'); } });
+  let saved = false;
+  dlg.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.classList.contains('sp-rm')){
+      read(); const k = Number(b.dataset.k); rows.splice(k, 1); paint();
+      focusRow(Math.min(k, rows.length - 1), '.sp-rm:not([disabled])');
+      if (!box.contains(document.activeElement)) focusRow(Math.min(k, rows.length - 1), '[data-sp="type"]');
+    } else if (b.value === 'add'){
+      read();
+      const last = [...rows].reverse().find(x => x.type !== 'warmup');
+      rows.push(last ? deepCopy(last) : { type:'working', repsMin:it.repsMin, repsMax:it.repsMax, targetRir:it.targetRir, weight:it.weight });
+      paint(); focusRow(rows.length - 1, loaded ? '[data-sp="weight"]' : '[data-sp="reps"]');
+    } else if (b.value === 'cancel') dlg.close();
+    else if (b.value === 'save'){
+      const bad = read();
+      const plan = bad ? null : normalizeSetPlan(rows);
+      const work = rows.filter(x => x.type !== 'warmup').length;
+      const why = bad || (!work ? 'Keep at least one set that is not a warm-up.'
+        : work > ITEM_LIMITS.sets[1] ? 'At most ' + ITEM_LIMITS.sets[1] + ' sets besides warm-ups.'
+        : !plan ? 'At most 24 rows, warm-ups included.' : '');
+      if (why){ error.textContent = why; error.hidden = false; return; }
+      it.setPlan = plan; it.sets = work;
+      /* the item's own figures stay a summary of the plan for older versions */
+      const first = plan.find(x => x.type === 'working') || plan.find(x => x.type !== 'warmup');
+      if (first.repsMin != null){ it.repsMin = first.repsMin; it.repsMax = first.repsMax; }
+      it.targetRir = first.targetRir; if (first.weight != null) it.weight = first.weight;
+      saved = true; dlg.close();
+    }
+  });
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (saved){ ui.focus = openerId; render(); toast('Sets updated for ' + name); }
+    else { const back = document.getElementById(openerId); if (back) back.focus(); }
+  }, { once:true });
+  paint();
+  document.body.append(dlg); dlg.showModal();
+  focusRow(0, '[data-sp="type"]');
+}
 function htmlRoutineEditor(){
   const d = ui.routineDraft;
   const groups = routineGroups(d.items);
@@ -6318,7 +6441,9 @@ function htmlRoutineEditor(){
     /* A set plan replaces the four fields: they would be ignored while it
        exists, so the row shows the plan and offers to drop it. */
     const targetFields = it.setPlan ? '<span class="set-plan-summary">' +
-        '<span><strong>Set plan</strong> · ' + esc(setPlanSummary(it, e)) + '</span></span>' :
+        '<button type="button" class="set-plan-open" id="ri-plan-' + i + '" data-action="ritem-plan" data-idx="' + i + '" ' +
+          'aria-label="Edit sets for ' + esc(name) + ': ' + esc(setPlanSummary(it, e)) + '">' +
+          '<span><strong>Set plan</strong> · ' + esc(setPlanSummary(it, e)) + '</span></button></span>' :
       numberField('Sets', 'sets', it.sets, 'max="12" step="1" inputmode="numeric"') +
       '<label class="field"><span class="cap">' + countLabel + '</span>' +
         '<input type="text" inputmode="text" autocomplete="off" spellcheck="false" ' +
@@ -6340,11 +6465,11 @@ function htmlRoutineEditor(){
         (partner && groups[groupIndex][0] === it ? '<span class="sr-only">' + pairSr + esc(partnerDef ? partnerDef.name : 'alternative') + '</span>' : '') + '</span>' +
       targetFields +
       /* The handle reorders (drag, or the arrow keys); the pencil holds the
-         rest, as a set's pencil does in a workout. */
+         rest, as a set's pencil does in a workout. A set plan opens from its
+         own summary as well. */
       '<span class="item-actions">' +
         '<button type="button" class="icon-btn ri-more" id="ri-more-' + i + '" data-action="ritem-menu" data-idx="' + i + '" ' +
-          'data-first="' + (groupIndex === 0) + '" data-last="' + (groupIndex === groups.length - 1) + '" data-move="' + esc(moveName) + '" ' +
-          'aria-label="More for ' + esc(name) + '" title="Move, set plan or remove">' + IC.pen + '</button>' +
+          'aria-label="More for ' + esc(name) + '" title="' + (it.setPlan ? 'Edit sets, set plan or remove' : 'Remove') + '">' + IC.pen + '</button>' +
       '</span>' +
     '</div>';
     /* under the second row of a superset that is worth a second look */
@@ -7646,16 +7771,14 @@ const actions = {
     closePairDialog(true);
     if (ui.pairScope === 'session') toast('Superset split for this workout');
   },
-  'ritem-up'(d){ routineStep(Number(d.idx), -1); },
-  'ritem-down'(d){ routineStep(Number(d.idx), 1); },
   'ritem-rm'(d){ removeRoutineItem(Number(d.idx)); },
-  /* A routine row's rarer changes, behind its pencil. */
+  'ritem-plan'(d, el){ openSetPlanEditor(Number(d.idx), el && el.id ? el.id : 'ri-plan-' + d.idx); },
+  /* A routine row's rarer changes, behind its pencil. Order is the handle's. */
   'ritem-menu'(d){
     const i = Number(d.idx), it = ui.routineDraft && ui.routineDraft.items[i]; if (!it) return;
     const name = (exerciseById(it.exerciseId) || {}).name || 'exercise';
     actionMenu(name, 'ri-more-' + i, [
-      { label:'Move ' + d.move + ' up', disabled:d.first === 'true', run:() => actions['ritem-up'](d) },
-      { label:'Move ' + d.move + ' down', disabled:d.last === 'true', run:() => actions['ritem-down'](d) },
+      ...(it.setPlan ? [{ label:'Edit sets…', hint:'Type, load, reps and RIR for each set.', run:() => openSetPlanEditor(i, 'ri-more-' + i) }] : []),
       ...(it.setPlan ? [{ label:'Remove set plan', hint:'Keep ' + plural(it.sets, 'set') + ' of ' + targetRangeLabel({ targetRepsMin:it.repsMin, targetRepsMax:it.repsMax }),
         run:() => actions['ritem-clear-plan'](d) }] : []),
       { label:'Remove ' + name, cls:'btn-danger', run:() => actions['ritem-rm'](d) }]);
@@ -8020,7 +8143,10 @@ const SORTABLES = {
       render();
       const e = exerciseById(item.exerciseId);
       announce((e ? e.name : 'Exercise') + ' moved to position ' + (landed+1) + ' of ' + d.items.length + '.');
-    }
+    },
+    /* An arrow key moves the row's whole pair past the next row or pair:
+       a plain index step would land inside its own pair and do nothing. */
+    step(idx, dir){ routineStep(idx, dir); }
   }
 };
 function sortRows(s){ return Array.prototype.slice.call(document.querySelectorAll(s.in + ' ' + s.row)); }
@@ -8126,6 +8252,7 @@ document.addEventListener('keydown', e => {
   const s = SORTABLES[handle.dataset.drag]; if (!s) return;
   const rows = sortRows(s);
   const from = rows.indexOf(handle.closest(s.row));
+  if (s.step && from !== -1){ e.preventDefault(); s.step(from, dir); return; }
   const to = from + dir;
   if (from === -1 || to < 0 || to >= rows.length) return;
   e.preventDefault();

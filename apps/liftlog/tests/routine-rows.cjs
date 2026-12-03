@@ -38,15 +38,18 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.getByRole('dialog', { name:'Superset' }).isVisible(), true);
     await page.getByRole('dialog', { name:'Superset' }).getByRole('button', { name:'Close' }).click();
 
-    /* 3. Each row has a handle and a pencil, no arrows or trash; the pencil moves and removes. */
+    /* 3. Each row has a handle and a pencil, no arrows or trash; the handle moves, the pencil removes. */
     assert.equal(await page.locator('#routine-form .item-row [data-action="ritem-up"], #routine-form .item-row [data-action="ritem-rm"]').count(), 0);
     assert.equal(await page.locator('#routine-form .item-row').evaluateAll(rs => rs.every(r => r.querySelector('.grip') && r.querySelector('.ri-more'))), true);
     await page.locator('#ri-more-0').click();
     const menu = page.getByRole('dialog', { name:'Bench' });
-    assert.equal(await menu.getByRole('button', { name:'Move Bench up' }).isDisabled(), true, 'the first row cannot move up');
-    await menu.getByRole('button', { name:'Move Bench down' }).click();
+    assert.deepEqual(await menu.locator('button').allTextContents(), ['Remove Bench', 'Cancel'], 'the pencil offers no move: the handle does that');
+    await menu.getByRole('button', { name:'Cancel' }).click();
+    /* the menu's close handler returns focus to the pencil; wait for it so it cannot land after the move */
+    await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor') && document.activeElement && document.activeElement.id === 'ri-more-0');
+    await page.locator('#ri-grip-0').press('ArrowDown');
     await page.waitForFunction(() => window.testAPI.ui.routineDraft.items.map(it => it.exerciseId).join() === 'b,a,c');
-    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ri-more-1', 'focus follows the moved row, on its pencil');
+    assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ri-grip-1', 'focus follows the moved row, on its handle');
     await page.locator('#ri-more-2').click();
     await page.getByRole('dialog', { name:'Plank' }).getByRole('button', { name:'Remove Plank' }).click();
     await page.waitForFunction(() => window.testAPI.ui.routineDraft.items.length === 2);
