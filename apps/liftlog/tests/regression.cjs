@@ -1546,8 +1546,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     }), true, 'all five primary tabs fit at 320px');
     assert.equal(await touch.getByRole('button', {name:'Exercises', exact:true}).count(), 1,
       'primary navigation uses the Exercises label');
-    assert.equal(await touch.getByText('Tip: press').evaluate(el => getComputedStyle(el).display), 'none',
-      'keyboard tip is hidden on touch');
+    assert.equal(await touch.getByText('Tip: press').count(), 0, 'the Workout list has no keyboard tip');
     assert.equal(await touch.locator('.app-footer').evaluate(el => getComputedStyle(el).display), 'none',
       'keyboard-help footer is hidden on touch');
     await navigateUI(touch,'settings');
