@@ -44,7 +44,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('.view-head [data-action="routine-new"]').click();
     assert.equal(await page.locator('.view-head input[data-change="import-routines"]').count(), 0, 'the routine editor has no import button');
 
+    /* Settings' format reference opens and lists every field, the last one included. */
+    await page.evaluate(() => { window.testAPI.navigate('settings'); document.querySelectorAll('details').forEach(d => { d.open = true; }); });
+    await page.locator('[data-action="schema-open"]').click();
+    await page.waitForFunction(() => document.getElementById('schema-dlg').open);
+    assert.match(await page.locator('#schema-body').textContent(), /exercises\[\]\.straightSetsOnly/, 'the format reference opens with its full field list');
+    await page.locator('#schema-dlg [data-action="schema-close"]').click();
+
     assert.deepEqual(errors, []);
-    console.log('routines-import: 11 checks passed');
+    console.log('routines-import: 12 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

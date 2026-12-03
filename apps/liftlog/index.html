@@ -208,6 +208,7 @@ select{ appearance:none; padding-right:30px; background-image:linear-gradient(45
 .theme-field{ max-width:320px; }
 .form-actions{ display:flex; gap:var(--sp-2); align-items:center; flex-wrap:wrap; }
 .form-footer{ margin-top:var(--sp-5); padding-top:var(--sp-4); border-top:1px solid var(--border); }
+.form-footer .routine-add{ margin-left:auto; }
 .error-text{ color:var(--danger); font-size:var(--fs-sm); font-weight:600; }
 .warning-text{ color:var(--warning); font-size:var(--fs-sm); font-weight:500; }
 /* Not dismissable and not sticky: it sits under the header in normal flow so
@@ -757,13 +758,17 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .item-row{ display:grid; grid-template-columns:44px minmax(120px,1fr) repeat(4,minmax(58px,82px)) 84px; gap:var(--sp-2); align-items:end; padding:var(--sp-3) 0; border-top:1px solid var(--border); }
 .item-row:first-child{ border-top:0; }
 .item-row .item-actions{ grid-column:-2 / -1; }
-.set-plan-summary{ grid-column:3 / -2; display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--muted); align-self:center; }
+.set-plan-summary{ grid-column:3 / -2; min-width:0; display:flex; align-items:center; gap:var(--sp-2); font-size:var(--fs-sm); color:var(--muted); align-self:center; }
 .set-plan-summary strong{ color:var(--text); }
 .set-plan-open{
   display:flex; align-items:center; gap:var(--sp-2); min-height:44px; padding:var(--sp-1) var(--sp-2); margin-inline:calc(-1 * var(--sp-2));
   border:1px solid var(--border); border-radius:var(--radius); background:none; color:inherit; font:inherit; text-align:left; cursor:pointer;
 }
 .set-plan-open:hover{ background:var(--surface-2); }
+/* One line: a long plan ends in an ellipsis; the button's name and the
+   dialog carry the whole of it. */
+.set-plan-open{ min-width:0; max-width:calc(100% + 2 * var(--sp-2)); }
+.set-plan-open > span{ min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 /* The set plan editor scrolls its rows and keeps Add, the error and the
    actions in reach on a phone. */
 .set-plan-editor{ max-height:min(88vh,900px); overflow-y:auto; }
@@ -772,7 +777,8 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-plan-editor .sp-head{ display:flex; align-items:center; gap:var(--sp-2); }
 .set-plan-editor .sp-n{ font-weight:600; min-width:6ch; }
 .set-plan-editor .sp-head select{ flex:1; min-width:0; min-height:44px; }
-.set-plan-editor .sp-fields{ display:grid; grid-template-columns:repeat(auto-fit, minmax(6rem, 1fr)); gap:var(--sp-2); margin-top:var(--sp-2); }
+.set-plan-editor .sp-unit{ margin:0 0 var(--sp-1); font-weight:600; }
+.set-plan-editor .sp-fields{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:var(--sp-2); margin-top:var(--sp-2); }
 .set-plan-editor .sp-fields .field{ margin-bottom:0; }
 .set-plan-editor .sp-add{ width:100%; margin-bottom:var(--sp-3); }
 .set-plan-editor .error-text{ margin-bottom:var(--sp-3); }
@@ -855,6 +861,11 @@ html.is-reordering, html.is-reordering *{ overflow-anchor:none; }
   .item-row .field:last-of-type:nth-of-type(odd){ grid-column:2 / -1; }
   .item-row .item-actions{ grid-column:2 / -1; justify-content:flex-end; }
   .item-row .set-plan-summary{ grid-column:2 / -1; }
+  /* A set plan row is two lines: the name, then the plan with its pencil. */
+  .item-row.has-plan{ grid-template-columns:44px minmax(0,1fr) auto; }
+  .item-row.has-plan .grip{ grid-row:1 / span 2; }
+  .item-row.has-plan .set-plan-summary{ grid-column:2; grid-row:2; }
+  .item-row.has-plan .item-actions{ grid-column:3; grid-row:2; align-self:center; padding-bottom:0; }
 }
 
 /* exercises */
@@ -4747,7 +4758,7 @@ function schemaHelpHTML(){
       ['exercises[].movementFamily', 'string', 'A volume grouping such as <code>horizontal_push</code> or <code>vertical_pull</code>. It does not join load progression.'],
       ['exercises[].instructions', 'string', 'How to perform the movement, in Markdown: # headings, **bold**, *italic*, lists nested up to 3 levels, &gt; quotes and --- dividers. Links, images, tables and HTML are shown as typed. At most 10,000 characters.'],
       ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
-      ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).']
+      ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
       ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it in a superset shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
     ]) +
     code(sampleRoutinesFile()) +
@@ -6289,11 +6300,21 @@ function openSetPlanEditor(idx, openerId){
   if (!it || !Array.isArray(it.setPlan)) return;
   const def = exerciseById(it.exerciseId), name = def ? def.name : 'exercise';
   const timed = !!def && def.unit === 'time', loaded = !!def && !timed;
-  const loadCap = (def && def.unit === 'bw' ? 'Added' : 'Weight') + (loaded ? ' (' + exerciseLoadLabel(def) + ')' : '');
+  const loadCap = def && def.unit === 'bw' ? 'Added' : 'Weight';
+  /* the unit once, under the title, so each set's fields fit one line */
+  const unitLine = !loaded ? '' : (() => {
+    const unit = unitLabel(), mode = def.loadMode;
+    const base = def.unit === 'bw' ? 'Added load in ' + unit : 'Loads in ' + unit;
+    const how = mode === 'per_hand' ? ' per hand' : mode === 'machine_stack' ? ' on the stack' : '';
+    const n = implementCountOf({ implementCount:it.implementCount, unit:def.unit, loadMode:mode });
+    const count = n > 1 ? ', the total of ' + n + ' implements' : '';
+    return base + how + count + '.';
+  })();
   let rows = deepCopy(it.setPlan);
   const dlg = document.createElement('dialog');
   dlg.className = 'numeric-editor set-plan-editor'; dlg.setAttribute('aria-label', 'Sets for ' + name);
   dlg.innerHTML = '<h2>Sets for ' + esc(name) + '</h2>' +
+    (unitLine ? '<p class="hint sp-unit">' + esc(unitLine) + '</p>' : '') +
     '<p class="hint">One row per set, in order. Warm-ups count toward neither volume nor records.</p>' +
     '<div class="sp-rows"></div>' +
     '<button type="button" class="btn sp-add" value="add">' + IC.plus + '<span>Add set</span></button>' +
@@ -6457,7 +6478,7 @@ function htmlRoutineEditor(){
          wide screen only */
       (loaded ? numberField((bodyweight ? 'Added' : 'Weight') + '<span class="narrow-hide"> (' + esc(exerciseLoadLabel(e)) + ')</span>', 'weight', it.weight, 'step="0.5" inputmode="decimal"') : '');
     const pairClass = partner ? ' ' + pairStyle + '-pair ' + pairStyle + (groups[groupIndex][0] === it ? '-first' : '-last') : '';
-    html += '<div class="item-row' + pairClass + '">' +
+    html += '<div class="item-row' + (it.setPlan ? ' has-plan' : '') + pairClass + '">' +
       '<button type="button" class="grip" id="ri-grip-' + i + '" data-drag="routine-items" ' +
         'aria-label="Reorder ' + esc(moveName) + '. Drag it, or use the up and down arrow keys." ' +
         'title="Drag to reorder">' + IC.grip + '</button>' +
@@ -6482,16 +6503,17 @@ function htmlRoutineEditor(){
       '</div></div>';
   });
 
+  /* Add exercise sits at the far end of the footer, away from Save; with an
+     empty library it stays, disabled, and its title says why. */
   const hasLibrary = state.exercises.some(e => !e.archived);
-  html += '<div class="ov-tools routine-tools">' +
-    toolRowHTML('Add exercise', hasLibrary ? 'From your exercise library, added at the end of this routine.' : 'No exercises available. Add one in Exercises first.',
-      '<button type="button" class="btn btn-sm" id="routine-add-open" data-action="ritem-add"' + (hasLibrary ? '' : ' disabled') + '>' +
-        IC.plus + '<span>Add exercise…</span></button>') +
-  '</div>' +
-  '<div class="form-actions form-footer">' +
+  html += '<div class="form-actions form-footer">' +
     saveIconBtn('Save routine', 'type="submit"') +
     '<button type="button" class="btn" data-action="routine-cancel">Cancel</button>' +
     '<span class="hint keyboard-only">Shortcut: <kbd>s</kbd> saves</span>' +
+    '<button type="button" class="btn routine-add" id="routine-add-open" data-action="ritem-add" ' +
+      (hasLibrary ? 'title="Add an exercise from your library at the end of this routine"'
+                  : 'disabled title="No exercises available. Add one in Exercises first."') + '>' +
+      IC.plus + '<span>Add exercise…</span></button>' +
   '</div></form></div></section>';
   return html;
 }
