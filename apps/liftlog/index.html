@@ -606,6 +606,9 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .list-open::after{ content:""; position:absolute; inset:0; }
 .list-open .list-main{ min-width:0; }
 .list-open .list-name,.list-open .list-meta{ display:block; }
+/* A routine's summary stays on one line and the browser cuts it to the room
+   there is; the row's description (aria-describedby) still reads all of it. */
+.list-open .list-meta.is-line{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .list-open > .chev{ flex:none; margin-left:auto; color:var(--muted); }
 .list-row.is-openable .list-actions{ position:relative; z-index:1; flex:none; padding-right:var(--sp-4); }
 /* the button takes the line, not the actions: a full-width actions box would
@@ -807,6 +810,15 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
   html.workout-screen .workout-head-actions{ display:none; }
 }
 .item-name{ font-weight:600; font-size:var(--fs-sm); padding-bottom:9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* Routine editor rows share one line: the handle, the name, the plan and the
+   pencil each take a box one control tall at the foot of the row, where the
+   inputs sit under their captions, and centre in it. --control-h is the
+   inputs' own height, so the line follows it on touch screens too. */
+.item-row > .grip, .item-row > .item-actions{ height:var(--control-h); align-self:end; }
+.item-row > .item-actions{ align-items:center; padding-bottom:0; }
+.item-row > .item-name{ line-height:var(--control-h); padding-bottom:0; align-self:end; }
+.item-row > .set-plan-summary{ align-self:end; }
+.item-row .set-plan-open{ min-height:var(--control-h); }
 .routine-pair-toolbar{ margin:0 0 var(--sp-3); }
 .routine-pair-fields{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-3); margin-top:var(--sp-3); }
 .routine-pair-existing{ margin:var(--sp-4) 0; }
@@ -856,8 +868,8 @@ html.is-reordering{ user-select:none; -webkit-user-select:none; }
 html.is-reordering, html.is-reordering *{ overflow-anchor:none; }
 @media (max-width:640px){
   .item-row{ grid-template-columns:44px 1fr 1fr; }
-  .item-row .item-name{ grid-column:2 / -1; padding-bottom:2px; }
-  .item-row .grip{ grid-row:1 / span 5; align-self:center; }
+  .item-row > .item-name{ grid-column:2 / -1; padding-bottom:2px; line-height:inherit; }
+  .item-row > .grip{ grid-row:1 / span 5; align-self:center; }
   .item-row .field:last-of-type:nth-of-type(odd){ grid-column:2 / -1; }
   .item-row .item-actions{ grid-column:2 / -1; justify-content:flex-end; }
   .item-row .set-plan-summary{ grid-column:2 / -1; }
@@ -6246,9 +6258,7 @@ function viewRoutines(){
   /* With no routines the header is just the title: the empty state below
      carries New routine and Import. */
   const noRoutines = !state.routines.length;
-  const head = '<div class="view-head"><div><h1>Workout</h1>' +
-    (noRoutines ? '' : '<p class="view-sub">' + plural(routines.length, 'routine') + (plans.length ? ' · ' + plural(plans.length, 'plan') : '') +
-      ' · start one, or open it to see and edit it</p>') + '</div>' +
+  const head = '<div class="view-head"><div><h1>Workout</h1></div>' +
     (ui.routineDraft || noRoutines ? '' : '<div class="view-actions">' +
       /* Start is this screen's main action, so New routine stays secondary */
       '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
@@ -6270,13 +6280,13 @@ function viewRoutines(){
      which has its own Start. */
   const topId = defaultRoutineId();
   const row = (r, day) => {
-    const names = routineGroups(r.items).map(g => g.map(it => (exerciseById(it.exerciseId) || {}).name || '(removed)').join(' or ')).slice(0,4).join(', ');
+    const names = routineGroups(r.items).map(g => g.map(it => (exerciseById(it.exerciseId) || {}).name || '(removed)').join(' or ')).join(', ');
     return '<li class="list-row is-openable' + (r.id === topId ? ' is-top' : '') + '">' +
       '<button type="button" class="list-open" ' + detailRowAttrs('routine', r.id, r.name, detailRowId('routine', r.id) + '-meta') + '>' +
         '<span class="list-main">' +
           '<span class="list-name">' + esc(r.name) + (day && day.overdue ? ' <span class="tag tag-warn">Overdue</span>' : '') + '</span>' +
-          '<span class="list-meta" id="' + esc(detailRowId('routine', r.id) + '-meta') + '">' + (day ? esc(day.overdue ? day.when : day.label) + ' · ' : '') +
-            routineSummary(r.items) + ' — ' + esc(names) + (routineGroups(r.items).length > 4 ? '…' : '') + '</span>' +
+          '<span class="list-meta is-line" id="' + esc(detailRowId('routine', r.id) + '-meta') + '">' + (day ? esc(day.overdue ? day.when : day.label) + ' · ' : '') +
+            routineSummary(r.items) + ' — ' + esc(names) + '</span>' +
         '</span>' + IC.chev +
       '</button>' +
       (r.id === topId ? '<span class="list-actions">' +
@@ -6291,7 +6301,7 @@ function viewRoutines(){
     html += (plans.length ? '<div class="section-title"><h2>Routines</h2><span class="rule"></span></div>' : '') +
       '<ul class="list" aria-label="Routines">' + routines.map(r => row(r, null)).join('') + '</ul>';
   }
-  return head + html + '<p class="hint mt-2 keyboard-only">Tip: press <kbd>s</kbd> to start the first one.</p>' + startEmptyHTML;
+  return head + html + startEmptyHTML;
 }
 function lastSessionHTML(){
   const last = sortedWorkouts()[0];

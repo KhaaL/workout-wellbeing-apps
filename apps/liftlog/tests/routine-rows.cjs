@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, openDetail, get ui(){return ui}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, render, openDetail, newRoutineDraft, routineById, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(() => {
@@ -68,8 +68,39 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#routine-add-open').isDisabled(), true, 'an empty library disables it');
     assert.match(await page.locator('#routine-add-open').getAttribute('title'), /Add one in Exercises first/);
 
+    /* 5. The Workout list: no count line, no keyboard tip, and each summary on one line, cut to fit. */
+    await page.evaluate(() => {
+      const t = window.testAPI, mk = (id, name) => ({ id, name, category:'Pull', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily:'horizontal_pull', archived:false, notes:'', url:'' });
+      const names = ['Band Pull-Apart', 'Single Arm Cable Row', 'Side-lying Arm Raise', 'Bulgarian Split Squat', 'Leg Extension (M07)', 'Chest Press Machine'];
+      t.state.exercises = names.map((n, k) => mk('x' + k, n));
+      const plan = w => [{ type:'warmup', weight:20, reps:8 }, { type:'working', weight:w, repsMin:8, repsMax:12, targetRir:2 }];
+      t.state.routines = [{ id:'p1', name:'Day B', plan:true, plannedFor:null, items:[
+        { id:'k0', exerciseId:'x0', sets:2, repsMin:15, repsMax:15 },
+        ...names.slice(1).map((n, k) => ({ id:'k' + (k + 1), exerciseId:'x' + (k + 1), sets:1, repsMin:8, repsMax:12, setPlan:plan(40 + k) }))] }];
+      t.ui.routineDraft = null; t.ui.detail = null; t.navigate('today');
+    });
+    assert.equal(await page.locator('#main .view-head .view-sub').count(), 0, 'the Workout heading has no count line');
+    assert.equal(await page.getByText('Tip: press').count(), 0, 'no keyboard tip');
+    const meta = await page.locator('#main .list-meta.is-line').first().evaluate(el => ({
+      oneLine:el.getBoundingClientRect().height < parseFloat(getComputedStyle(el).lineHeight) * 1.5, cut:el.scrollWidth > el.clientWidth, text:el.textContent }));
+    assert.equal(meta.oneLine && meta.cut, true, 'the summary beside Start stays on one line and is cut off');
+    assert.match(meta.text, /Leg Extension \(M07\), Chest Press Machine$/, 'every exercise name is in the text; the browser does the cutting');
+
+    /* 6. On a desktop the editor's rows each share one line: handle, name, plan or fields, pencil. */
+    await page.setViewportSize({ width:920, height:900 });
+    await page.evaluate(() => { const t = window.testAPI; t.ui.routineDraft = t.newRoutineDraft(t.routineById('p1')); t.render(); });
+    const centres = await page.locator('#routine-form .item-row').evaluateAll(rows => rows.map(r => {
+      const mid = b => (b.top + b.bottom) / 2, range = document.createRange();
+      range.selectNodeContents(r.querySelector('.item-name').firstChild);
+      const box = r.querySelector('.set-plan-open') || r.querySelector('input');
+      const parts = [r.querySelector('.grip').getBoundingClientRect(), range.getBoundingClientRect(), box.getBoundingClientRect(), r.querySelector('.ri-more').getBoundingClientRect()].map(mid);
+      return Math.max(...parts) - Math.min(...parts);
+    }));
+    assert.equal(centres.length, 6);
+    assert.equal(centres.every(d => d <= 1), true, 'handle, name, plan or input and pencil share a centre within 1 px: ' + centres.join(', '));
+
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('routine-rows: 15 checks passed');
+    console.log('routine-rows: 21 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
