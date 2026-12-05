@@ -7,6 +7,15 @@
   let storage=null,shell=null,updates=null,view='setup',lastPhase='',lastCue='',lastCheckpoint=0,lastSavedPhase='',toastTimer=0;
   let wake=null,wakePending=false,audio=null,bellBuffer=null,whistleBuffer=null,bellDecode=null,cloudBusy=false,remoteStatus='',panel=null,lastResult=null;
   const bellSources=new Set();
+  /* Cues go through one limiter, so they can play near full scale (the samples peak at about -1 dB)
+     and three overlapping bell strikes cannot clip. */
+  let master=null,sessionRestore=0;
+  /* Where the browser lets a page lower other audio (Safari's Audio Session API), a cue plays as a
+     'transient' session, which ducks music from other apps, and the session returns to 'auto' just after it. */
+  function duckOthers(seconds){
+    const session=navigator.audioSession;if(!session)return;
+    try{session.type='transient';clearTimeout(sessionRestore);sessionRestore=setTimeout(()=>{try{session.type='auto';}catch(error){}},seconds*1000+400);}catch(error){}
+  }
   function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,6000);}
   function localStatus(){
     if(!storage)return;
@@ -96,6 +105,13 @@
     const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)throw new Error('Unsupported');audio ||= new Audio();
     // Resume inside the user's tap, before awaiting sample decoding.
     const resumed=audio.resume();
+    if(!master){
+      if(audio.createDynamicsCompressor){
+        master=audio.createDynamicsCompressor();
+        for(const [name,value] of [['threshold',-3],['knee',0],['ratio',20],['attack',.002],['release',.12]])if(master[name])master[name].value=value;
+        master.connect(audio.destination);
+      }else master=audio.destination;
+    }
     if(!bellDecode){
       // Both samples decode together; the bell decodes first.
       const decode=base64=>audio.decodeAudioData(Uint8Array.from(atob(base64),character=>character.charCodeAt(0)).buffer);
@@ -113,12 +129,12 @@
     }).catch(()=>$('audioStatus').textContent='Sound unavailable. Follow the on-screen timer.');
   }
   function stopBells(){for(const source of bellSources)try{source.stop();}catch(error){}bellSources.clear();}
-  function beep(frequency=660,length=.12,delay=0,volume=.18,attack=.012){
+  function beep(frequency=660,length=.12,delay=0,volume=.4,attack=.012){
     if(!active()?.config.sound||document.hidden)return true;
     if(!audio||audio.state!=='running')return false;
     try{const oscillator=audio.createOscillator(),gain=audio.createGain(),at=audio.currentTime+delay;
       oscillator.frequency.value=frequency;gain.gain.setValueAtTime(.001,at);gain.gain.linearRampToValueAtTime(volume,at+attack);gain.gain.exponentialRampToValueAtTime(.001,at+length);
-      oscillator.connect(gain);gain.connect(audio.destination);oscillator.start(at);oscillator.stop(at+length);
+      oscillator.connect(gain);gain.connect(master);oscillator.start(at);oscillator.stop(at+length);
       oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};return true;
     }catch(error){$('audioStatus').textContent='Sound unavailable. Follow the on-screen timer.';return false;}
   }
@@ -126,10 +142,10 @@
     if(!preview&&(!active()?.config.sound||document.hidden))return true;
     if(!audio||audio.state!=='running'||!bellBuffer)return false;
     try{
-      const at=audio.currentTime;
+      const at=audio.currentTime;duckOthers((strikes-1)*.18+1.5);
       for(let strike=0;strike<strikes;strike++){
-        const source=audio.createBufferSource(),gain=audio.createGain();source.buffer=bellBuffer;gain.gain.value=.6;
-        source.connect(gain);gain.connect(audio.destination);bellSources.add(source);
+        const source=audio.createBufferSource(),gain=audio.createGain();source.buffer=bellBuffer;gain.gain.value=strikes>1?.8:1;
+        source.connect(gain);gain.connect(master);bellSources.add(source);
         source.onended=()=>{bellSources.delete(source);source.disconnect();gain.disconnect();if(strike===strikes-1)onEnded?.();};
         source.start(at+strike*.18);
       }
@@ -141,8 +157,9 @@
     if(!preview&&(!active()?.config.sound||document.hidden))return true;
     if(!audio||audio.state!=='running'||!whistleBuffer)return false;
     try{
-      const source=audio.createBufferSource(),gain=audio.createGain();source.buffer=whistleBuffer;gain.gain.value=.5;
-      source.connect(gain);gain.connect(audio.destination);bellSources.add(source);
+      duckOthers(whistleBuffer.duration);
+      const source=audio.createBufferSource(),gain=audio.createGain();source.buffer=whistleBuffer;gain.gain.value=1;
+      source.connect(gain);gain.connect(master);bellSources.add(source);
       source.onended=()=>{bellSources.delete(source);source.disconnect();gain.disconnect();onEnded?.();};
       source.start(audio.currentTime);
       return true;
@@ -206,7 +223,7 @@
     $('nextPhase').textContent=pyramid
       ?s.kind==='prepare'?`Next: Partner A · ${c.ladder[0]}s`:s.kind==='rest'?nextSet():!s.nextMs?'Next: Finish':c.ladderRest?`Next: Rest · ${c.ladderRest}s`:nextSet()
       :s.kind==='prepare'?'Next: Work':s.kind==='work'?s.round===c.rounds?'Next: Finish':c.rest?'Next: Rest':'Next: Work':'Next: Work';
-    $('pause').textContent=paused?'Resume':'Pause';
+    $('pause').textContent=paused?'Resume':'Pause';$('restart').hidden=!paused;
     const seconds=Math.ceil(s.remainingMs/1000),cue=s.phaseKey+'-'+seconds;
     if(!paused){
       if(lastPhase!==s.phaseKey){if(soundCue(s.kind))lastPhase=s.phaseKey;}
@@ -294,6 +311,14 @@
     const session=active();if(!session)return;
     storage.state.active=C.pause(session,Date.now());stopBells();checkpoint();renderTimer();
     if(await WorkoutUI.confirm('End this timer?','Your progress will be saved as an ended session.','End timer',true))finish('ended');
+  });
+  // Restart is offered only while paused: it discards this run's progress and starts the same plan from get ready.
+  $('restart').addEventListener('click',async()=>{
+    const session=active();if(!session||session.status!=='paused')return;
+    if(!await WorkoutUI.confirm('Restart this timer?','Progress so far is discarded and the timer starts again from get ready. Nothing is added to history.','Restart',true))return;
+    if(active()?.id!==session.id||active().status!=='paused')return;
+    storage.state.active=C.restart(active(),Date.now());stopBells();lastPhase='';lastCue='';lastSavedPhase='';$('recovered').hidden=true;
+    primeAudio();checkpoint();requestWake();renderTimer();$('pause').focus();
   });
   $('again').addEventListener('click',()=>{if(lastResult)start(lastResult.config);});$('editSetup').addEventListener('click',()=>{document.title='Tabata · Interval timer';navigate('setup');});
   if(document.documentElement.hasAttribute('data-source-preview')){

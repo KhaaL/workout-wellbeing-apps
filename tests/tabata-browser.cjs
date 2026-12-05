@@ -65,8 +65,27 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
       assert.equal(await page.locator('.wake-row').evaluate(node=>node.getBoundingClientRect().bottom<=document.querySelector('#run .workout-actions').getBoundingClientRect().top),true,'Stay-awake status clears the action bar at '+viewport.width+'×'+viewport.height);
     }
     await page.setViewportSize({width:390,height:844});await page.screenshot({path:'/tmp/wellbeing-tabata-timer.png'});
+    const startClock=await page.locator('#clock').textContent();assert.equal(await page.locator('#restart').isHidden(),true,'Restart is hidden while the timer runs');
     await page.clock.fastForward(1000);await page.click('#pause');const paused=await page.locator('#clock').textContent();
     await page.clock.fastForward(10000);assert.equal(await page.locator('#clock').textContent(),paused,'Pause freezes elapsed time');
+    // Paused: End, Restart and Resume share the bar without overflowing at the narrowest width.
+    assert.equal(await page.locator('#restart').isVisible(),true,'Restart appears when paused');
+    for(const viewport of [{width:320,height:568},{width:390,height:844}]){
+      await page.setViewportSize(viewport);
+      const boxes=await page.evaluate(()=>['end','restart','pause'].map(id=>{const r=document.getElementById(id).getBoundingClientRect(),n=document.getElementById(id);return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,clipped:n.scrollWidth>n.clientWidth};}));
+      assert.equal(boxes.every(b=>b.left>=0&&b.right<=viewport.width&&b.bottom<=viewport.height&&!b.clipped),true,'Paused buttons fit at '+viewport.width+': '+JSON.stringify(boxes));
+      assert.equal(boxes[0].right<=boxes[1].left&&boxes[1].right<=boxes[2].left,true,'Paused buttons do not overlap at '+viewport.width);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+      await page.waitForTimeout(150);await page.screenshot({path:'/tmp/wellbeing-tabata-paused-'+viewport.width+'.png'});
+    }
+    await page.waitForTimeout(150);await page.screenshot({path:'/tmp/wellbeing-tabata-paused-390.png'});
+    // Declining keeps the paused timer; confirming starts the plan again from the top and records no session.
+    await confirmAction(page,()=>page.click('#restart'),false);assert.equal(await page.locator('#clock').textContent(),paused,'Declined restart keeps the paused time');assert.equal(await page.locator('#pause').textContent(),'Resume');
+    await confirmAction(page,()=>page.click('#restart'));
+    assert.equal(await page.locator('#clock').textContent(),startClock,'Restart returns to the first interval');assert.equal(await page.locator('#pause').textContent(),'Pause','Restart runs immediately');assert.equal(await page.locator('#restart').isHidden(),true);
+    assert.equal(await page.locator('#timerPanel').getAttribute('data-paused'),'false');
+    assert.equal((await page.evaluate(()=>JSON.parse(localStorage.getItem('tabata.state.v1')))).history.length,0,'Restart adds nothing to history');
+    await page.clock.fastForward(1000);await page.click('#pause');
     await page.click('#pause');await page.clock.fastForward(1100);assert.equal(await page.locator('#phaseName').textContent(),'Rest');
     await page.clock.fastForward(1000);assert.equal(await page.locator('#roundLabel').textContent(),'Round 2 of 2');
     await page.clock.fastForward(2000);assert.equal(await page.locator('#complete').isVisible(),true);
@@ -115,13 +134,16 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     const sounds=await browser.newContext({serviceWorkers:'block'}),soundPage=await sounds.newPage();
     const soundErrors=[];soundPage.on('pageerror',error=>soundErrors.push(error.message));
     await sounds.addInitScript(()=>{
-      window.tones=[];window.bells=[];window.whistles=[];window.decoded=[];
+      window.tones=[];window.bells=[];window.whistles=[];window.decoded=[];window.levels=[];window.limiters=0;window.sessionTypes=[];
+      // Safari's Audio Session API: a 'transient' type ducks other apps' audio. The log shows when the app asks for it.
+      {let type='auto';Object.defineProperty(navigator,'audioSession',{configurable:true,value:{get type(){return type;},set type(value){type=value;window.sessionTypes.push(value);}}});}
       window.AudioContext=class {
         constructor(){this.state='suspended';this.currentTime=0;this.destination={};window.audioContext=this;window.resumeCalls=0;}
         resume(){window.resumeCalls++;return new Promise(resolve=>{window.resumeAudio=()=>{this.state='running';resolve();};});}
         // The app decodes the bell first, then the whistle.
         decodeAudioData(bytes){const name=window.decoded.length?'whistle':'bell';window.decoded.push({name,bytes:bytes.byteLength});return Promise.resolve({name,duration:name==='bell'?3:.9});}
-        createBufferSource(){let timer;const source={connect(){},disconnect(){},start(at){(source.buffer.name==='bell'?window.bells:window.whistles).push({at});timer=setTimeout(()=>source.onended?.(),(at+source.buffer.duration)*1000);},stop(){clearTimeout(timer);source.onended?.();}};return source;}
+        createDynamicsCompressor(){window.limiters++;const param=()=>({value:0});return {threshold:param(),knee:param(),ratio:param(),attack:param(),release:param(),connect(){},disconnect(){}};}
+        createBufferSource(){let timer;const source={level:null,connect(node){source.level=node.gain?.value;},disconnect(){},start(at){window.levels.push([source.buffer.name,source.level]);(source.buffer.name==='bell'?window.bells:window.whistles).push({at});timer=setTimeout(()=>source.onended?.(),(at+source.buffer.duration)*1000);},stop(){clearTimeout(timer);source.onended?.();}};return source;}
         createOscillator(){const tone={};let timer;const oscillator={frequency:{set value(value){tone.frequency=value;}},connect(){},disconnect(){},start(at){tone.at=at;window.tones.push(tone);},stop(at){tone.end=at;clearTimeout(timer);timer=setTimeout(()=>oscillator.onended?.(),(at||0)*1000);}};return oscillator;}
         createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){}};}
       };
@@ -131,14 +153,19 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     await soundPage.clock.install({time:new Date('2026-01-01T12:00:00Z')});await soundPage.clock.pauseAt(new Date('2026-01-01T12:00:01Z'));
     await soundPage.goto('https://sound.test/');await soundPage.click('#start');assert.equal(await soundPage.evaluate(()=>window.tones.length),0);
     await soundPage.evaluate(()=>window.resumeAudio());assert.deepEqual(await soundPage.evaluate(()=>window.tones.map(t=>t.frequency)),[660],'Preparation cue waits for audio resume');
+    assert.deepEqual(await soundPage.evaluate(()=>window.sessionTypes),[],'Countdown beeps leave other audio alone');assert.equal(await soundPage.evaluate(()=>window.limiters),1,'Cues share one limiter');
     const cues=()=>soundPage.evaluate(()=>({whistles:window.whistles.length,ticks:window.tones.filter(t=>t.frequency===660).length,bells:window.bells.length}));
     await soundPage.clock.fastForward(1000);
     assert.deepEqual(await cues(),{whistles:1,ticks:1,bells:0},'A whistle starts work');
+    assert.equal((await soundPage.evaluate(()=>window.sessionTypes)).at(-1),'transient','The whistle ducks other audio');
+    assert.equal(await soundPage.evaluate(()=>window.levels.find(l=>l[0]==='whistle')[1]),1,'The whistle plays at full level');
     const decoded=await soundPage.evaluate(()=>window.decoded);
     assert.deepEqual(decoded.map(d=>d.name),['bell','whistle']);assert.ok(decoded.every(d=>d.bytes>10000),'Both embedded samples are decoded');
     await soundPage.clock.fastForward(1000);assert.equal(await soundPage.evaluate(()=>window.tones.at(-1).frequency),660,'Countdown tick');
     await soundPage.click('#pause');assert.deepEqual(await cues(),{whistles:1,ticks:2,bells:1},'Pausing rings one bell strike');
     await soundPage.clock.fastForward(5000);assert.deepEqual(await cues(),{whistles:1,ticks:2,bells:1},'No cues while paused');
+    assert.equal((await soundPage.evaluate(()=>window.sessionTypes)).at(-1),'auto','Other audio returns to normal after the cue');
+    assert.equal(await soundPage.evaluate(()=>window.levels.find(l=>l[0]==='bell')[1]),1,'A single bell strike plays at full level');
     await soundPage.click('#pause');await soundPage.evaluate(()=>window.resumeAudio());await soundPage.clock.fastForward(3000);
     const rest=await cues();assert.equal(rest.whistles,2,'Resuming work whistles again');assert.equal(rest.bells,2,'Rest rings one bell strike');
     await soundPage.clock.fastForward(3000);assert.deepEqual([(await cues()).whistles,(await cues()).bells],[3,2],'The next round starts with a whistle');
@@ -147,6 +174,7 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     assert.equal(resumed,1,'Returning to the app resumes suspended audio');await soundPage.evaluate(()=>window.resumeAudio());
     await soundPage.clock.fastForward(4000);assert.equal((await cues()).bells,5,'Completion rings the recorded bell three times');
     assert.deepEqual(await soundPage.evaluate(()=>window.bells.slice(-3).map(b=>b.at)),[0,.18,.36],'Triple bell completes its strikes within 360 ms');
+    assert.deepEqual(await soundPage.evaluate(()=>window.levels.filter(l=>l[0]==='bell').slice(-3).map(l=>l[1])),[.8,.8,.8],'Triple strikes leave headroom for the limiter');
     await soundPage.click('#again');await soundPage.evaluate(()=>window.resumeAudio());await confirmAction(soundPage,()=>soundPage.click('#end'));
     assert.equal((await cues()).bells,8,'Stopping early also rings the recorded bell three times');
     await soundPage.getByRole('navigation').getByRole('button',{name:'Settings',exact:true}).click();
