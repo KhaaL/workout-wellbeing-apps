@@ -96,6 +96,25 @@ Tap a symptom's name to list every day it was recorded, latest first, with
 its score in color. Tap **Symptoms ›** for every symptom, archived ones
 included. Tapping a day opens it on Today to edit.
 
+## Trends
+
+History opens with **Last 4 weeks**: one row per item recorded in the last
+28 days, one cell per day, today on the right. Cells use the score colors,
+the worst score of the day for a symptom. A ring marks a day marked gone and
+a plain cell a day with no record. A gray **Workouts** row on top marks days
+with a Liftlog workout or a Bike Cardio ride saved on this device. Numbers
+under the grid are the dates of Mondays.
+
+Tap an item's row for its calendar: one month per block, latest first,
+Monday first. Each day prints its score. Each month says how many days were
+recorded and, for a symptom, the days with it and its worst score; for a
+scale, its average; for Sleep hours, the option recorded most often. **Show
+earlier months** adds 3 more while older records exist. Tapping a day opens
+it on Today to edit.
+
+The grid compares items across a few weeks. The calendar follows one item
+over months and lines weekdays up in columns.
+
 ## Workouts nearby
 
 The symptom history and the day's score list show Liftlog workouts and Bike

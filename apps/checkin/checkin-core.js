@@ -359,6 +359,70 @@ const CheckinCore = (() => {
   const describe = (s, e) => parts(s, e).map(p => p.text).join(', ');
   const days = s => s.entries.map(e => e.day).reverse();
 
+  /* Trends: one value per item per day, the worst reading for a symptom.
+     A day without a record stays null, so it never reads as a score or as Gone. */
+  const charted = it => it.kind === 'scale' || it.kind === 'symptom';
+  function dayRange(from, to){
+    const out = [];
+    for (let d = from; d <= to; d = shiftDate(d, 1)) out.push(d);
+    return out;
+  }
+  /* The item by day grid for the count days that end on endDay: one row per
+     scale or symptom recorded in that window, in list order. */
+  function grid(s, endDay, count){
+    const days = dayRange(shiftDate(endDay, 1 - count), endDay), index = new Map(days.map((d, i) => [d, i]));
+    const inWindow = s.entries.filter(e => index.has(e.day)), rows = [];
+    for (const it of s.items){
+      if (!charted(it)) continue;
+      const cells = days.map(() => null);
+      for (const e of inWindow) if (it.id in e.values) cells[index.get(e.day)] = dayValue(e, it);
+      const recorded = cells.filter(v => v != null).length;
+      if (recorded) rows.push({item:it, cells, recorded});
+    }
+    return {days, rows};
+  }
+  /* A month's figures for one item. Symptoms: days with it (1 or worse) and
+     the worst score. Scales: days recorded and the average, or for a scale
+     with options (sleep hours) the option recorded most often, the lower one
+     on a tie. */
+  function monthStats(it, list){
+    const recorded = list.length;
+    if (it.kind === 'symptom'){
+      const present = list.filter(v => v >= 1);
+      return {recorded, present:present.length, peak:present.length ? Math.max(...present) : null};
+    }
+    if (!recorded) return {recorded};
+    if (it.options){
+      const counts = new Map();
+      for (const v of list) counts.set(v, (counts.get(v) || 0) + 1);
+      const most = [...counts].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+      return {recorded, most};
+    }
+    return {recorded, mean:Math.round(list.reduce((sum, v) => sum + v, 0) / recorded * 10) / 10};
+  }
+  const monthOf = day => day.slice(0, 7);
+  function shiftMonth(month, n){
+    const d = new Date(+month.slice(0, 4), +month.slice(5, 7) - 1 + n, 1);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1);
+  }
+  /* One item's calendar: count months that end with endDay's month, latest
+     first. Each month lists its days with their value (null when not
+     recorded), a lead of empty cells for a Monday-first week, and its figures.
+     "more" says an earlier month holds a record. */
+  function calendar(s, itemId, endDay, count){
+    const it = s.items.find(i => i.id === itemId);
+    if (!it || !charted(it)) fail('Unknown tracked item.');
+    const values = new Map(s.entries.filter(e => it.id in e.values).map(e => [e.day, dayValue(e, it)])), months = [];
+    for (let i = 0; i < count; i++){
+      const month = shiftMonth(monthOf(endDay), -i), first = month + '-01';
+      const list = dayRange(first, shiftDate(shiftMonth(month, 1) + '-01', -1)).map(day => ({day, value:values.get(day) ?? null, future:day > endDay}));
+      const lead = (new Date(first + 'T12:00:00').getDay() + 6) % 7;
+      months.push({month, lead, days:list, ...monthStats(it, list.map(d => d.value).filter(v => v != null))});
+    }
+    const earliest = [...values.keys()].sort()[0];
+    return {item:it, months, more:!!earliest && monthOf(earliest) < months.at(-1).month};
+  }
+
   /* A day's state as plain text to paste elsewhere. Items not recorded that day are left out. */
   function dayState(s, day){
     const e = entryFor(s, day), notes = e?.note ? [e.note] : [];
@@ -375,5 +439,5 @@ const CheckinCore = (() => {
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days};
+    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days, grid, calendar, monthStats};
 })();

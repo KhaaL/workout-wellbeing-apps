@@ -1,5 +1,5 @@
 // Check-in at phone width under its production CSP: tap counts for common check-ins, one
-// check-in per day, browsing and editing earlier days, 1 to 5 scores with colors, copying today's state, undo, notes, history, tracked items, timing settings,
+// check-in per day, browsing and editing earlier days, 1 to 5 scores with colors, copying today's state, undo, notes, history, the 4-week grid and month calendar, tracked items, timing settings,
 // deleting all check-ins with a recovery copy, backup restore and 320 px layouts.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -152,6 +152,38 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await page.click('#backToToday');
     console.log('PASS History lists one row per day and opens a day to edit');
 
+    // Trends: the last 4 weeks as rows of day cells, and a month calendar per item.
+    await page.evaluate(()=>localStorage.setItem('liftlog.v1',JSON.stringify({workouts:[{startedAt:new Date('2026-01-20T18:10:00+01:00').getTime()}]})));
+    await nav('today');await nav('history');
+    const trendRow=name=>page.locator('#trendGrid button.trend-row',{has:page.locator('.trend-name',{hasText:name})});
+    assert.deepEqual(await page.locator('#trendGrid .trend-name').allTextContents(),['Workouts','Sleep hours','Sleep quality','Mood','Soreness','Fatigue','Headache','Anxiety','Nausea'],'recorded items in list order, under a plain workouts row');
+    assert.equal(await page.locator('#trendGrid .trend-row').first().getAttribute('aria-label'),'Workouts or rides on 1 day of the last 28');
+    assert.equal(await trendRow('Mood').locator('.trend-cell').count(),28);
+    assert.deepEqual(await trendRow('Mood').locator('.trend-cell').evaluateAll(n=>n.slice(-3).map(c=>c.dataset.tone||'')),['','3','4'],'today on the right, a blank day before');
+    assert.equal(await trendRow('Headache').locator('.trend-cell').nth(26).getAttribute('data-tone'),'5','headache 1 on the 20th');
+    assert.equal(await trendRow('Mood').getAttribute('aria-label'),'Mood, recorded on 2 days of the last 28. Open its calendar');
+    await fits('trend grid');
+    await trendRow('Mood').click();
+    assert.equal(await page.isVisible('#calendarDialog'),true);assert.equal(await page.textContent('#calendarTitle'),'Mood');
+    assert.equal(await page.locator('#calendarBody .calendar-month').count(),3,'three months to start');
+    const jan=page.locator('#calendarBody .calendar-month').first();
+    assert.equal(await jan.locator('h3').textContent(),'January 2026');assert.equal(await jan.locator('.hint').textContent(),'2 days · average 3.5/5');
+    const calDay=n=>jan.locator('.calendar-day').nth(n-1);
+    assert.equal(await calDay(21).locator('strong').textContent(),'4');assert.match(await calDay(21).getAttribute('class'),/today/);
+    assert.equal(await calDay(22).isDisabled(),true,'future days are disabled');
+    assert.equal(await page.isVisible('#calendarEarlier'),false,'no earlier records');
+    await fits('calendar');
+    await calDay(20).click();
+    assert.equal(await page.isVisible('#calendarDialog'),false);assert.equal(await page.textContent('#todayTitle'),'Yesterday','a calendar day opens on Today');
+    await nav('history');await trendRow('Sleep hours').click();
+    assert.equal(await page.locator('#calendarBody .calendar-month .hint').first().textContent(),'1 day · most often 6-7 h');
+    assert.equal(await page.locator('#calendarBody .calendar-day').nth(19).locator('strong').textContent(),'6-7','an option prints in its cell');
+    await page.click('#calendarClose');await trendRow('Nausea').click();
+    assert.equal(await page.locator('#calendarBody .calendar-month .hint').first().textContent(),'1 day with it · worst 4/5');
+    await page.click('#calendarClose');await page.evaluate(()=>localStorage.removeItem('liftlog.v1'));
+    await nav('today');await page.click('#backToToday');
+    console.log('PASS the 4-week grid shows recorded items by day and opens a month calendar per item');
+
     // Scores through the day: a tap adds a timed score, a long-press on a score picks its time,
     // a long-press on the name lists the day's scores.
     const hold=async locator=>{await locator.scrollIntoViewIfNeeded();await page.evaluate(()=>{document.getElementById('toast').hidden=true;});const box=await locator.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.clock.runFor(600);await page.mouse.up();};
@@ -197,7 +229,7 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
 
     // Symptom history: a symptom's name opens its days, the Symptoms heading opens all.
     await row('Headache').getByRole('button',{name:'Headache history'}).click();
-    assert.equal(await page.isVisible('#historyDialog'),true);assert.equal(await page.textContent('#historyTitle'),'Headache');
+    assert.equal(await page.isVisible('#historyDialog'),true);assert.equal(await page.textContent('#symptomHistoryTitle'),'Headache');assert.equal(await page.textContent('#historyTitle'),'History','the History heading keeps its name');
     assert.deepEqual(await page.locator('#historyBody .history-score').allTextContents(),['1/5'],'one day, yesterday');
     assert.match(await page.textContent('#historyBody .hint'),/1 day with symptoms/);
     await page.locator('#historyBody .history-day').first().click();

@@ -268,3 +268,41 @@ test('findActive matches names ignoring case; adding an archived name keeps the 
   const back=C.addItem(s,{kind:'symptom',name:'Nausea',pinned:false},'x');assert.equal(back.id,'nausea');assert.equal(back.pinned,false);
   assert.equal(C.describe(s,{values:{nausea:0}}),'Nausea gone');
 });
+
+test('the trend grid holds one row per recorded item and one cell per day, the worst score for a symptom',()=>{
+  const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
+  C.setValue(s,'mood',4,'2026-01-20',t,id);C.setValue(s,'mood',2,'2025-12-23',t,id);
+  C.addReading(s,'headache',{time:'08:00',value:2},'2026-01-18',t,id);C.addReading(s,'headache',{time:'14:00',value:4},'2026-01-18',t,id);C.addReading(s,'headache',{time:'20:00',value:0},'2026-01-18',t,id);
+  C.setValue(s,'headache',0,'2026-01-19',t,id);
+  C.setValue(s,'fatigue',3,'2025-12-01',t,id);
+  const g=C.grid(s,'2026-01-20',28);
+  assert.equal(g.days.length,28);assert.equal(g.days[0],'2025-12-24');assert.equal(g.days.at(-1),'2026-01-20');
+  assert.deepEqual(plain(g.rows.map(r=>r.item.id)),['mood','headache'],'items outside the window and unrecorded items have no row; the 23 Dec mood is outside');
+  assert.deepEqual(plain(g.rows[0].cells.slice(-3)),[null,null,4]);assert.equal(g.rows[0].recorded,1);
+  assert.deepEqual(plain(g.rows[1].cells.slice(-3)),[4,0,null],'the worst reading of a day, Gone as 0, no record as null');
+  assert.equal(C.grid(s,'2026-03-29',28).days.length,28,'a DST change keeps one cell per day');
+});
+
+test('month figures: days with a symptom and its worst, a scale average, the most common option',()=>{
+  const it=Object.fromEntries(C.defaults().map(i=>[i.id,i]));
+  assert.deepEqual(plain(C.monthStats(it.headache,[0,2,4,1])),{recorded:4,present:3,peak:4});
+  assert.deepEqual(plain(C.monthStats(it.headache,[0])),{recorded:1,present:0,peak:null});
+  assert.deepEqual(plain(C.monthStats(it.mood,[3,4,4])),{recorded:3,mean:3.7});
+  assert.deepEqual(plain(C.monthStats(it['sleep-hours'],[4,5,5,4,3])),{recorded:5,most:4},'a tie goes to the lower option');
+  assert.deepEqual(plain(C.monthStats(it.mood,[])),{recorded:0});
+});
+
+test('the calendar lists months latest first, Monday-first, and says when earlier months hold records',()=>{
+  const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
+  C.setValue(s,'mood',4,'2026-01-20',t,id);C.setValue(s,'mood',2,'2026-01-05',t,id);C.setValue(s,'mood',5,'2025-09-30',t,id);
+  const cal=C.calendar(s,'mood','2026-01-20',3);
+  assert.deepEqual(plain(cal.months.map(m=>m.month)),['2026-01','2025-12','2025-11']);
+  const jan=cal.months[0];
+  assert.equal(jan.days.length,31);assert.equal(jan.lead,3,'1 January 2026 is a Thursday');
+  assert.equal(jan.days[19].value,4);assert.equal(jan.days[18].value,null);assert.equal(jan.days[20].future,true);
+  assert.equal(jan.mean,3);assert.equal(cal.months[1].recorded,0);
+  assert.equal(cal.more,true,'September holds a record');
+  assert.equal(C.calendar(s,'mood','2026-01-20',5).more,false);
+  assert.equal(C.calendar(s,'mood','2026-03-01',1).months[0].lead,6,'1 March 2026 is a Sunday');
+  assert.throws(()=>C.calendar(s,'nope','2026-01-20',1),/Unknown tracked item/);
+});
