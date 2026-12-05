@@ -70,7 +70,7 @@ const steps='# Setup\nSeat height 4.\n\n1. Brace\n2. Press\n   - exhale at the t
   const edit=page.locator('#ex-edit-instructions');
   assert.equal(await edit.inputValue(),steps,'the editor loads the saved instructions');
   await edit.fill('Keep it **slow**.');
-  await page.locator('form[data-form="ex-save"]').getByRole('button',{name:'Save',exact:true}).click();
+  await page.getByRole('dialog',{name:'Edit Seated Press'}).getByRole('button',{name:'Save',exact:true}).click();
   assert.equal(await page.evaluate(id=>window.testAPI.exerciseById(id).instructions,saved.id),'Keep it **slow**.');
   console.log('PASS the edit form loads and saves instructions');
   assert.deepEqual(errors,[]);await context.close();

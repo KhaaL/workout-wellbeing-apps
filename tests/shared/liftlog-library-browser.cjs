@@ -66,7 +66,7 @@ const fixture={version:14,settings:{lastModifiedAt:1},exercises:[
   assert.match(await page.locator('#timer-panel').textContent(),/2:30/,'the bar shows the exercise\'s own rest');
   // A rest override is set and cleared in the exercise editor.
   await navigate(page,'exercises');await page.locator('#open-exercise-press').click();await page.locator('#detail-edit').click();
-  await page.fill('#ex-edit-form [data-field="restSeconds"]','120');await page.locator('#ex-edit-form button[type=submit]').click();
+  await page.fill('#ex-edit-form [data-field="restSeconds"]','120');await page.locator('#detail-actions button[type=submit]').click();
   assert.equal(await page.evaluate(()=>testAPI.state.exercises.find(e=>e.id==='press').restSeconds),120);
   await page.locator('#open-exercise-press').click();assert.match(await page.locator('#detail-body').textContent(),/2:00 \(this exercise\)/);await page.locator('#detail-close').click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);assert.deepEqual(errors,[]);

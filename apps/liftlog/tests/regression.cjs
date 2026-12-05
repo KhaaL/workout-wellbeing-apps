@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, planDay, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, migrateState, normalizeState, defaultSettings, normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, htmlRoutineEditor, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, setExerciseArchived, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, supersetRun, currentMemberIndex, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
+    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, planDay, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, migrateState, normalizeState, defaultSettings, normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, htmlRoutineEditor, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, setExerciseArchived, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, supersetRun, currentMemberIndex, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const result = await page.evaluate(async () => {
@@ -1283,12 +1283,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         t.state.exerciseLinks.some(l => l.sourceId === 'old-bad'),
         'changing anyway saves the new convention and removes exactly the broken links now');
       check(t.unresolvedHistoryExercises().some(x => x.id === 'old-lc'), 'the separated history is offered for review');
-      reset(); t.navigate('exercises'); draft({}); t.render();
+      reset(); t.navigate('exercises'); draft({}); t.openDetail('exerciseEditLib', 'lc');
       return checks;
     });
     await lg.locator('#ex-edit-form select[data-field="loadMode"]').selectOption('machine_stack');
     await lg.locator('#ex-edit-form input[data-field="equipmentKey"]').fill('gym-a-leg-curl');
-    await lg.locator('#ex-edit-form').getByRole('button', {name:'Save'}).click();
+    await lg.getByRole('dialog', {name:'Edit Leg Curl'}).getByRole('button', {name:'Save', exact:true}).click();
     const splitDialog = lg.getByRole('dialog', {name:'Keep this exercise’s history together?'});
     await splitDialog.waitFor();
     assert.equal(await lg.evaluate(() => document.activeElement && document.activeElement.textContent), 'Keep history together',
@@ -1485,10 +1485,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       await ds.locator('#detail-sub').innerText() === 'Push · archived',
       'archiving keeps the sheet open, marked archived, focus on the same control');
     await benchSheet.getByRole('button', {name:'Edit Bench Press'}).click();
-    sheetCheck(!(await sheetState()).open && (await sheetState()).focus === 'ex-edit-form' &&
+    sheetCheck((await sheetState()).open && await ds.locator('#detail-title').innerText() === 'Edit Bench Press' &&
       await ds.locator('#ex-edit-form [data-field="name"]').inputValue() === 'Bench Press',
-      'editing an archived exercise from its sheet reveals its row and opens the editor there');
+      'editing an archived exercise from its sheet swaps the sheet for its editor');
     await ds.getByRole('button', {name:'Cancel', exact:true}).click();
+    sheetCheck(!(await sheetState()).open && (await ds.evaluate(() => document.activeElement && document.activeElement.id)) === 'open-exercise-ds-bench',
+      'Cancel closes the editor and returns focus to the exercise row');
     await ds.locator('#archive-ex-ds-bench').click(); // Unarchive before inspecting its historical sets.
 
     await navigateUI(ds,'history');

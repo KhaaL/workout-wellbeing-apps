@@ -35,7 +35,7 @@ const routines = () => [
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, openPairDialog, newRoutineDraft, prepareBackup, supersetWarning, exerciseById, sampleFile:sampleRoutinesFile,
+    const html = appWithTestAPI(`{ navigate, render, openDetail, startRoutine, openPairDialog, newRoutineDraft, prepareBackup, supersetWarning, exerciseById, sampleFile:sampleRoutinesFile,
       get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
@@ -236,10 +236,10 @@ const routines = () => [
     await page.waitForFunction(() => window.testAPI.state.exercises.some(e => e.name === 'Heavy Carry'));
     assert.equal((await state('state')).exercises.find(e => e.name === 'Heavy Carry').straightSetsOnly, true);
     assert.equal(await page.locator('.ex-row', { hasText:'Heavy Carry' }).locator('.tag', { hasText:'Straight sets only' }).count(), 1, 'the list shows it for review');
-    await page.evaluate(() => { const t = window.testAPI; t.ui.exerciseDraft = JSON.parse(JSON.stringify(t.state.exercises.find(e => e.name === 'Heavy Carry'))); t.render(); });
+    await page.getByRole('button', { name:'Heavy Carry', exact:true }).first().click(); await page.locator('#detail-edit').click();
     assert.equal(await page.isChecked('#ex-edit-straight'), true);
     await page.locator('#ex-edit-form .switch').click();
-    await page.click('#ex-edit-form button[type="submit"]');
+    await page.click('#detail-actions button[type="submit"]');
     await page.waitForFunction(() => !window.testAPI.ui.exerciseDraft);
     assert.equal((await state('state')).exercises.find(e => e.name === 'Heavy Carry').straightSetsOnly, undefined, 'switched off, the field is gone (false)');
     console.log('PASS the Library toggle on new and existing exercises');
