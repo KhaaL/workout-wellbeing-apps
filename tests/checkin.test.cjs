@@ -277,10 +277,17 @@ test('the trend grid holds one row per recorded item and one cell per day, the w
   C.setValue(s,'fatigue',3,'2025-12-01',t,id);
   const g=C.grid(s,'2026-01-20',28);
   assert.equal(g.days.length,28);assert.equal(g.days[0],'2025-12-24');assert.equal(g.days.at(-1),'2026-01-20');
-  assert.deepEqual(plain(g.rows.map(r=>r.item.id)),['mood','headache'],'items outside the window and unrecorded items have no row; the 23 Dec mood is outside');
-  assert.deepEqual(plain(g.rows[0].cells.slice(-3)),[null,null,4]);assert.equal(g.rows[0].recorded,1);
+  assert.deepEqual(plain(g.rows.map(r=>r.item.id)),['mood','fatigue','headache'],'every item with a record, in list order; never-recorded items have no row');
+  assert.deepEqual(plain(g.rows[0].cells.slice(-3)),[null,null,4]);assert.equal(g.rows[0].recorded,1,'the 23 Dec mood is outside the window');
+  assert.equal(g.rows[1].recorded,0);assert.ok(g.rows[1].cells.every(v=>v===null),'fatigue only before the window: a blank row that still reaches its calendar');
+  g.rows.splice(1,1);
   assert.deepEqual(plain(g.rows[1].cells.slice(-3)),[4,0,null],'the worst reading of a day, Gone as 0, no record as null');
   assert.equal(C.grid(s,'2026-03-29',28).days.length,28,'a DST change keeps one cell per day');
+  C.archiveItem(s,'headache',true);
+  const hidden=C.grid(s,'2026-01-20',28),shown=C.grid(s,'2026-01-20',28,{archived:true});
+  assert.deepEqual(plain(hidden.rows.map(r=>r.item.id)),['mood','fatigue'],'archived items are left out by default');assert.equal(hidden.archived,1);
+  assert.deepEqual(plain(shown.rows.map(r=>r.item.id)),['mood','fatigue','headache'],'and join when asked for');
+  C.archiveItem(s,'nausea',true);assert.equal(C.grid(s,'2026-01-20',28).archived,1,'an archived item without records is not counted');
 });
 
 test('month figures: days with a symptom and its worst, a scale average, the most common option',()=>{

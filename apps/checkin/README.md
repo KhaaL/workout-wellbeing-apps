@@ -47,7 +47,7 @@ screen, so taps in the morning and the evening land in the same place.
 
 - ‹ and › step between days. › stops at today.
 - **Back to today** appears on an earlier day.
-- History lists one row per day. Tapping a row opens that day to edit: change
+- A day in an item's calendar on History opens that day to edit: change
   scores, add symptoms or edit the note.
 - Clearing a day's last value removes its check-in.
 
@@ -98,8 +98,12 @@ included. Tapping a day opens it on Today to edit.
 
 ## Trends
 
-History opens with **Last 4 weeks**: one row per item recorded in the last
-28 days, one cell per day, today on the right. Cells use the score colors,
+History shows **Last 4 weeks** and no list of days in text: one row per
+item with any record, one cell per day, today on the right. An item recorded
+only before the 4 weeks keeps a blank row, so its calendar stays one tap
+away. Archived items stay out of the grid until **Show archived items** is
+checked; the box shows only when an archived item has records, starts
+unchecked on every visit, and archived names show in italics. Cells use the score colors,
 the worst score of the day for a symptom. A ring marks a day marked gone and
 a plain cell a day with no record. A gray **Workouts** row on top marks days
 with a Liftlog workout or a Bike Cardio ride saved on this device. Numbers

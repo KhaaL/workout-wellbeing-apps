@@ -26,8 +26,7 @@ summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weig
 #todayDate{margin:0}
 .day-pager{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:8px;align-items:center;margin:4px 0 12px}.pager-title{text-align:center;min-width:0}.pager-title h1{margin:0}
 .pager-btn{width:48px;padding:0;font-size:24px;line-height:1}.back-today{width:100%;margin-bottom:12px}
-.day-open{display:grid;gap:4px;width:100%;text-align:left;padding:12px 0;border:0;border-bottom:1px solid var(--border);background:none;color:var(--text);font:inherit;font-size:15px}
-.day-open .note{font-size:14px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}#copyToday{margin-top:4px}
+#copyToday{margin-top:4px}
 fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;padding:0;margin-bottom:8px}
 /* Score colors: tone 1 is the worst end of an item, 5 the best. Severity palette: 5 none or
    minimal (blue), 4 mild (teal), 3 moderate (amber), 2 severe (orange), 1 extreme (rose).
@@ -71,10 +70,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .level-btn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;min-height:48px;padding:6px 0;border:1px solid var(--border-strong);border-radius:var(--radius);background:var(--surface);color:var(--text);font:inherit;font-size:14px;font-weight:600}
 .level-btn[aria-pressed=true],.level-btn[data-tone][aria-pressed=true]{background:var(--tone,var(--accent-strong));border:1px solid var(--tone,var(--accent-strong));color:var(--on-tone,var(--on-accent));box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tone,var(--accent-strong))}
 .window{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 12px}
-.entries,.day-list,.item-list{list-style:none;margin:8px 0;padding:0}
-.entries li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:15px}
-.entries time{font-variant-numeric:tabular-nums;color:var(--muted)}.entries .note{grid-column:2;font-size:14px;color:var(--muted);overflow-wrap:anywhere;white-space:pre-wrap}
-.day-list>li{margin-bottom:16px}.day-list h2{font-size:var(--fs-base)}
+.item-list{list-style:none;margin:8px 0;padding:0}
 .item-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
 .item-row input[type=text]{width:100%;min-height:44px;padding:8px 10px}.item-row .check{min-height:44px;font-size:14px;gap:8px}
 .add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
@@ -84,11 +80,11 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 /* Trends. The grid: one row per item, one cell per day, colored by the same tones as the score
    buttons. A blank cell is a day without a record; a ring is a day marked gone. The calendar
    prints each day's score in its cell, so a score never depends on color alone there. */
-.days-title{margin:8px 0 0}
 .trend-grid{display:grid;gap:2px;margin:8px 0 0}
 .trend-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center}
 button.trend-row{width:100%;min-height:32px;padding:2px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;border-radius:var(--radius-sm)}
 button.trend-row:hover .trend-name{text-decoration:underline}
+button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.trend-archived{margin-top:4px;font-size:14px}
 .trend-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trend-static .trend-name{color:var(--muted);font-weight:400}
 .trend-cells{display:grid;grid-template-columns:repeat(var(--days,28),minmax(0,1fr));gap:1px;height:22px}
 .trend-cell{display:block;min-width:0;height:100%;border-radius:2px;background:var(--surface-2)}
@@ -145,16 +141,14 @@ button.trend-row:hover .trend-name{text-decoration:underline}
 <p class="hint">One column per day, today on the right. Tap an item for its calendar.</p>
 <div id="trendGrid" class="trend-grid"></div>
 <div id="trendAxis" class="trend-row trend-axis" aria-hidden="true"><span></span><span class="trend-cells"></span></div>
-<p id="trendEmpty" class="hint" hidden>Nothing recorded in the last 4 weeks.</p>
+<p id="trendEmpty" class="hint" hidden>Nothing recorded in the last 4 weeks. Tap an item for its calendar.</p>
 <ul id="trendLegend" class="trend-legend" aria-label="Colors">
 <li><span class="trend-cell" data-tone="5"></span><span class="trend-cell" data-tone="4"></span><span class="trend-cell" data-tone="3"></span><span class="trend-cell" data-tone="2"></span><span class="trend-cell" data-tone="1"></span> best to worst</li>
 <li><span class="trend-cell gone"></span> gone</li>
 <li><span class="trend-cell"></span> not recorded</li>
 </ul>
+<label id="trendArchivedBox" class="check trend-archived" hidden><input id="trendArchived" type="checkbox">Show archived items</label>
 </section>
-<h2 id="daysTitle" class="days-title" hidden>Days</h2>
-<ul id="dayList" class="day-list" aria-label="Days with check-ins"></ul>
-<button id="olderDays" class="btn" type="button" hidden>Show older days</button>
 </section>
 
 <section id="settings" hidden aria-labelledby="settingsTitle"><h1 id="settingsTitle">Settings</h1>

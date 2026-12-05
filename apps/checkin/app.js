@@ -5,7 +5,7 @@
   const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children.filter(c=>c!=null&&c!==false));return node;};
   const newId=prefix=>prefix+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
-  let storage=null,shell=null,updates=null,view='today',shownDay=null,toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,historyLimit=30;
+  let storage=null,shell=null,updates=null,view='today',shownDay=null,toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,showArchived=false;
   const S=()=>storage.state;
 
   // A modal dialog covers the page, so the toast moves into the open one to stay visible.
@@ -267,18 +267,9 @@
 
   /* History. */
   function renderHistory(){
-    const days=C.days(S());$('historyEmpty').hidden=!!days.length;
-    $('trendBox').hidden=$('daysTitle').hidden=!days.length;if(days.length)renderTrends();
-    // One row per day. Tapping a day opens it on Today to edit.
-    $('dayList').replaceChildren(...days.slice(0,historyLimit).map(d=>{
-      const e=C.entryFor(S(),d),open=el('button',{type:'button',className:'day-open'},el('strong',{textContent:dayName(d)}),
-        el('span',{textContent:C.describe(S(),e)||'Note only'}),e.note?el('span',{className:'note',textContent:e.note}):null);
-      open.setAttribute('aria-label','Open '+longDate(d));open.addEventListener('click',()=>{shownDay=null;navigate('today');showDay(d);});
-      return el('li',{},open);
-    }));
-    $('olderDays').hidden=days.length<=historyLimit;
+    const any=S().entries.length>0;$('historyEmpty').hidden=any;
+    $('trendBox').hidden=!any;if(any)renderTrends();
   }
-  $('olderDays').addEventListener('click',()=>{historyLimit+=30;renderHistory();});
 
   /* Trends: the last 4 weeks as one row per item and one cell per day, and a
      month calendar per item. The grid shows which items moved together; the
@@ -292,7 +283,8 @@
   }
   const cellRow=(cells,make)=>{const box=el('span',{className:'trend-cells'},...cells.map(make));box.style.setProperty('--days',String(cells.length));box.setAttribute('aria-hidden','true');return box;};
   function renderTrends(){
-    const end=today(),{days,rows}=C.grid(S(),end,TREND_DAYS),dayStart=S().settings.dayStart;
+    const end=today(),{days,rows,archived}=C.grid(S(),end,TREND_DAYS,{archived:showArchived}),dayStart=S().settings.dayStart;
+    $('trendArchivedBox').hidden=!archived;$('trendArchived').checked=showArchived;
     // Workouts and rides from Liftlog and Bike Cardio on this device, as a plain row on top.
     const active=new Set(WorkoutActivity.sessions().map(x=>C.dayFor(x.at,dayStart)));
     const workoutDays=days.filter(d=>active.has(d)).length,out=[];
@@ -302,14 +294,19 @@
     }
     for(const r of rows){
       const open=el('button',{type:'button',className:'trend-row'},el('span',{className:'trend-name',textContent:r.item.name}),cellRow(r.cells,(v,i)=>paint(el('span',{className:'trend-cell',title:shortDate(days[i])}),r.item,v)));
-      open.setAttribute('aria-label',r.item.name+', recorded on '+plural(r.recorded,'day')+' of the last '+TREND_DAYS+'. Open its calendar');
+      if(r.item.archived)open.classList.add('archived');
+      open.setAttribute('aria-label',r.item.name+(r.item.archived?' (archived)':'')+', recorded on '+plural(r.recorded,'day')+' of the last '+TREND_DAYS+'. Open its calendar');
       open.addEventListener('click',()=>openCalendar(r.item.id));out.push(open);
     }
     $('trendGrid').replaceChildren(...out);
-    $('trendEmpty').hidden=!!rows.length;$('trendLegend').hidden=!rows.length;$('trendAxis').hidden=!rows.length;
+    const recent=rows.some(r=>r.recorded);
+    $('trendEmpty').hidden=recent;$('trendLegend').hidden=!rows.length;$('trendAxis').hidden=!rows.length;
     // Day of the month under each Monday.
     $('trendAxis').lastElementChild.replaceWith(cellRow(days,d=>el('span',{textContent:new Date(d+'T12:00:00').getDay()===1?String(+d.slice(8)):''})));
   }
+
+  // A view choice for this visit only: archived items join the grid while checked.
+  $('trendArchived').addEventListener('change',()=>{showArchived=$('trendArchived').checked;renderTrends();});
 
   let calendarItem=null,calendarMonths=3;
   const WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
