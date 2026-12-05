@@ -1248,7 +1248,8 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
 @media (hover:hover){
   .nav-btn:hover{ color:var(--text); }
   .btn:hover:not([aria-pressed="true"]){ background:var(--surface-2); }
-  .btn-primary:hover{ background:var(--accent-strong); filter:brightness(1.07); }
+  /* as specific as the rule above, or the hover background wins and leaves white text on a light button */
+  .btn.btn-primary:hover:not([aria-pressed="true"]){ background:var(--accent-strong); filter:brightness(1.07); }
   .btn-danger:hover{ background:var(--danger-soft); border-color:var(--danger); }
   .btn-danger-solid:hover{ filter:brightness(1.07); background:var(--danger-strong); }
   .btn-quiet:hover{ background:var(--surface-2); color:var(--text); }
@@ -5236,6 +5237,7 @@ function normalizeSelections(){
     /* Save in the workout's exercise editor clears the draft: the sheet goes
        and the exercise it edited takes the focus. */
     if (ui.detail.kind === 'exerciseEdit' && !ui.focus) ui.focus = 'ex-panel-top';
+    if (ui.detail.kind === 'exerciseEditLib' && !ui.focus) ui.focus = detailRowId('exercise', ui.detail.id);
     ui.detail = null;
   }
   const trendable = trendCandidates();
@@ -6084,12 +6086,20 @@ const DETAIL_SHEETS = {
     body:e => '<div class="detail-section">' + WorkoutMarkdown.render(e.instructions) + '</div>',
     actions:() => '<button type="button" class="btn btn-primary" data-action="detail-close">Back to workout</button>'
   },
-  /* More… → Edit exercise… in a workout: the library entry's own editor, over
-     the session. It lives while the draft is this exercise's, so Save and
-     Cancel close it by clearing the draft. */
+  /* The library entry's own editor, as a sheet. It lives while the draft is
+     this exercise's, so Save and Cancel close it by clearing the draft. From
+     a workout's More… → Edit exercise… it sits over the session; from an
+     exercise's sheet in Exercises, Edit swaps that sheet for this one. */
   exerciseEdit:{
     view:'today', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
     title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to this workout and every routine',
+    body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
+    actions:() => saveIconBtn('Save', 'type="submit" form="ex-edit-form"') +
+      '<button type="button" class="btn" data-action="detail-close">Cancel</button>'
+  },
+  exerciseEditLib:{
+    view:'exercises', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
+    title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to every routine and to future workouts',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
     actions:() => saveIconBtn('Save', 'type="submit" form="ex-edit-form"') +
       '<button type="button" class="btn" data-action="detail-close">Cancel</button>'
@@ -6125,6 +6135,7 @@ function closeDetail(){
   if (d && d.kind === 'workout') ui.historyHighlight = null;
   if (d) ui.focus = detailRowId(d.kind, d.id);
   if (d && d.kind === 'exerciseEdit'){ ui.exerciseDraft = null; ui.focus = 'ex-panel-top'; }
+  if (d && d.kind === 'exerciseEditLib'){ ui.exerciseDraft = null; ui.focus = detailRowId('exercise', d.id); }
   render();
 }
 function openExerciseEditSheet(block){
@@ -7484,7 +7495,6 @@ function viewExercises(){
   const shown = (ui.showArchivedExercises ? state.exercises : active).filter(matches).sort(compareExerciseNames);
   html += '<ul class="list" id="ex-list">';
   shown.forEach(e => {
-    if (ui.exerciseDraft && ui.exerciseDraft.id === e.id){ html += htmlExerciseEditRow(); return; }
     if (ui.mergeExerciseId === e.id){ html += htmlExerciseMergeRow(e); return; }
     const usedBy = state.routines.filter(r => r.items.some(it => it.exerciseId === e.id)).length;
     const last = lastPerformance(e.id);
@@ -7627,21 +7637,13 @@ function restField(attrs, value){
     'value="' + esc(value == null ? '' : String(value)) + '" placeholder="' + state.settings.defaultRest + ' (Settings)">' +
     '<span class="hint">For movements that need longer or shorter rest in every routine.</span></label>';
 }
-function htmlExerciseEditRow(){
-  return '<li class="list-row is-editing">' + htmlExerciseEditForm(
-    '<div class="form-actions mt-3">' +
-      saveIconBtn('Save', 'type="submit"', 'btn-sm') +
-      '<button type="button" class="btn btn-sm" data-action="ex-edit-cancel">Cancel</button>' +
-    '</div>') + '</li>';
-}
-/* The library editor's fields; `actions` is its own buttons in the list, or
-   nothing in the workout's sheet, whose action row submits the form by id. */
-function htmlExerciseEditForm(actions = ''){
+/* The library editor's fields. Both editor sheets submit the form by id from
+   their action row. */
+function htmlExerciseEditForm(){
   const d = ui.exerciseDraft;
   return '<form data-form="ex-save" id="ex-edit-form" class="ex-form" tabindex="-1">' +
       exerciseFieldsHTML(n => 'data-bind="edraft" data-field="' + n.field + '"', { ...d, group:normalizeGroup(d.group), loadMode:normalizeLoadMode(d.loadMode, d.unit),
         straightSetsOnly:d.straightSetsOnly === true }, { families:'ex-families-edit', straight:'ex-edit-straight', instructions:'ex-edit-instructions', isNew:false }) +
-      actions +
     '</form>';
 }
 
@@ -7861,16 +7863,16 @@ const actions = {
   'ex-form-toggle'(){ ui.showExerciseForm = !ui.showExerciseForm; ui.exerciseFormError=''; render();
     if (ui.showExerciseForm){ const f = $('[data-form="ex-new"] input[name="exname"]'); if (f) f.focus(); } },
   'ex-form-close'(){ ui.showExerciseForm = false; ui.exerciseFormError=''; render(); },
-  /* An archived exercise's sheet can still be open with archived rows hidden,
-     and its editor has to have a row to open in. */
+  /* Edit swaps the exercise's sheet for its editor sheet; Save or Cancel
+     returns to the list with focus on the exercise's row. An archived
+     exercise's sheet can still be open with archived rows hidden, and focus
+     needs a row to return to. */
   'ex-edit'(d){
     const e = exerciseById(d.id); if (!e) return;
-    editFromDetail(() => {
-      if (e.archived) ui.showArchivedExercises = true;
-      ui.mergeExerciseId = null; ui.exerciseDraft = Object.assign({ url:'', instructions:'' }, deepCopy(e));
-    }, 'ex-edit-form');
+    if (e.archived) ui.showArchivedExercises = true;
+    ui.mergeExerciseId = null; ui.exerciseDraft = Object.assign({ url:'', instructions:'' }, deepCopy(e));
+    openDetail('exerciseEditLib', e.id);
   },
-  'ex-edit-cancel'(){ ui.exerciseDraft = null; render(); },
   'md-preview'(d, el){
     const box = document.getElementById(d.target), preview = document.getElementById(d.target + '-preview');
     if (box && preview) WorkoutMarkdown.togglePreview(el, box, preview);
@@ -8605,7 +8607,6 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape'){
     if (dlgOpen) return; /* native dialog handles it */
     if (ui.routineDraft){ ui.routineDraft = null; ui.routineError=''; render(); }
-    else if (ui.exerciseDraft){ ui.exerciseDraft = null; render(); }
     else if (ui.mergeExerciseId){ ui.mergeExerciseId = null; ui.mergeExerciseError=''; render(); }
     else if (ui.showExerciseForm){ ui.showExerciseForm = false; render(); }
     return;
@@ -8623,7 +8624,6 @@ document.addEventListener('keydown', e => {
       break;
     case 's':
       if (ui.view === 'today' && !state.activeWorkout && ui.routineDraft){ saveRoutineDraft(); }
-      else if (ui.view === 'exercises' && ui.exerciseDraft){ saveExerciseDraft(); }
       else if (ui.view === 'today' && !state.activeWorkout){
         const id = defaultRoutineId();
         if (id) startRoutine(id);

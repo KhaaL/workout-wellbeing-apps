@@ -53,7 +53,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     /* 4. The exercise editor and the set editor save with the floppy disk. */
     await page.evaluate(() => { window.testAPI.navigate('exercises'); window.testAPI.openDetail('exercise', 'a'); });
     await page.locator('#detail-edit').click();
-    assert.equal(await isSave(page.locator('#ex-edit-form').getByRole('button', { name:'Save', exact:true })), true);
+    assert.equal(await isSave(page.getByRole('dialog', { name:'Edit Chest Press' }).getByRole('button', { name:'Save', exact:true })), true);
     await page.evaluate(() => { const t = window.testAPI; t.ui.exerciseDraft = null; t.startRoutine('r'); t.navigate('today'); });
     await page.locator('#main .set-done-btn').first().click();
     await page.locator('#main .set-row.is-done .set-summary').first().click();
