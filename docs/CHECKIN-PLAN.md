@@ -109,9 +109,10 @@ Tap counts to verify in the browser test:
   "finished ride versus baseline" idea and the shared
   `packages/app-ui/comparisons.js` helpers.
 - One row per day: a mood dot strip and symptom chips with severity.
-- A per-item view: a 30-day strip (one cell per day, empty when not
-  recorded). Charts stay CSS and inline SVG, because the CSP forbids
-  external scripts.
+- A 4-week grid on History: one row per recorded item, one cell per day,
+  empty when not recorded, with a workouts row on top. A row opens that
+  item's month calendar (built). Charts stay CSS and inline SVG, because
+  the CSP forbids external scripts.
 - No correlation claims in phase 1 or 2. Co-occurrence counts ("headache on
   6 of 9 days with poor sleep") are a phase 3 candidate, labelled as counts.
 
@@ -201,8 +202,7 @@ The list matches the files the Foodlog commit (`f339907`) touched.
 2. Usable daily: number and tag items, More… sheet, edit and remove a
    check-in, earlier days, a 7 versus 28 day comparison in History, CSV and
    JSON export.
-3. Candidates after a few weeks of real use: co-occurrence counts, per-item
-   strips, optional periodic questionnaires, a home-screen shortcut that
+3. Candidates after a few weeks of real use: co-occurrence counts, optional periodic questionnaires, a home-screen shortcut that
    opens Today with mood focused.
 
 ## Open decisions

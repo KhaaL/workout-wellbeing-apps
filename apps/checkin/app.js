@@ -226,7 +226,7 @@
      opens every symptom. A row opens its day on Today to edit. */
   function openHistory(itemId){
     const groups=C.symptomHistory(S(),itemId),dialog=$('historyDialog'),sessions=WorkoutActivity.sessions();
-    $('historyTitle').textContent=itemId?groups[0].item.name:'Symptom history';
+    $('symptomHistoryTitle').textContent=itemId?groups[0].item.name:'Symptom history';
     $('historyEmptyAll').hidden=!!groups.length;
     $('historyBody').replaceChildren(...groups.map(g=>{
       const count=g.days.length?plural(g.present,'day')+' with symptoms'+(g.days.length>g.present?' · '+plural(g.days.length-g.present,'day')+' marked gone':''):'No days recorded yet.';
@@ -268,6 +268,7 @@
   /* History. */
   function renderHistory(){
     const days=C.days(S());$('historyEmpty').hidden=!!days.length;
+    $('trendBox').hidden=$('daysTitle').hidden=!days.length;if(days.length)renderTrends();
     // One row per day. Tapping a day opens it on Today to edit.
     $('dayList').replaceChildren(...days.slice(0,historyLimit).map(d=>{
       const e=C.entryFor(S(),d),open=el('button',{type:'button',className:'day-open'},el('strong',{textContent:dayName(d)}),
@@ -278,6 +279,71 @@
     $('olderDays').hidden=days.length<=historyLimit;
   }
   $('olderDays').addEventListener('click',()=>{historyLimit+=30;renderHistory();});
+
+  /* Trends: the last 4 weeks as one row per item and one cell per day, and a
+     month calendar per item. The grid shows which items moved together; the
+     calendar shows one item over months. Both use the worst score of a day. */
+  const TREND_DAYS=28;
+  // A cell's look: a tone for a score, a ring for Gone, plain for no record.
+  function paint(node,it,value){
+    if(value===0)node.classList.add('gone');
+    else{const t=C.tone(it,value);if(t)node.dataset.tone=String(t);}
+    return node;
+  }
+  const cellRow=(cells,make)=>{const box=el('span',{className:'trend-cells'},...cells.map(make));box.style.setProperty('--days',String(cells.length));box.setAttribute('aria-hidden','true');return box;};
+  function renderTrends(){
+    const end=today(),{days,rows}=C.grid(S(),end,TREND_DAYS),dayStart=S().settings.dayStart;
+    // Workouts and rides from Liftlog and Bike Cardio on this device, as a plain row on top.
+    const active=new Set(WorkoutActivity.sessions().map(x=>C.dayFor(x.at,dayStart)));
+    const workoutDays=days.filter(d=>active.has(d)).length,out=[];
+    if(workoutDays){
+      const row=el('div',{className:'trend-row trend-static'},el('span',{className:'trend-name',textContent:'Workouts'}),cellRow(days,d=>el('span',{className:'trend-cell'+(active.has(d)?' workout':'')})));
+      row.setAttribute('role','img');row.setAttribute('aria-label','Workouts or rides on '+plural(workoutDays,'day')+' of the last '+TREND_DAYS);out.push(row);
+    }
+    for(const r of rows){
+      const open=el('button',{type:'button',className:'trend-row'},el('span',{className:'trend-name',textContent:r.item.name}),cellRow(r.cells,(v,i)=>paint(el('span',{className:'trend-cell',title:shortDate(days[i])}),r.item,v)));
+      open.setAttribute('aria-label',r.item.name+', recorded on '+plural(r.recorded,'day')+' of the last '+TREND_DAYS+'. Open its calendar');
+      open.addEventListener('click',()=>openCalendar(r.item.id));out.push(open);
+    }
+    $('trendGrid').replaceChildren(...out);
+    $('trendEmpty').hidden=!!rows.length;$('trendLegend').hidden=!rows.length;$('trendAxis').hidden=!rows.length;
+    // Day of the month under each Monday.
+    $('trendAxis').lastElementChild.replaceWith(cellRow(days,d=>el('span',{textContent:new Date(d+'T12:00:00').getDay()===1?String(+d.slice(8)):''})));
+  }
+
+  let calendarItem=null,calendarMonths=3;
+  const WEEKDAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  function monthText(it,m){
+    if(it.kind==='symptom')return m.present?plural(m.present,'day')+' with it · worst '+m.peak+'/'+C.SCORES:m.recorded?'Marked gone only':'Not recorded';
+    if(!m.recorded)return 'Not recorded';
+    return plural(m.recorded,'day')+' · '+(m.most!=null?'most often '+C.label(it,m.most):'average '+m.mean+'/'+C.SCORES);
+  }
+  // The score printed in a calendar cell: Gone, an option such as 6-7, or the digit.
+  const cellScore=(it,v)=>v==null?'':v===0?'Gone':C.option(it,v);
+  function openCalendar(itemId){
+    calendarItem=itemId;calendarMonths=3;renderCalendar();
+    if(!$('calendarDialog').open)$('calendarDialog').showModal();
+    $('calendarDialog').scrollTop=0;
+  }
+  function renderCalendar(){
+    const end=today(),cal=C.calendar(S(),calendarItem,end,calendarMonths),it=cal.item;
+    $('calendarTitle').textContent=it.name;
+    $('calendarBody').replaceChildren(...cal.months.map(m=>{
+      const name=new Date(m.month+'-15T12:00:00').toLocaleDateString(undefined,{month:'long',year:'numeric'});
+      const grid=el('div',{className:'calendar-grid'},...WEEKDAYS.map(w=>el('span',{className:'weekday',textContent:w.slice(0,2)})),...Array.from({length:m.lead},()=>el('span')));
+      grid.setAttribute('role','group');grid.setAttribute('aria-label',name);
+      for(const d of m.days){
+        const cell=paint(el('button',{type:'button',className:'calendar-day'+(d.day===end?' today':''),disabled:d.future},el('small',{textContent:String(+d.day.slice(8))}),el('strong',{textContent:cellScore(it,d.value)})),it,d.value);
+        cell.setAttribute('aria-label',(d.value==null?'Not recorded':it.name+' '+C.label(it,d.value))+', '+longDate(d.day)+(d.future?'':'. Open this day'));
+        if(!d.future)cell.addEventListener('click',()=>{$('calendarDialog').close();shownDay=null;navigate('today');showDay(d.day);});
+        grid.append(cell);
+      }
+      return el('section',{className:'calendar-month'},el('h3',{textContent:name}),el('p',{className:'hint',textContent:monthText(it,m)}),grid);
+    }));
+    $('calendarEarlier').hidden=!cal.more;
+  }
+  $('calendarEarlier').addEventListener('click',()=>{calendarMonths+=3;renderCalendar();});
+  $('calendarClose').addEventListener('click',()=>$('calendarDialog').close());
 
   /* Settings: tracked items and timing. Each control holds one value and saves on change. */
   function itemsStatus(message){$('itemsStatus').textContent=message;}

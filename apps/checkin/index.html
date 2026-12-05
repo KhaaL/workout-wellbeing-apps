@@ -81,6 +81,30 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .toast{position:fixed;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--text);color:var(--bg);border-radius:var(--radius);padding:8px 8px 8px 16px;z-index:60;box-shadow:var(--shadow-md);font-size:14px;display:flex;align-items:center;gap:12px}
 .toast[hidden]{display:none}.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;min-height:40px;padding:0 8px}
 .settings-panel details{border-bottom:1px solid var(--border);padding:8px 0}.settings-panel details:last-child{border:0}.settings-panel .btn{font-size:14px}.status-line{font-size:14px;overflow-wrap:anywhere}
+/* Trends. The grid: one row per item, one cell per day, colored by the same tones as the score
+   buttons. A blank cell is a day without a record; a ring is a day marked gone. The calendar
+   prints each day's score in its cell, so a score never depends on color alone there. */
+.days-title{margin:8px 0 0}
+.trend-grid{display:grid;gap:2px;margin:8px 0 0}
+.trend-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center}
+button.trend-row{width:100%;min-height:32px;padding:2px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;border-radius:var(--radius-sm)}
+button.trend-row:hover .trend-name{text-decoration:underline}
+.trend-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trend-static .trend-name{color:var(--muted);font-weight:400}
+.trend-cells{display:grid;grid-template-columns:repeat(var(--days,28),minmax(0,1fr));gap:1px;height:22px}
+.trend-cell{display:block;min-width:0;height:100%;border-radius:2px;background:var(--surface-2)}
+.trend-cell[data-tone]{background:var(--tone)}.trend-cell.gone{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}.trend-cell.workout{background:var(--muted)}
+.trend-axis{margin-top:2px}.trend-axis .trend-cells{height:auto}.trend-axis .trend-cells span{font-size:10px;color:var(--muted);white-space:nowrap;overflow:visible;font-variant-numeric:tabular-nums}
+.trend-legend{list-style:none;display:flex;flex-wrap:wrap;gap:4px 14px;margin:12px 0 0;padding:0;font-size:12px;color:var(--muted)}
+.trend-legend li{display:flex;align-items:center;gap:2px}.trend-legend .trend-cell{width:12px;height:12px}.trend-legend li>.trend-cell:last-of-type{margin-right:4px}
+.calendar-month{margin-top:16px}.calendar-month h3{margin:0}.calendar-month .hint{margin:2px 0 6px}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}
+.calendar-grid .weekday{font-size:11px;color:var(--muted);text-align:center}
+.calendar-day{display:grid;align-content:center;justify-items:center;gap:0;min-height:44px;padding:2px 0;border:0;border-radius:var(--radius-sm);background:var(--surface-2);color:var(--text);font:inherit;font-variant-numeric:tabular-nums}
+.calendar-day small{font-size:10px;line-height:1.1;color:var(--muted)}.calendar-day strong{font-size:13px;line-height:1.2;white-space:nowrap}
+.calendar-day[data-tone]{background:var(--tone);color:var(--on-tone)}.calendar-day[data-tone] small{color:inherit;opacity:.85}
+.calendar-day.gone{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}
+.calendar-day.today{outline:2px solid var(--text);outline-offset:1px}.calendar-day:disabled{opacity:.35}
+#calendarEarlier{width:100%;margin-top:16px}
 @media(max-width:360px){.add-row.quick-add{grid-template-columns:minmax(0,1fr) auto}.quick-add .field{grid-column:1/-1}.level-btn{font-size:12px}.score span{font-size:11px}.score strong{font-size:17px}.item-row{grid-template-columns:minmax(0,1fr) auto}.item-row .archive{grid-column:1/-1}}
 </style>
 <script id="theme-bootstrap" data-app="checkin">
@@ -116,6 +140,19 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 <section id="history" hidden aria-labelledby="historyTitle">
 <h1 id="historyTitle">History</h1>
 <p id="historyEmpty" class="hint" hidden>No check-ins yet.</p>
+<section id="trendBox" class="panel" aria-labelledby="trendTitle" hidden>
+<h2 id="trendTitle">Last 4 weeks</h2>
+<p class="hint">One column per day, today on the right. Tap an item for its calendar.</p>
+<div id="trendGrid" class="trend-grid"></div>
+<div id="trendAxis" class="trend-row trend-axis" aria-hidden="true"><span></span><span class="trend-cells"></span></div>
+<p id="trendEmpty" class="hint" hidden>Nothing recorded in the last 4 weeks.</p>
+<ul id="trendLegend" class="trend-legend" aria-label="Colors">
+<li><span class="trend-cell" data-tone="5"></span><span class="trend-cell" data-tone="4"></span><span class="trend-cell" data-tone="3"></span><span class="trend-cell" data-tone="2"></span><span class="trend-cell" data-tone="1"></span> best to worst</li>
+<li><span class="trend-cell gone"></span> gone</li>
+<li><span class="trend-cell"></span> not recorded</li>
+</ul>
+</section>
+<h2 id="daysTitle" class="days-title" hidden>Days</h2>
 <ul id="dayList" class="day-list" aria-label="Days with check-ins"></ul>
 <button id="olderDays" class="btn" type="button" hidden>Show older days</button>
 </section>
@@ -145,10 +182,16 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 </div></section>
 </main>
 
-<dialog id="historyDialog" class="shared-dialog history-dialog" aria-labelledby="historyTitle">
-<div class="history-head"><h2 id="historyTitle">Symptom history</h2><button id="historyClose" class="remove-btn" type="button" aria-label="Close">×</button></div>
+<dialog id="historyDialog" class="shared-dialog history-dialog" aria-labelledby="symptomHistoryTitle">
+<div class="history-head"><h2 id="symptomHistoryTitle">Symptom history</h2><button id="historyClose" class="remove-btn" type="button" aria-label="Close">×</button></div>
 <p id="historyEmptyAll" class="hint" hidden>No symptoms recorded yet.</p>
 <div id="historyBody"></div>
+</dialog>
+<dialog id="calendarDialog" class="shared-dialog history-dialog" aria-labelledby="calendarTitle">
+<div class="history-head"><h2 id="calendarTitle">Calendar</h2><button id="calendarClose" class="remove-btn" type="button" aria-label="Close">×</button></div>
+<p class="hint">Each day shows its score, the worst of the day for a symptom. Tap a day to open it.</p>
+<div id="calendarBody"></div>
+<button id="calendarEarlier" class="btn" type="button" hidden>Show earlier months</button>
 </dialog>
 <dialog id="startDialog" class="shared-dialog start-dialog" aria-labelledby="startTitle">
 <form id="startForm" class="stack" novalidate>
