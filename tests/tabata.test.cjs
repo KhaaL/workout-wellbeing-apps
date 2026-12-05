@@ -17,6 +17,9 @@ for(const [time,kind,round,remaining,completed] of [
 const paused=C.pause(session,11000);assert.equal(C.elapsed(paused,99999),10000);
 const resumed=C.resume(paused,50000);assert.equal(C.elapsed(resumed,55000),15000);
 assert.equal(C.elapsed(C.checkpoint(resumed,55000),60000),20000,'Checkpoint preserves elapsed time');
+const restarted=C.restart(paused,70000);assert.deepEqual([restarted.id,restarted.status,restarted.startedAt,restarted.elapsedMs,restarted.anchorAt],[paused.id,'running',70000,0,70000],'Restart runs the same plan again from get ready');
+assert.equal(C.snapshot(restarted,70000).kind,'prepare');assert.equal(C.elapsed(restarted,75000),5000);assert.deepEqual(restarted.config,paused.config);assert.equal(paused.elapsedMs,10000,'Restart leaves the paused session untouched');
+assert.doesNotThrow(()=>C.validateSession(C.pause(restarted,71000)),'A restarted session is a valid saved timer');
 assert.equal(C.elapsed(session,0),0,'Backward clock changes do not produce negative time');
 const continuous=C.start(C.config({work:2,rest:0,rounds:2,prepare:0}),1000,'continuous');
 assert.equal(C.snapshot(continuous,3000).round,2);assert.equal(C.snapshot(continuous,5000).kind,'complete');

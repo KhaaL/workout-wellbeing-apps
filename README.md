@@ -128,6 +128,13 @@ recordings: a referee whistle blown in a gymnasium and a real boxing bell.
 Settings → **Test bell** and **Test whistle** preview them without starting a
 session. Sources, licences and processing notes are in
 [Tabata audio credits](apps/tabata/AUDIO-CREDITS.md).
+Cues play at full level through a limiter, so overlapping bell strikes do not
+clip. Where the browser supports the Audio Session API (Safari on iOS and
+macOS), a bell or whistle also lowers music from other apps while it sounds, then
+returns it to normal; other browsers play the cue over the music at its own
+volume. While paused, **Restart…** discards the run's progress after a
+confirmation and starts the same plan again from get ready, without adding a
+session to history.
 The total includes preparation and rests between rounds, with no final rest.
 
 The setup's **Timer** choice switches between **Work & rest** and **Partner

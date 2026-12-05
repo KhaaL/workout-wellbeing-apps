@@ -82,6 +82,8 @@ const TabataTimer = (() => {
   function start(raw,now,id){return {id,config:config(raw),startedAt:now,elapsedMs:0,anchorAt:now,status:'running'};}
   function pause(session,now){return {...session,elapsedMs:elapsed(session,now),anchorAt:null,status:'paused'};}
   function resume(session,now){return {...session,anchorAt:now,status:'running'};}
+  // Starts the same plan again from get ready, keeping the session id; nothing from the earlier run is recorded.
+  function restart(session,now){return {...session,startedAt:now,elapsedMs:0,anchorAt:now,status:'running'};}
   function checkpoint(session,now){return {...session,elapsedMs:elapsed(session,now),anchorAt:session.status==='running'?now:null};}
   function validateSession(raw){
     if(!raw||typeof raw.id!=='string'||!raw.id||raw.id.length>100||!['running','paused'].includes(raw.status))throw new Error('Invalid saved timer.');
@@ -91,5 +93,5 @@ const TabataTimer = (() => {
     if(raw.status==='running')integer(raw.anchorAt,'Timer timestamp',1,8640000000000000);
     return {id:raw.id,config:c,startedAt:raw.startedAt,elapsedMs:raw.elapsedMs,anchorAt:raw.status==='running'?raw.anchorAt:null,status:raw.status};
   }
-  return {defaults,pyramidDefault,settings,config,parseLadder,intervals,duration,elapsed,snapshot,start,pause,resume,checkpoint,validateSession};
+  return {defaults,pyramidDefault,settings,config,parseLadder,intervals,duration,elapsed,snapshot,start,pause,resume,restart,checkpoint,validateSession};
 })();
