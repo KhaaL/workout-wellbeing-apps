@@ -123,7 +123,7 @@ with large touch steppers or the numeric keyboard, or choose a quick setup.
 The last setup is remembered. Settings includes an optional get-ready countdown,
 sound cues, screen stay-awake and the same appearance themes as the other apps.
 A whistle starts each work interval and pyramid set. One bell strike marks a
-rest or a pause, and three strikes end the session. Both are bundled
+rest, and three strikes end the session. Pausing and resuming are silent. Both are bundled
 recordings: a referee whistle blown in a gymnasium and a real boxing bell.
 Settings → **Test bell** and **Test whistle** preview them without starting a
 session. Sources, licences and processing notes are in
