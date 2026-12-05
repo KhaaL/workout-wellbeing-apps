@@ -43,6 +43,7 @@ All scenarios use synthetic records, isolated storage and mocked cloud requests.
 | `shared/site-browser.cjs` | Whole site from one local origin with the root `_headers`, `_redirects` and 404 page: home page, trailing-slash redirects, three worker scopes and caches, offline launches |
 | `shared/markdown.test.cjs` | Shared Markdown renderer: supported subset, escaping, hostile input, optional safe links and bounded rendering time |
 | `shared/bike-notes-browser.cjs` | Bike plan notes as Markdown in the plan preview and on setup, safe links only, and the ride notes Preview switch |
+| `shared/markdown-headings-browser.cjs` | Markdown heading sizes in Liftlog, Bike Cardio and Tabata: # larger than ##, ## larger than the text, at phone and desktop width. |
 | `shared/browser.cjs` | Bike UI, production CSP, history editing/merging, backup/restore, configuration transfer, persistence, reminders, cloud and mobile layout |
 | `shared/updates-browser.cjs` | Real local service-worker install/update, multiple-tab workout deferral, saved-workout protection, retained data and offline version |
 | `shared/updates.test.cjs` | Startup/foreground/reconnect update checks, throttling, delayed waiting-state notification and active-workout protection |
