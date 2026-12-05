@@ -726,3 +726,6 @@ Exercises offers Archive/Unarchive on each row. Archived exercises are hidden fr
 history exercise views, search, comparisons, trends and add-exercise pickers; stored
 workouts and existing routine prescriptions remain intact. Show archived in Exercises
 to unarchive a movement and restore its visibility.
+An exercise's sheet also offers Duplicate: the copy is named "… (copy)", keeps the
+definition (unit, load convention, notes, instructions, link, rest) and starts with no
+history.
