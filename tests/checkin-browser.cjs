@@ -1,5 +1,5 @@
 // Check-in at phone width under its production CSP: tap counts for common check-ins, one
-// check-in per day, browsing and editing earlier days, 1 to 5 scores with colors, copying today's state, undo, notes, history, the 4-week grid and month calendar, tracked items, timing settings,
+// check-in per day, browsing and editing earlier days, 1 to 5 scores with colors, copying today's state, undo, notes, the History grid with archived items behind a checkbox, the month calendar, tracked items, timing settings,
 // deleting all check-ins with a recovery copy, backup restore and 320 px layouts.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -145,12 +145,8 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     console.log('PASS earlier days open with their values, take edits and new symptoms, and Back to today returns');
 
     await nav('history');
-    assert.deepEqual(await page.locator('#dayList .day-open strong').allTextContents(),['Today','Yesterday']);
-    assert.match(await page.locator('#dayList .day-open').nth(1).textContent(),/Mood 3\/5 Okay.*Nausea 4\/5.*Headache 1\/5/);
-    await page.locator('#dayList .day-open').nth(1).click();
-    assert.equal(await page.isVisible('#today'),true);assert.equal(await page.textContent('#todayTitle'),'Yesterday','a History row opens its day');
-    await page.click('#backToToday');
-    console.log('PASS History lists one row per day and opens a day to edit');
+    assert.equal(await page.locator('#history .day-open, #dayList').count(),0,'History holds no list of days in text');
+    console.log('PASS History shows the grid and no list of days');
 
     // Trends: the last 4 weeks as rows of day cells, and a month calendar per item.
     await page.evaluate(()=>localStorage.setItem('liftlog.v1',JSON.stringify({workouts:[{startedAt:new Date('2026-01-20T18:10:00+01:00').getTime()}]})));
@@ -253,7 +249,14 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     await nav('today');
     assert.deepEqual(await page.locator('#symptomChips .symptom').allTextContents(),['Dizziness','+ Other']);
     assert.deepEqual(await page.locator('#symptomRows strong').allTextContents(),['Migraine','Anxiety'],'the ongoing headache under its new name, and Anxiety from the open check-in');
-    await nav('history');assert.match(await page.locator('#dayList .day-open').nth(1).textContent(),/Migraine 1\/5/,'history follows the rename');
+    await nav('history');
+    const names=()=>page.locator('#trendGrid button.trend-row .trend-name').allTextContents();
+    assert.deepEqual(await names(),['Sleep hours','Sleep quality','Mood','Soreness','Fatigue','Migraine','Anxiety'],'the grid follows the rename and leaves archived Nausea out');
+    assert.equal(await page.isVisible('#trendArchivedBox'),true);assert.equal(await page.isChecked('#trendArchived'),false,'archived items are off by default');
+    await page.check('#trendArchived');
+    assert.deepEqual((await names()).at(-1),'Nausea','the checkbox adds archived items');
+    assert.match(await page.locator('#trendGrid button.trend-row.archived').getAttribute('aria-label'),/^Nausea \(archived\)/);
+    await page.uncheck('#trendArchived');assert.equal((await names()).includes('Nausea'),false);
     console.log('PASS Settings add, rename, hide and archive symptoms; Today and history follow');
 
     await nav('settings');

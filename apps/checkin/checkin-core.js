@@ -368,18 +368,23 @@ const CheckinCore = (() => {
     return out;
   }
   /* The item by day grid for the count days that end on endDay: one row per
-     scale or symptom recorded in that window, in list order. */
-  function grid(s, endDay, count){
+     scale or symptom with any record, in list order, so every item with
+     history keeps a way to its calendar. A row without a record in the window
+     stays blank. Archived items are left out unless asked for; "archived"
+     counts those with a record, so a caller knows whether to offer them. */
+  function grid(s, endDay, count, {archived = false} = {}){
     const days = dayRange(shiftDate(endDay, 1 - count), endDay), index = new Map(days.map((d, i) => [d, i]));
     const inWindow = s.entries.filter(e => index.has(e.day)), rows = [];
+    let hidden = 0;
     for (const it of s.items){
-      if (!charted(it)) continue;
+      if (!charted(it) || !s.entries.some(e => it.id in e.values)) continue;
+      if (it.archived) hidden++;
+      if (it.archived && !archived) continue;
       const cells = days.map(() => null);
       for (const e of inWindow) if (it.id in e.values) cells[index.get(e.day)] = dayValue(e, it);
-      const recorded = cells.filter(v => v != null).length;
-      if (recorded) rows.push({item:it, cells, recorded});
+      rows.push({item:it, cells, recorded:cells.filter(v => v != null).length});
     }
-    return {days, rows};
+    return {days, rows, archived:hidden};
   }
   /* A month's figures for one item. Symptoms: days with it (1 or worse) and
      the worst score. Scales: days recorded and the average, or for a scale

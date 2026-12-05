@@ -108,10 +108,11 @@ Tap counts to verify in the browser test:
   the symptom, mean severity, mean mood. This reuses Bike Cardio's
   "finished ride versus baseline" idea and the shared
   `packages/app-ui/comparisons.js` helpers.
-- One row per day: a mood dot strip and symptom chips with severity.
-- A 4-week grid on History: one row per recorded item, one cell per day,
-  empty when not recorded, with a workouts row on top. A row opens that
-  item's month calendar (built). Charts stay CSS and inline SVG, because
+- A 4-week grid on History: one row per item with any record, one cell per
+  day, empty when not recorded, with a workouts row on top. Archived items
+  join behind a checkbox, off by default. A row opens that item's month
+  calendar, whose days open on Today (built). The text list of days was
+  removed once the grid and calendar covered it. Charts stay CSS and inline SVG, because
   the CSP forbids external scripts.
 - No correlation claims in phase 1 or 2. Co-occurrence counts ("headache on
   6 of 9 days with poor sleep") are a phase 3 candidate, labelled as counts.
