@@ -165,9 +165,9 @@
       return true;
     }catch(error){$('audioStatus').textContent='Sound unavailable. Follow the on-screen timer.';return false;}
   }
-  // Whistle starts work, one bell strike marks a rest or pause, three end the session.
+  // Whistle starts work, one bell strike marks a rest, three end the session. Pausing and resuming make no sound.
   function soundCue(kind){
-    return kind==='prepare'?beep(660,.12):kind==='work'?whistle():boxingBell(kind==='rest'||kind==='pause'?1:3);
+    return kind==='prepare'?beep(660,.12):kind==='work'?whistle():boxingBell(kind==='rest'?1:3);
   }
   async function releaseWake(){
     const previous=wake;wake=null;if(previous)try{await previous.release();}catch(error){}
@@ -236,8 +236,12 @@
   function pauseOrResume(){
     if(!active())return;
     $('recovered').hidden=true;
-    if(active().status==='running'){storage.state.active=C.pause(active(),Date.now());stopBells();soundCue('pause');}
-    else{storage.state.active=C.resume(active(),Date.now());primeAudio();lastPhase='';lastCue='';}
+    if(active().status==='running'){storage.state.active=C.pause(active(),Date.now());stopBells();}
+    else{
+      storage.state.active=C.resume(active(),Date.now());primeAudio();
+      // The phase and second now showing were cued before the pause; the next cue is the next boundary or tick.
+      const s=C.snapshot(active(),Date.now());lastPhase=s.phaseKey;lastCue=s.phaseKey+'-'+Math.ceil(s.remainingMs/1000);
+    }
     checkpoint();requestWake();renderTimer();
   }
   // Settings: the shared status card and Backups & cloud storage panel.
