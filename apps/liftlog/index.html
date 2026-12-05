@@ -3908,6 +3908,7 @@ function exercisesController(){
     get exerciseHasHistory(){return exerciseHasHistory;},
     get exerciseMeasureKind(){return exerciseMeasureKind;},
     get exerciseNameTaken(){return exerciseNameTaken;},
+    get deepCopy(){return deepCopy;},
     get inferMovementFamily(){return inferMovementFamily;},
     get linksBrokenBy(){return linksBrokenBy;},
     get normalizeCategory(){return normalizeCategory;},
@@ -3939,6 +3940,7 @@ function setExerciseArchived(...args){return exercisesController().setExerciseAr
 function canMergeExercises(...args){return exercisesController().canMergeExercises(...args);}
 function mergeExerciseInto(...args){return exercisesController().mergeExerciseInto(...args);}
 function mergeExercises(...args){return exercisesController().mergeExercises(...args);}
+function duplicateExercise(...args){return exercisesController().duplicateExercise(...args);}
 function deleteExercise(...args){return exercisesController().deleteExercise(...args);}
 
 /* ============================================================
@@ -6237,6 +6239,7 @@ function exerciseDetailHTML(e){
 function exerciseDetailActions(e){
   return detailBtn('detail-del', 'ex-del', e.id, 'Delete ' + e.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
     detailBtn('detail-merge', 'ex-merge', e.id, 'Merge ' + e.name, 'Merge…') +
+    detailBtn('detail-dup', 'ex-dup', e.id, 'Duplicate ' + e.name, IC.copy + '<span>Duplicate</span>') +
     '<button type="button" class="btn" id="detail-archive" data-action="ex-archive" data-id="' + esc(e.id) + '" ' +
       'data-archived="' + (!e.archived) + '" aria-label="' + (e.archived ? 'Unarchive ' : 'Archive ') + esc(e.name) + '">' +
       (e.archived ? 'Unarchive' : 'Archive') + '</button>' +
@@ -7882,6 +7885,7 @@ const actions = {
     }, 'ex-merge-form');
   },
   'ex-merge-cancel'(){ ui.mergeExerciseId=null; ui.mergeExerciseError=''; render(); },
+  'ex-dup'(d){ duplicateExercise(d.id); },
   'ex-del'(d){ deleteExercise(d.id); },
 
   'history-delete'(d){deleteFinishedWorkout(d.id);},

@@ -185,6 +185,19 @@ function mergeExercises(sourceId, targetId){
   context.save(); context.render(); context.toast('Merged “' + source.name + '” into “' + target.name + '”');
   return '';
 }
+/* A copy keeps the definition and none of the history: it is a new exercise
+   with its own id, no links and no logged sets, named “… (copy)” so the
+   unique-name rule holds. Its sheet opens in place of the original's. */
+function duplicateExercise(id){
+  const e = context.exerciseById(id); if (!e) return;
+  const copy = context.deepCopy(e);
+  copy.id = context.uid(); copy.archived = false;
+  copy.name = e.name + ' (copy)';
+  for (let n = 2; context.exerciseNameTaken(copy.name); n++) copy.name = e.name + ' (copy ' + n + ')';
+  context.state.exercises.push(copy);
+  if (context.ui.detail && context.ui.detail.kind === 'exercise' && context.ui.detail.id === id) context.ui.detail = { kind:'exercise', id:copy.id };
+  context.save(); context.render(); context.toast('Duplicated “' + e.name + '”');
+}
 function deleteExercise(id){
   const ex = context.exerciseById(id); if (!ex) return;
   const usedBy = context.state.routines.filter(r => r.items.some(it => it.exerciseId === id)).length;
@@ -199,6 +212,6 @@ function deleteExercise(id){
       context.save(); context.render(); context.toast('Exercise deleted');
     });
 }
-    return {saveNewExercise,syncExerciseDefinitionToActiveWorkout,saveExerciseDraft,confirmHistorySplit,applyExerciseDraft,setExerciseArchived,canMergeExercises,mergeExerciseInto,mergeExercises,deleteExercise};
+    return {saveNewExercise,syncExerciseDefinitionToActiveWorkout,saveExerciseDraft,confirmHistorySplit,applyExerciseDraft,setExerciseArchived,canMergeExercises,mergeExerciseInto,mergeExercises,duplicateExercise,deleteExercise};
   }
 };
