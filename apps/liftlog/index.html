@@ -999,7 +999,17 @@ table.shortcuts tr:last-child td{ border-bottom:0; }
 .view-actions{ display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
 /* Import beside New routine is a full button: same height on every screen */
 .view-actions{ align-items:stretch; }
-.view-actions .file-btn span{ height:100%; box-sizing:border-box; }
+.view-actions .file-btn span, .routine-actions .file-btn span{ height:100%; box-sizing:border-box; }
+.routine-actions{ align-items:stretch; }
+/* New routine, Import and Start empty session share one row on every screen.
+   On a phone the row is a three-column grid: icons go and a label may wrap to a
+   second line, so no label is shortened and the three keep one height. */
+@media (max-width:520px){
+  .routine-actions{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; align-items:stretch; }
+  .routine-actions > .btn, .routine-actions > .file-btn, .routine-actions .file-btn span{ width:100%; min-width:0; justify-content:center; text-align:center; }
+  .routine-actions .btn, .routine-actions .file-btn span{ padding-inline:var(--sp-2); line-height:1.2; white-space:normal; }
+  .routine-actions .ic{ display:none; }
+}
 
 /* ============================================================
    DIALOG / TOAST / FOOTER
@@ -6266,22 +6276,24 @@ function viewRoutines(){
   /* With no routines the header is just the title: the empty state below
      carries New routine and Import. */
   const noRoutines = !state.routines.length;
+  const startEmptyButton = '<button type="button" class="btn" data-action="start-empty">' + IC.plus + '<span>Start empty session</span></button>';
   const head = '<div class="view-head"><div><h1>Workout</h1></div>' +
-    (ui.routineDraft || noRoutines ? '' : '<div class="view-actions">' +
+    (ui.routineDraft || noRoutines ? '' : '<div class="view-actions routine-actions">' +
       /* Start is this screen's main action, so New routine stays secondary */
       '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
       '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
+      startEmptyButton +
       '</div>') +
   '</div>';
   if (ui.routineDraft) return head + htmlRoutineEditor();
 
-  const startEmptyHTML = '<div class="mt-4"><button type="button" class="btn" data-action="start-empty">' + IC.plus + '<span>Start empty session</span></button></div>';
   let html = lastSessionHTML();
   if (!state.routines.length){
     html += '<div class="empty"><h3>Nothing here yet</h3><p>Routines are ordered lists of exercises with targets. Create one, or import a routines file.</p>' +
-      '<div class="form-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
-      '<label class="file-btn"><span>' + IC.up + ' Import routines</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label></div></div>';
-    return head + html + startEmptyHTML;
+      '<div class="form-actions routine-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
+      '<label class="file-btn"><span>' + IC.up + ' Import routines</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
+      startEmptyButton + '</div></div>';
+    return head + html;
   }
   /* Start sits on one row: the top routine, the one "s" starts too (the most
      pressing plan, else the first routine). Every other row opens its sheet,
@@ -6309,7 +6321,7 @@ function viewRoutines(){
     html += (plans.length ? '<div class="section-title"><h2>Routines</h2><span class="rule"></span></div>' : '') +
       '<ul class="list" aria-label="Routines">' + routines.map(r => row(r, null)).join('') + '</ul>';
   }
-  return head + html + startEmptyHTML;
+  return head + html;
 }
 function lastSessionHTML(){
   const last = sortedWorkouts()[0];
