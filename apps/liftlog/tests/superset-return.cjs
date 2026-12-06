@@ -76,7 +76,19 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     await page.locator('#overview-dlg [data-action="close-overview"]').first().click();
     assert.equal(await onScreen(), 'Bench Press', 'no rest running: the cursor stays');
 
+    /* 6. The bar names a resting partner with a button that switches to it; its own clock stays plain text. */
+    await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
+    assert.equal(await onScreen(), 'Seated Row', 'a bench set hands over to the row');
+    assert.equal(await page.locator('#timer-label').textContent(), 'Rest · Bench Press');
+    await page.locator('#timer-label .ab-link').click();
+    assert.equal(await onScreen(), 'Bench Press', 'tapping the partner name in the bar switches to it');
+    assert.equal(await page.locator('#timer-label .ab-link').count(), 0, 'the exercise on screen is not a link');
+
+    /* 7. The Next name under the sets opens that exercise. */
+    await page.locator('#main .next-up .link-btn').click();
+    assert.equal(await onScreen(), 'Cable Curl', 'tapping Next opens the next exercise');
+
     assert.deepEqual(errors, []);
-    console.log('superset-return: 12 checks passed');
+    console.log('superset-return: 16 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

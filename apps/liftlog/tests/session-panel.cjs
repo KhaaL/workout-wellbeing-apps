@@ -99,9 +99,11 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     await page.locator('#session-note-btn').click();
 
     /* 5. Superset partners sit on the Add set row, after Add set and More…. */
-    const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll('button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim(), y:Math.round(b.getBoundingClientRect().top) }));
+    const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim(), y:Math.round(b.getBoundingClientRect().top) }));
       return { order:btns.map(b => b.action), names:btns.map(b => b.name), sameRow:new Set(btns.map(b => b.y)).size === 1, noteRow:!!document.querySelector('.superset-note') }; });
     assert.deepEqual(foot.order, ['add-set', 'exercise-menu', 'superset-switch'], 'Add set, More…, then the partner');
+    assert.equal(foot.names[0], 'set', 'the add button reads + set');
+    assert.equal(await page.locator('.sets-foot [data-action="add-set"]').getAttribute('aria-label'), 'Add set to ' + names.row, 'and is spoken in full');
     assert.equal(foot.names[2], names.curl);assert.equal(foot.sameRow, true, 'one row');assert.equal(foot.noteRow, false, 'no separate superset row');
     await page.locator('.sets-foot .superset-switch').click();
     assert.equal(await page.locator('#workout-title').textContent(), names.curl, 'the partner button switches to it');
