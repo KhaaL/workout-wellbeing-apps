@@ -1966,7 +1966,10 @@ const EXPORT_SCHEMA = '1.17.0'; /* version of the documented import/export contr
 /* Set by load() when stored data could not be used, surfaced once after init. */
 const localStore = LiftlogStorage.createLocal({
   key:LS_KEY,rescueKey:LS_RESCUE_KEY,getState:()=>state,setState:value=>{state=value;},
-  seed:seedState,prepare:prepareBackup,
+  /* The seed goes through the same migration and normalization as every load.
+     Raw, it lacked fields a load fills in, so a second tab opened on a fresh
+     install rewrote it, and the first tab's next save hit a conflict. */
+  seed:() => prepareBackup(seedState(), {local:true}),prepare:prepareBackup,
   onChange:()=>scheduleRemoteBackup(),onStatus:status=>{queueMicrotask(renderStorageStatus);updateSaveBanner();const p=$('#save-banner p');if(p&&status.warning)p.textContent=status.warning;}
 });
 function flushSave(){return localStore.flush();}
@@ -3997,8 +4000,12 @@ function setUnit(v){
     if (exerciseMeasureKind(ex.unit) === 'weighted') ex.unit = v;
   });
   /* Routine targets carry no unit of their own — they are always in the
-     display unit, so they are rewritten in place. */
-  state.routines.forEach(r => r.items.forEach(it => { it.weight = conv(it.weight); }));
+     display unit, so they are rewritten in place: the item's load and each
+     set-plan entry's load alike. */
+  state.routines.forEach(r => r.items.forEach(it => {
+    it.weight = conv(it.weight);
+    if (Array.isArray(it.setPlan)) it.setPlan.forEach(e => { if (e && e.weight != null) e.weight = conv(e.weight); });
+  }));
   /* Sets in the running session are re-tagged as well as re-valued; leaving a
      converted weight labelled with the old unit would convert it twice. */
   if (state.activeWorkout){
@@ -6987,8 +6994,16 @@ function weeklyChart(ws){
   '</section>';
 }
 /* What "better" means for one movement, in one place. Bodyweight work uses
-   total resistance when a dated bodyweight is known; older sessions without
-   one retain their reps-only history. */
+   total resistance once any bodyweight is logged. A session from before the
+   first weigh-in is scored with that first weigh-in: scoring it 0 dropped it
+   from the chart and the best set, so one weigh-in erased the history before
+   it. */
+function bodyweightNear(at){
+  const known = bodyweightAt(at);
+  if (known != null) return known;
+  const first = (state.bodyweights || []).reduce((a, x) => !a || x.loggedAt < a.loggedAt ? x : a, null);
+  return first ? convertWeight(first.weight, first.unit, unitLabel()) : 0;
+}
 function exMetric(ex){
   const isWeighted = ex.unit !== 'bw' && ex.unit !== 'time';
   const bodyweightHasLoad = ex.unit === 'bw' && (state.bodyweights || []).length > 0;
@@ -6996,7 +7011,7 @@ function exMetric(ex){
     isWeighted:isWeighted || bodyweightHasLoad,
     of: (s, at) => isWeighted ? epley(setWeight(s), s.reps)
       : (ex.unit === 'time' ? (Number(setDuration(s)) || 0)
-        : (bodyweightHasLoad ? (bodyweightAt(at) != null ? epley(effectiveSetWeight(s, at), s.reps) : 0)
+        : (bodyweightHasLoad ? epley(s.unit === 'bw' ? bodyweightNear(at) + addedSetWeight(s) : setWeight(s), s.reps)
           : (Number(s.reps) || 0))),
     name: isWeighted ? 'estimated 1RM' : (ex.unit === 'time' ? 'longest hold (s)'
       : (bodyweightHasLoad ? 'estimated total 1RM' : 'best set (reps)')),
@@ -7755,7 +7770,7 @@ const actions = {
   'add-workout-exercise'(d){ addExerciseToWorkout(d.id); },
   'add-exercise-open'(){ openAddExerciseDialog(); },
 
-  'toggle-set'(d){ toggleSet(d.id); },
+  'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
   'toggle-warmup'(d, el){ toggleWarmup(d.id, el && el.id); },
   'add-set'(){ addSet(); },
   'swap-exercise'(){ openSwapDialog(); },
@@ -8009,7 +8024,18 @@ const actions = {
     const ex = w.exercises[Number(d.idx)]; if (!ex) return;
     confirmDlg('Remove exercise from this session?',
       '\u201C' + ex.name + '\u201D and its logged sets will be removed from this session only.', 'Remove', true)
-      .then(ok => { if (!ok) return; w.exercises.splice(Number(d.idx), 1); save(); render(); toast('Exercise removed'); });
+      .then(ok => {
+        if (!ok || w.exercises[Number(d.idx)] !== ex) return;
+        /* The session before the removal goes to Recent changes, so the toast
+           can offer Undo as deleting a single set does. */
+        const target = {kind:'workout', id:w.id}, before = WorkoutStorage.copy(w);
+        w.exercises.splice(Number(d.idx), 1);
+        const entry = flushSave() ? recentChanges.record({target, before, after:WorkoutStorage.copy(w), label:'Removed ' + ex.name}) : null;
+        render();
+        toast('Exercise removed', entry ? {label:'Undo', run:() => {
+          try { recentChanges.undo(entry.id); toast('Change restored.'); } catch (error){ toast(error.message); }
+        }} : undefined);
+      });
   },
 
   'export'(){ exportData(); },
@@ -8358,6 +8384,21 @@ document.addEventListener('keydown', e => {
   s.drop(from, to);
 });
 
+/* Logging a set redraws the list. The logged row gets shorter, so the next
+   set's Done box moves up under the finger. A second tap on a Done box within
+   setTapGap ms and SET_TAP_SLOP px of the first is the same press repeated
+   (a double tap, a bounce) and is ignored. Keyboard presses (detail 0) carry no
+   position and always count. Browser tests tap faster than a hand can and set
+   setTapGap to 0 through their test handle. */
+const SET_TAP_SLOP = 40;
+let setTapGap = 500, lastSetTap = null;
+function repeatedSetTap(e){
+  if (!e || !e.detail) return false;
+  const now = e.timeStamp, prev = lastSetTap;
+  lastSetTap = { at:now, x:e.clientX, y:e.clientY };
+  return !!prev && now - prev.at < setTapGap &&
+    Math.abs(e.clientX - prev.x) <= SET_TAP_SLOP && Math.abs(e.clientY - prev.y) <= SET_TAP_SLOP;
+}
 document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }
   const el = e.target.closest('[data-action]');

@@ -252,7 +252,15 @@ function currentExercise(){
   const w = context.state.activeWorkout;
   return w ? w.exercises[currentMemberIndex(w)] || null : null;
 }
-function allSetsDone(ex){ return ex && ex.sets.length > 0 && ex.sets.every(s => s.completed); }
+/* Done once every working set is logged. A warm-up row left unticked does
+   not hold the exercise open: after the working sets there is nothing left to
+   warm up for, and finishing drops the row. An exercise made only of warm-up
+   rows needs all of them. */
+function allSetsDone(ex){
+  if (!ex || !ex.sets.length) return false;
+  const work = ex.sets.filter(s => !context.isWarmup(s));
+  return (work.length ? work : ex.sets).every(s => s.completed);
+}
 
 /* A set left blank falls back to the target. Timed work must land in
    durationSeconds — writing it to `reps` is exactly the v2 bug v3 undid. */

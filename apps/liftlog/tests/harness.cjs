@@ -21,7 +21,9 @@ function appWithTestAPI(api){
   if (found !== 1)
     throw new Error('dist/liftlog/index.html must contain the test seam ' + SEAM + ' exactly once; found ' + found +
       '. Run npm run build, or restore the seam on the line before init(); at the end of apps/liftlog/index.html.');
-  return html.replace(SEAM, () => 'window.testAPI = ' + api + ';');
+  /* Suites click Done boxes faster than a hand can, which the double-tap guard
+     would swallow; tap-guard.cjs turns it back on through its handle. */
+  return html.replace(SEAM, () => 'window.testAPI = ' + api + '; setTapGap = 0;');
 }
 
 /* BROWSER_PATH selects an installed Chromium instead of Playwright's own. */

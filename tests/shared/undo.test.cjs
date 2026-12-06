@@ -40,3 +40,14 @@ test('deletion stages recovery first and cancels when recovery storage is unavai
  assert.throws(()=>d.j.protect(change,()=>false),/could not be saved/);assert.equal(d.j.list().length,0);
  d.j.protect(change,()=>{assert.equal(d.j.list()[0].before.value,1);delete d.state.a;return true;});d.j.undo(d.j.list()[0].id);assert.equal(d.state.a.value,1);
 });
+
+test('a deletion outlives later edits for its 30 days; the size bound drops edits first',()=>{
+ const d=setup();delete d.state.a;const gone=d.j.record({target:{id:'a'},before:{value:1},after:null,label:'Deleted',deleted:true});
+ for(let i=0;i<40;i++)d.j.record({target:{id:'b'},before:{value:i},after:{value:i+1},label:'Edit'});
+ const entries=d.j.list();assert.equal(entries.length,31);assert.equal(entries.filter(e=>!e.deleted).length,30);
+ d.create().undo(gone.id);assert.equal(d.state.a.value,1);
+ const big='x'.repeat(200*1024);d.map.clear();
+ const kept=d.j.record({target:{id:'c'},before:{blob:big},after:null,label:'Deleted',deleted:true});
+ for(let i=0;i<4;i++)d.j.record({target:{id:'b'},before:{blob:big,i},after:{blob:big,i:i+1},label:'Edit'});
+ const after=d.j.list();assert(after.some(e=>e.id===kept.id),'the deletion survives the size bound');assert(after.length<5);
+});

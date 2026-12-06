@@ -13,8 +13,11 @@ const SHELL = [
   './icons/apple-touch-icon-180.png'
 ];
 
+/* cache:'reload' skips the browser's HTTP cache. Without it a new worker can
+   store the previous index.html when the server sends no Cache-Control, and
+   the update installs the old app. */
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url => new Request(url, { cache:'reload' })))));
 });
 
 self.addEventListener('activate', event => {
