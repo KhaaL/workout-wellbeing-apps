@@ -28,7 +28,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* 2. The tools sit in bands after the list, each as title, hint and one button; Discard has its own band. */
     const bands = await sheet.locator('.ov-tools').evaluateAll(bs => bs.map(b => [...b.querySelectorAll('.ov-tool-title')].map(t => t.textContent)));
-    assert.deepEqual(bands, [['Add exercise', 'Superset', 'Progression'], ['Discard this workout']]);
+    assert.deepEqual(bands, [['Superset', 'Add exercise', 'Progression'], ['Discard this workout']]);
     assert.equal(await sheet.locator('.ov-tool').evaluateAll(ts => ts.every(t => t.querySelector('.hint') && t.querySelectorAll('button').length === 1)), true);
     assert.equal(await sheet.evaluate(el => { const list = [...el.querySelectorAll('.overview-row')].pop(), band = el.querySelector('.ov-tools');
       return getComputedStyle(band).backgroundColor !== getComputedStyle(list).backgroundColor && band.getBoundingClientRect().top - list.getBoundingClientRect().bottom >= 12; }),

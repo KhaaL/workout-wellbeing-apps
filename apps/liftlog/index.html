@@ -249,6 +249,9 @@ kbd{
 .self-end{ justify-self:end; }
 .span-all{ grid-column:1 / -1; }
 .divider-top{ border-top:1px solid var(--border); }
+/* The exercise's note and sets read as part of its title block: no rule
+   between them, and half the usual gap. */
+.ex-body{ padding-top:var(--sp-2); }
 .panel-title{ font-size:var(--fs-md); font-weight:700; }
 .quote{ font-style:italic; }
 .ic-xs{ width:11px; height:11px; display:inline-block; vertical-align:-1px; }
@@ -482,6 +485,11 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
 .ab-other-name{ max-width:9em; overflow:hidden; text-overflow:ellipsis; }
+/* A superset partner's name is a button on a 12px line. The label and the
+   button reach 6px above and below the text, so the tap area is about 30px
+   tall while the row keeps its height. */
+.ab-for,.ab-others{ padding-block:6px; margin-block:-6px; }
+.actionbar .ab-link{ font-weight:inherit; padding-block:6px; }
 .ab-other-time{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
 .ab-other.is-running .ab-other-time{ color:var(--accent); font-weight:650; }
 .ab-row{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
@@ -3422,6 +3430,19 @@ function paintTimerTime(){
     if (t && time) time.textContent = fmtClock(timerLeft(t));
   });
 }
+/* The superset partner of the exercise on screen that a clock belongs to, as
+   its index in the session, else -1. The bar names that clock with a button
+   that switches to the partner, as the partner button under the sets does. */
+function restPartner(key){
+  const w = state.activeWorkout; if (!w || !key) return -1;
+  const cur = currentMemberIndex(w);
+  const i = supersetRun(w, w.currentExerciseIndex).find(j => j !== cur && restKey(w, j) === key);
+  return i == null ? -1 : i;
+}
+function partnerLinkHTML(i, name){
+  return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
+    'aria-label="Superset: switch to ' + esc(name) + '">' + esc(name) + '</button>';
+}
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
   const timeEl = $('#timer-time');
@@ -3434,13 +3455,14 @@ function drawTimer(){
   const label = $('#timer-label');
   /* a same-group wait names the group: its clock counts from the group's last set */
   const named = timer.group && timer.running ? timer.group + ' group' : timer.label;
-  if (label) label.textContent = named ? 'Rest · ' + named : 'Rest';
+  const to = timer.group && timer.running ? -1 : restPartner(timer.key);
+  if (label) label.innerHTML = !named ? 'Rest' : 'Rest · ' + (to >= 0 ? partnerLinkHTML(to, named) : esc(named));
   timeEl.setAttribute('aria-label', 'Rest time remaining' + (named ? ' for ' + named : ''));
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
       '<span class="ab-other' + (t.running ? ' is-running' : '') + '" data-key="' + esc(t.key) + '">' +
-        '<span class="ab-other-name">' + esc(t.label) + '</span> ' +
+        '<span class="ab-other-name">' + (restPartner(t.key) >= 0 ? partnerLinkHTML(restPartner(t.key), t.label) : esc(t.label)) + '</span> ' +
         '<span class="ab-other-time">' + fmtClock(timerLeft(t)) + '</span>' +
         (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>').join('');
     others.hidden = !others.children.length;
@@ -5783,7 +5805,7 @@ function htmlCurrentExercise(w, ex){
     setsHTML += '</div>';
   });
 
-  return '<div class="pad divider-top" id="ex-panel-top" tabindex="-1">' +
+  return '<div class="pad ex-body" id="ex-panel-top" tabindex="-1">' +
     /* No target or rest tag: each row shows its own target, and the bar below
        shows the rest. */
     htmlOrderNote(w, ex) +
@@ -5793,10 +5815,12 @@ function htmlCurrentExercise(w, ex){
     warmupButtonHTML(ex) +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
     '<div class="sets-foot">' +
-      '<button type="button" class="btn" data-action="add-set">' + IC.plus + '<span>Add set</span></button>' +
+      '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>set</span></button>' +
       '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More actions for ' + esc(ex.name) + '">More…</button>' +
       htmlSupersetSwitches(w, ex, run) +
-      (next ? '<span class="next-up muted small">Next: ' + esc(next.name) + (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
+      (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
+        'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
+        (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
     '</div>' +
   '</div>';
 }
@@ -5920,10 +5944,10 @@ function overviewSheetHTML(w){
 
   /* The tools that change the session sit in their own band below the list,
      on a different background, so they never read as more exercises. Each is
-     the same row: what it does, one line on when to use it, one button. What
-     the session contains comes first, then how it counts. */
+     the same row: what it does, one line on when to use it, one button.
+     Superset comes first, then Add exercise, then how the session counts. */
   html += '<div class="ov-tools">' +
-    htmlAddExerciseTool() + htmlSessionSuperset(w) + progressionToolHTML(w, 'live') +
+    htmlSessionSuperset(w) + htmlAddExerciseTool() + progressionToolHTML(w, 'live') +
   '</div>' +
   /* Discard lives here rather than beside "Finish workout": they had the same
      size and adjacency, and a mis-tap costs the whole session. Its own band
@@ -7811,6 +7835,7 @@ const actions = {
      since the point of jumping is to get back to the main logging flow */
   'overview-jump'(d){ ui.overviewOpen = false; reopenExercise(Number(d.idx)); },
   'superset-switch'(d){ switchSupersetMember(Number(d.idx)); },
+  'jump-to'(d){ const w = state.activeWorkout, ex = w && w.exercises[Number(d.idx)]; reopenExercise(Number(d.idx)); if (ex) announce('Now: ' + ex.name + '.'); },
   'finish-workout'(){ confirmFinishWorkout(); },
   'discard-workout'(){ discardWorkout(); },
 
