@@ -27,7 +27,7 @@ function newSetFrom(ex, copyFrom){
    is the workout-local copy that logging writes into. */
 function buildWorkoutExercise(item){
   const exDef = context.exerciseById(item.exerciseId) || { name:'Unknown exercise', category:'', unit:context.state.settings.unit, notes:'' };
-  const prev = context.lastPerformance(item.exerciseId);
+  const prev = context.seedPerformance(item.exerciseId);
   const ex = {
     exerciseId:item.exerciseId, name:exDef.name, category:exDef.category || '',
     unit:exDef.unit || 'kg', loadMode:context.normalizeLoadMode(exDef.loadMode, exDef.unit),
@@ -211,10 +211,14 @@ function pointAt(w, idx){
   w.currentExerciseIndex = run[0];
   w.supersetSide = idx - run[0];
 }
+/* A superset member takes a turn while it has a set to log. One with no sets
+   left in its list (all deleted) has nothing to log, and handing it the turn
+   stranded the superset on an empty exercise. */
+const takesTurn = ex => !!ex && !ex.skipped && ex.sets.length > 0 && !allSetsDone(ex);
 /* Moving onto a superset starts with its first member that still has work. */
 function enterAt(w, idx){
   const run = supersetRun(w, idx);
-  const open = run.find(i => !w.exercises[i].skipped && !allSetsDone(w.exercises[i]));
+  const open = run.find(i => takesTurn(w.exercises[i]));
   pointAt(w, open != null ? open : idx);
 }
 /* Alternation only works between neighbours. A session change that separates
@@ -244,7 +248,7 @@ function supersetTurn(w){
   const side = run.indexOf(currentMemberIndex(w));
   for (let k = 1; k <= run.length; k++){
     const j = (side + k) % run.length, ex = w.exercises[run[j]];
-    if (!ex.skipped && !allSetsDone(ex)) return { index:run[j] };
+    if (takesTurn(ex)) return { index:run[j] };
   }
   return null;
 }
@@ -857,10 +861,7 @@ function finishWorkout(){
   const w = context.state.activeWorkout; if (!w) return;
   const done = context.workoutSets(w);
   const commit = discard => {
-    if (discard){
-      context.state.activeWorkout = null; context.save(); context.loadTimer(context.state.settings.defaultRest); context.render();
-      context.toast('Workout discarded'); return;
-    }
+    if (discard){ context.discardRecoverableWorkout(); return; }
     w.finishedAt = Date.now();
     /* how the plan was performed stays with the session in progress */
     delete w.supersetSide;
@@ -930,13 +931,11 @@ function confirmFinishWorkout(){
 }
 function discardWorkout(){
   if(context.workoutHandoff.held()){context.toast('Cancel the handoff in Settings before discarding the workout');return;}
-  context.confirmDlg('Discard workout?','All sets logged in this session will be lost. This cannot be undone.','Discard workout',true)
-    .then(ok => {
-      if (!ok) return;
-      context.state.activeWorkout = null; context.save(); context.loadTimer(context.state.settings.defaultRest);
-      context.render(); context.toast('Workout discarded');
-    });
+  /* The session goes to Recently deleted: the toast offers Undo, and Recent
+     changes in History can restore it for 30 days. */
+  context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
+    .then(ok => { if (ok) context.discardRecoverableWorkout(); });
 }
-    return {newSetFrom,buildWorkoutExercise,beginWorkout,startSession,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,enterAt,settleSupersets,supersetTurn,currentExercise,allSetsDone,fillSetDefaults,toggleWarmup,toggleSet,switchSupersetMember,cascadeSetField,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openSwapDialog,openExerciseMenu,warmupPlan,addWarmups,deleteSet,confirmExerciseRemoval,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
+    return {newSetFrom,buildWorkoutExercise,beginWorkout,startSession,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,enterAt,settleSupersets,supersetTurn,currentExercise,allSetsDone,fillSetDefaults,toggleWarmup,toggleSet,switchSupersetMember,cascadeSetField,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openSwapDialog,openExerciseMenu,warmupPlan,addWarmups,deleteSet,confirmExerciseRemoval,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
   }
 };
