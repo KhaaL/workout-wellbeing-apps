@@ -1,9 +1,17 @@
-/* Device-local, bounded record recovery. Adapters validate and commit mutations. */
+/* Device-local, bounded record recovery. Adapters validate and commit mutations.
+   Entries expire after 30 days. Edits are also capped at the 30 newest, but a
+   deletion is kept for its full 30 days however many edits follow it: the apps
+   promise that a deleted record stays recoverable that long. The 1 MiB size
+   bound drops the oldest edits first, then the oldest deletions. */
 WorkoutStorage.createUndo = function(options){
   const storage=options.storage||localStorage,copy=WorkoutStorage.copy,same=(a,b)=>WorkoutStorage.stableStringify(a)===WorkoutStorage.stableStringify(b);
+  const EDITS=30,MAX_BYTES=1024*1024,bytes=entries=>new TextEncoder().encode(JSON.stringify(entries)).length;
+  const capEdits=entries=>{let edits=0;return entries.filter(e=>e.deleted||++edits<=EDITS);};
+  /* never the newest entry at index 0: that is the one being recorded */
+  function dropOldest(entries){const i=entries.map((e,k)=>k>0&&!e.deleted).lastIndexOf(true);entries.splice(i>0?i:entries.length-1,1);}
   function list(){
     const raw=storage.getItem(options.key);if(!raw)return [];
-    try{const entries=JSON.parse(raw);if(!Array.isArray(entries))throw Error();return entries.filter(e=>e&&typeof e.id==='string'&&Number.isFinite(e.at)&&e.at>Date.now()-30*86400000&&e.target&&typeof e.label==='string'&&'before'in e&&'after'in e).slice(0,30);}
+    try{const entries=JSON.parse(raw);if(!Array.isArray(entries))throw Error();const valid=entries.filter(e=>e&&typeof e.id==='string'&&Number.isFinite(e.at)&&e.at>Date.now()-30*86400000&&e.target&&typeof e.label==='string'&&'before'in e&&'after'in e);return capEdits(valid);}
     catch{throw new Error('Recent changes could not be read. Existing recovery data was kept.');}
   }
   function record({target,before,after,label,deleted=false,coalesce=false},silent=false){
@@ -12,9 +20,9 @@ WorkoutStorage.createUndo = function(options){
       let entries=list();const previous=entries[0];
       const combine=coalesce&&previous&&!previous.deleted&&previous.label===label&&same(previous.target,target)&&same(previous.after,before)&&Date.now()-previous.at<30000;
       const entry={id:combine?previous.id:crypto.randomUUID(),at:Date.now(),target:copy(target),before:copy(combine?previous.before:before),after:copy(after),label,deleted};
-      if(combine)entries.shift();entries.unshift(entry);entries=entries.slice(0,30);
-      while(new TextEncoder().encode(JSON.stringify(entries)).length>1024*1024&&entries.length>1)entries.pop();
-      if(new TextEncoder().encode(JSON.stringify(entries)).length>1024*1024)throw Error('Recovery record is too large');
+      if(combine)entries.shift();entries.unshift(entry);entries=capEdits(entries);
+      while(bytes(entries)>MAX_BYTES&&entries.length>1)dropOldest(entries);
+      if(bytes(entries)>MAX_BYTES)throw Error('Recovery record is too large');
       storage.setItem(options.key,JSON.stringify(entries));if(!silent)options.onRecord?.(entry);return entry;
     }catch{if(!silent)options.notify?.('Saved, but Undo could not be stored. Download a backup if needed.');return null;}
   }
