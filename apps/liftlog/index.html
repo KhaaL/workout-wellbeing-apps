@@ -3094,7 +3094,7 @@ function focusReadyMember(){
   if (!w || workoutHandoff.held()) return false;
   const run = supersetRun(w, w.currentExerciseIndex), cur = currentMemberIndex(w);
   if (run.length < 2 || !memberResting(w, cur)) return false;
-  const ready = run.find(i => i !== cur && hasWorkLeft(w.exercises[i]) && !memberResting(w, i));
+  const ready = run.find(i => i !== cur && workoutController().takesTurn(w.exercises[i]) && !memberResting(w, i));
   if (ready == null) return false;
   pointAt(w, ready);
   save({changed:['activeWorkout']});
@@ -3667,12 +3667,17 @@ function exerciseStats(exId){
   if (!statsCache) statsCache = new Map();
   const hit = statsCache.get(exId);
   if (hit) return hit;
-  const out = { last:null, e1rm:0, duration:0, reps:0, volume:0 };
+  /* `last` is the latest session with logged sets, which the Last session line
+     shows. `counted` is the latest one not left out of progression, which seeds
+     the next session's loads: a session excluded for poor sleep says what was
+     lifted that day, not what to lift next. */
+  const out = { last:null, counted:null, e1rm:0, duration:0, reps:0, volume:0 };
   for (const w of sortedWorkouts()){
     for (const ex of w.exercises){
       if (canonicalExerciseId(ex.exerciseId) !== exId) continue;
       const completed = ex.sets.filter(s => s.completed);
       if (!out.last && completed.length) out.last = { date:w.startedAt, sets:completed };
+      if (!out.counted && completed.length && !ex.excludeFromProgression) out.counted = { date:w.startedAt, sets:completed };
       out.volume = Math.max(out.volume, sumVolume(ex.sets, w.startedAt));
       for (const s of ex.sets){
         if (!countsPR(s)) continue;
@@ -3688,6 +3693,8 @@ function exerciseStats(exId){
   return out;
 }
 const lastPerformance = exId => exerciseStats(exId).last;
+/* What a new session's loads start from; every session excluded falls back to the latest. */
+const seedPerformance = exId => { const st = exerciseStats(exId); return st.counted || st.last; };
 
 const setDuration = s => s.durationSeconds != null ? s.durationSeconds : (s.unit === 'time' ? s.reps : null); /* reps fallback: pre-v3 data */
 function setSummary(s, ex){
@@ -3698,9 +3705,11 @@ function setSummary(s, ex){
   return fmtNum(s.weight) + ' ' + esc(ex ? exerciseLoadLabel(ex, s.unit || 'kg') : (s.unit || 'kg')) + ' × ' + (s.reps != null ? s.reps : '–');
 }
 function workoutVolume(w){ return w.exercises.reduce((a,ex) => a + sumVolume(ex.sets, w.startedAt), 0); }
+/* Counted as the plan is: an either-of pair by its larger member, a superset
+   by every member, so "done / planned" reads the same way on both sides. */
 function workoutSets(w){
   return routineGroups(w.exercises).reduce((a, group) =>
-    a + Math.max(...group.map(ex => ex.sets.filter(s => s.completed).length)), 0);
+    a + groupPlannedSets(group, ex => ex.sets.filter(s => s.completed).length), 0);
 }
 function workoutPlannedSets(w){
   return routineGroups(w.exercises).reduce((a, group) => a + groupPlannedSets(group, ex => ex.sets.length), 0);
@@ -3741,6 +3750,7 @@ function workoutController(){
     get IC(){return IC;},
     get SORTABLES(){return SORTABLES;},
     get WorkoutUI(){return WorkoutUI;},
+    get discardRecoverableWorkout(){return discardRecoverableWorkout;},
     get announce(){return announce;},
     get appUpdates(){return appUpdates;},
     get cleanRoutinePairs(){return cleanRoutinePairs;},
@@ -3763,6 +3773,7 @@ function workoutController(){
     get isWarmup(){return isWarmup;},
     get setFieldsHTML(){return setFieldsHTML;},
     get lastPerformance(){return lastPerformance;},
+    get seedPerformance(){return seedPerformance;},
     get loadCueFor(){return loadCueFor;},
     get loadTimer(){return loadTimer;},
     get backupReminder(){return backupReminder;},
@@ -3942,6 +3953,8 @@ function exercisesController(){
     get canonicalExerciseId(){return canonicalExerciseId;},
     get exerciseById(){return exerciseById;},
     get exerciseHasHistory(){return exerciseHasHistory;},
+    get exerciseSessionCount(){return exerciseSessionCount;},
+    get deleteRecoverableExercise(){return deleteRecoverableExercise;},
     get exerciseMeasureKind(){return exerciseMeasureKind;},
     get exerciseNameTaken(){return exerciseNameTaken;},
     get deepCopy(){return deepCopy;},
@@ -4192,6 +4205,8 @@ function undoBlock(root,target){
 }
 function readUndoTarget(target){
   if(target.kind==='workout')return state.workouts.find(w=>w.id===target.id)||null;
+  if(target.kind==='exercise')return state.exercises.find(e=>e.id===target.id)||null;
+  if(target.kind==='active')return state.activeWorkout?.id===target.id?state.activeWorkout:null;
   const ex=undoBlock(state,target);return ex.sets.find(s=>s.id===target.id)||null;
 }
 const recentChanges=WorkoutStorage.createUndo({key:'liftlog.v1.recent-changes',notify:toast,
@@ -4203,9 +4218,20 @@ const recentChanges=WorkoutStorage.createUndo({key:'liftlog.v1.recent-changes',n
     if(target.kind==='workout'){
       if(candidate.activeWorkout?.id===target.id)return false;
       candidate.workouts=candidate.workouts.filter(w=>w.id!==target.id);if(value)candidate.workouts.push(value);
+    }else if(target.kind==='active'){
+      /* a discarded workout comes back as the one in progress, never beside another */
+      if(candidate.activeWorkout)throw Error('Finish or discard the workout in progress, then restore this one.');
+      candidate.activeWorkout=value;
+    }else if(target.kind==='exercise'){
+      /* only deletions are recorded: value is the exercise and the history links that pointed at it */
+      if(exerciseNameTaken(value.exercise.name,value.exercise.id))throw Error('Another exercise is now called \u201C'+value.exercise.name+'\u201D. Rename it, then restore.');
+      candidate.exercises.push(value.exercise);
+      const kept=new Set((candidate.exerciseLinks||[]).map(link=>link.sourceId));
+      candidate.exerciseLinks=(candidate.exerciseLinks||[]).concat(value.links.filter(link=>!kept.has(link.sourceId)));
     }else{const ex=undoBlock(candidate,target),index=ex.sets.findIndex(s=>s.id===target.id);if(index>=0)ex.sets.splice(index,1);if(value)ex.sets.splice(index>=0?index:Math.min(target.position,ex.sets.length),0,value);}
     candidate.settings.lastModifiedAt=Math.max(Date.now(),state.settings.lastModifiedAt+1);
     if(!localStore.commit(prepareBackup(candidate)))return false;
+    if(target.kind==='active')restoreTimer();
     scheduleRemoteBackup();return true;
   },
   /* Edits go to History → Recent changes without interrupting the workout.
@@ -4228,6 +4254,31 @@ function deleteRecoverableSet(w,ex,set){
   const candidate=WorkoutStorage.copy(state),block=undoBlock(candidate,target);block.sets=block.sets.filter(s=>s.id!==set.id);
   candidate.settings.lastModifiedAt=Math.max(Date.now(),state.settings.lastModifiedAt+1);
   try{recentChanges.protect({target,before,after:null,label:'Deleted set',deleted:true},()=>localStore.commit(candidate));}catch(error){toast(error.message);return false;}
+  scheduleRemoteBackup();return true;
+}
+/* A discarded workout goes to Recently deleted, rest clocks included, so the
+   toast's Undo (or Restore under Recent changes) brings the session back. */
+function discardRecoverableWorkout(){
+  const w=state.activeWorkout;if(!w||!flushSave())return false;
+  const candidate=WorkoutStorage.copy(state);candidate.activeWorkout=null;
+  candidate.settings.lastModifiedAt=Math.max(Date.now(),state.settings.lastModifiedAt+1);
+  try{recentChanges.protect({target:{kind:'active',id:w.id},before:WorkoutStorage.copy(w),after:null,label:'Discarded workout',deleted:true},()=>localStore.commit(candidate));}
+  catch(error){toast(error.message);return false;}
+  scheduleRemoteBackup();loadTimer(state.settings.defaultRest);render();return true;
+}
+/* A library exercise goes to Recently deleted with the history links that
+   pointed at it, so Undo brings back its instructions, links and the
+   sessions grouped under it. Logged sessions are never touched. */
+function deleteRecoverableExercise(id){
+  const ex=exerciseById(id);if(!ex||!flushSave())return false;
+  const links=(state.exerciseLinks||[]).filter(link=>link.targetId===id);
+  const candidate=WorkoutStorage.copy(state);
+  candidate.exercises=candidate.exercises.filter(e=>e.id!==id);
+  candidate.exerciseLinks=(candidate.exerciseLinks||[]).filter(link=>link.targetId!==id);
+  candidate.settings.historyLinksDismissedKey='';
+  candidate.settings.lastModifiedAt=Math.max(Date.now(),state.settings.lastModifiedAt+1);
+  try{recentChanges.protect({target:{kind:'exercise',id},before:{exercise:WorkoutStorage.copy(ex),links},after:null,label:'Deleted exercise \u201C'+ex.name+'\u201D',deleted:true},()=>localStore.commit(candidate));}
+  catch(error){toast(error.message);return false;}
   scheduleRemoteBackup();return true;
 }
 async function deleteFinishedWorkout(id){
@@ -5378,8 +5429,13 @@ function suggestedLoad(cue){
     const added = set && toNum(set.addedWeight) ? convertWeight(toNum(set.addedWeight), set.addedWeightUnit === 'lb' ? 'lb' : 'kg', unit) : 0;
     return { kind:'bw', last:round(added), next:round(added + step), unit };
   }
+  /* The stored load is the total over every implement, and the Settings step
+     is what one dumbbell goes up by: two dumbbells at 22.5 step to 25 each,
+     a 50 total. Adding one step to the total gave 23.75, which no rack holds. */
+  const w = state.workouts.find(x => x.id === last.workoutId);
+  const n = implementCountOf(w && w.exercises[last.blockIndex]);
   const load = convertWeight(last.load, 'kg', unit);
-  return { kind:'loaded', last:round(load), next:round(load + step), unit };
+  return { kind:'loaded', last:round(load), next:round(load + step * n), unit };
 }
 /* A routine item ({repsMin, repsMax, weight}) and a workout block
    ({targetRepsMin, targetRepsMax, targetWeight}) name the same plan differently. */
@@ -7057,7 +7113,10 @@ function progressionExposure(block, at){
   const sets = working.slice(0, count);
   const reps = sets.map(s => toNum(s.reps));
   if (reps.some(n => n == null || n <= 0)) return { comparable:false };
-  let load = 0;
+  /* `step` is the load the lifter chose, which the stall check compares. For
+     bodyweight work that is the added load alone: a weigh-in moving 0.2 kg is
+     not a load change and must not restart the rep climb. */
+  let load = 0, step = 0;
   if (block.unit !== 'bw'){
     const loads = sets.map(s => {
       const n = toNum(s.weight);
@@ -7065,13 +7124,13 @@ function progressionExposure(block, at){
       return n != null && n > 0 ? convertWeight(n, unit, 'kg') : null;
     });
     if (loads.some(n => n == null) || !sameLoadPerRole(sets, loads)) return { comparable:false };
-    load = loads[0];
+    load = step = loads[0];
   } else {
     const base = bodyweightAt(at, 'kg') || 0;
-    const loads = sets.map(s => base + convertWeight(toNum(s.addedWeight) || 0,
+    const added = sets.map(s => convertWeight(toNum(s.addedWeight) || 0,
       s.addedWeightUnit === 'lb' ? 'lb' : 'kg', 'kg'));
-    if (!sameLoadPerRole(sets, loads)) return { comparable:false };
-    load = loads[0];
+    if (!sameLoadPerRole(sets, added)) return { comparable:false };
+    step = added[0]; load = base + step;
   }
   const targetMax = toNum(block.targetRepsMax);
   const targetRir = toNum(block.targetRir);
@@ -7080,7 +7139,7 @@ function progressionExposure(block, at){
   const targets = sets.map(s => { const t = setTarget(block, s); return { max:toNum(t.targetRepsMax), rir:toNum(t.targetRir) }; });
   const ready = targetsMet(targets, reps, efforts);
   return { comparable:true, kind:block.unit === 'bw' ? 'bw' : 'loaded',
-    count, load, reps, totalReps:reps.reduce((a,n) => a + n, 0),
+    count, load, step, reps, totalReps:reps.reduce((a,n) => a + n, 0),
     targetMax, targetRir, targets, efforts, effortKnown:efforts.every(n => n != null), ready };
 }
 /* One load per role: every working set alike, or every top set alike and
@@ -7149,8 +7208,8 @@ function progressionStatus(exId, workouts = state.workouts){
     latest = { ...exposure, date:w.startedAt, workoutId:w.id, blockIndex,
       sourceExerciseId:block.exerciseId, exposureKey:progressionExposureKey(w, block) };
     if (!best || exposure.kind !== best.kind || exposure.count !== best.count ||
-        exposure.load < best.load - 0.05){ best = exposure; streak = 0; return; }
-    if (exposure.load > best.load + 0.05 || exposure.totalReps > best.totalReps){
+        exposure.step < best.step - 0.05){ best = exposure; streak = 0; return; }
+    if (exposure.step > best.step + 0.05 || exposure.totalReps > best.totalReps){
       best = exposure; streak = 0;
     } else streak++;
   });

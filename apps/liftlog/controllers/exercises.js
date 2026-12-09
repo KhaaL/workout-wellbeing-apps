@@ -198,19 +198,28 @@ function duplicateExercise(id){
   if (context.ui.detail && context.ui.detail.kind === 'exercise' && context.ui.detail.id === id) context.ui.detail = { kind:'exercise', id:copy.id };
   context.save(); context.render(); context.toast('Duplicated “' + e.name + '”');
 }
+/* The dialog says what a delete costs: the routines that use the exercise,
+   and its instructions and history links. Its logged sessions stay in
+   History under their own names. With history,
+   Archive is offered as the way to hide it and keep everything. The delete
+   itself goes to Recently deleted, so the toast offers Undo. */
 function deleteExercise(id){
   const ex = context.exerciseById(id); if (!ex) return;
   const usedBy = context.state.routines.filter(r => r.items.some(it => it.exerciseId === id)).length;
-  const extra = usedBy ? ' It is used by ' + usedBy + ' routine' + (usedBy > 1 ? 's' : '') + ', which will show it as removed.' : '';
-  context.confirmDlg('Delete exercise?','“' + ex.name + '” will be removed from your exercises.' + extra,'Delete exercise',true)
-    .then(ok => {
-      if (!ok) return;
-      context.state.exercises = context.state.exercises.filter(e => e.id !== id);
-      context.state.exerciseLinks = (context.state.exerciseLinks || []).filter(link => link.targetId !== id);
-      context.state.settings.historyLinksDismissedKey = '';
-      if (context.ui.exerciseDraft && context.ui.exerciseDraft.id === id) context.ui.exerciseDraft = null;
-      context.save(); context.render(); context.toast('Exercise deleted');
-    });
+  const sessions = context.exerciseSessionCount(id);
+  const body = '“' + ex.name + '” will be removed from your exercises.' +
+    (usedBy ? ' It is used by ' + usedBy + ' routine' + (usedBy > 1 ? 's' : '') + ', which will show it as removed.' : '') +
+    (sessions ? ' Its ' + sessions + ' logged session' + (sessions > 1 ? 's stay' : ' stays') + ' in History; its instructions and history links go.' +
+      (ex.archived ? '' : ' Archive hides it and keeps them.') : '');
+  const buttons = [{ label:'Cancel', value:'cancel', autofocus:true }];
+  if (sessions && !ex.archived) buttons.push({ label:'Archive instead', value:'archive' });
+  buttons.push({ label:'Delete exercise', value:'delete', cls:'btn-danger-solid' });
+  context.dialog({ title:'Delete exercise?', body, buttons }).then(v => {
+    if (v === 'archive'){ setExerciseArchived(id, true); return; }
+    if (v !== 'delete' || !context.deleteRecoverableExercise(id)) return;
+    if (context.ui.exerciseDraft && context.ui.exerciseDraft.id === id) context.ui.exerciseDraft = null;
+    context.render();
+  });
 }
     return {saveNewExercise,syncExerciseDefinitionToActiveWorkout,saveExerciseDraft,confirmHistorySplit,applyExerciseDraft,setExerciseArchived,canMergeExercises,mergeExerciseInto,mergeExercises,duplicateExercise,deleteExercise};
   }
