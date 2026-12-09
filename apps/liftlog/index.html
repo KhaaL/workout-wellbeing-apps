@@ -4150,18 +4150,31 @@ function applyFullBackup(obj, pauseCode = 'import'){
   // Freeze reconciliation before the confirmation opens, including old GETs.
   try { pauseRemoteSync('Local restore in progress', {code:pauseCode}); }
   catch(e){ toast(e.message); return false; }
+  /* A workout in progress that the backup does not carry is set aside in
+     Recently deleted, named in the dialog, so a restore never loses it. */
+  const running = state.activeWorkout && candidate.activeWorkout?.id !== state.activeWorkout.id ? state.activeWorkout : null;
+  const runningText = running ? ' The workout in progress (' + (running.routineName || 'Workout') + ' \u00b7 ' +
+    plural(workoutSets(running), 'set') + ' logged) moves to Recently deleted, where you can restore it.' : '';
   return coordinateRemote(async ctx => {
-    const ok = await confirmDlg('Import data?', 'This replaces local exercises, routines, history and settings. Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Import & replace', true);
+    const ok = await confirmDlg('Import data?', 'This replaces local exercises, routines, history and settings.' + runningText + ' Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Import & replace', true);
     assertRemote(ctx);
     if (!ok){ toast('Import cancelled — cloud sync remains paused'); return false; }
     if (expected !== localRevisionKey()){ toast('Import cancelled — local data changed during confirmation'); return false; }
     // An explicit restore of different data is a new local edit, not an export.
     if (backupDataKey(candidate) !== backupDataKey(state))
       candidate.settings.lastModifiedAt = Math.max(Date.now(), remoteSnapshotTime(state) + 1, remoteSnapshotTime(candidate) + 1);
-    if (!commitSnapshot(candidate)){ toast('Import failed — previous data retained; cloud sync paused'); return false; }
+    let setAside = null;
+    if (running){
+      if (!flushSave()){ toast('Import failed — previous data retained; cloud sync paused'); return false; }
+      try { setAside = recentChanges.protect({target:{kind:'active', id:running.id}, before:WorkoutStorage.copy(running), after:null,
+        label:'Workout in progress before restore', deleted:true}, () => commitSnapshot(candidate)); }
+      catch(e){ toast('Import failed — ' + e.message + ' Cloud sync paused.'); return false; }
+    } else if (!commitSnapshot(candidate)){ toast('Import failed — previous data retained; cloud sync paused'); return false; }
     scheduleRemoteBackup();
     setRemoteStatus('paused', 'Restored locally — cloud sync paused');
-    toast('Restored locally — cloud sync paused'); return true;
+    toast('Restored locally — cloud sync paused' + (setAside ? '. The workout in progress is in Recently deleted.' : ''),
+      setAside ? {label:'Restore workout', run:() => { try { recentChanges.undo(setAside.id); toast('Workout restored.'); } catch (error){ toast(error.message); } }} : undefined);
+    return true;
   }, loadRemoteConfig() || {}, false, true).catch(e => { toast(e.message); return false; });
 }
 
@@ -4576,7 +4589,8 @@ function applyRoutineImport(plan, choices){
   toast('Imported ' + plural(addedR, 'routine') +
     (skippedR ? ' · skipped ' + skippedR + ' duplicate or invalid' : '') +
     (matchedEx ? ' · matched ' + plural(matchedEx, 'existing exercise', 's') : '') +
-    (addedEx ? ' · added ' + plural(addedEx, 'new exercise', 's') : ''));
+    (addedEx ? ' · added ' + plural(addedEx, 'new exercise', 's') : '') +
+    (plan.unknownSetTypes ? ' · skipped ' + plural(plan.unknownSetTypes, 'planned set') + ' of a type this app does not know' : ''));
 }
 /* Supersets in the file that are worth a second look, per routine, judged on
    the exercises they would use: the Library entry a match picks, else the
@@ -4673,10 +4687,34 @@ function reviewRoutineImport(plan, review){
     ($('#import-match-0') || $('#import-match-ok')).focus();
   });
 }
+/* A file from a newer Lift Log can carry fields this one does not know, and
+   an import would drop them without a word. Its schemaVersion (major.minor,
+   compared with EXPORT_SCHEMA) or its state version (above SCHEMA_VERSION)
+   says so first, and the import stops there. Returns the refusal, or ''. */
+function newerFileMessage(obj){
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return '';
+  let newer = Number.isInteger(obj.version) && obj.version > SCHEMA_VERSION;
+  const theirs = typeof obj.schemaVersion === 'string' ? obj.schemaVersion.split('.').map(Number) : [];
+  const ours = EXPORT_SCHEMA.split('.').map(Number);
+  for (let i = 0; i < 2 && theirs.length >= 2 && theirs.slice(0, 2).every(Number.isInteger); i++){
+    if (theirs[i] !== ours[i]){ newer = newer || theirs[i] > ours[i]; break; }
+  }
+  return newer ? 'That file is from a newer Lift Log (' + (obj.schemaVersion || 'version ' + obj.version) + '). Update this app, then import it.' : '';
+}
+/* Set-plan entries of a type this app does not know are dropped by
+   normalizeSetPlan; the import toast counts them so a shorter plan is said. */
+function unknownSetTypeCount(obj){
+  const routines = obj && Array.isArray(obj.routines) ? obj.routines : [];
+  return routines.reduce((n, r) => n + (r && Array.isArray(r.items) ? r.items : []).reduce((m, it) =>
+    m + (it && Array.isArray(it.setPlan) ? it.setPlan.filter(e => !e || !SET_PLAN_TYPES.includes(e.type)).length : 0), 0), 0);
+}
 function importRoutines(file){
   readJSONFile(file, async obj => {
+    const newer = newerFileMessage(obj);
+    if (newer){ toast(newer); return; }
     const plan = planRoutineImport(obj);
     if (!plan){ toast('No routines found in that file'); return; }
+    plan.unknownSetTypes = unknownSetTypeCount(obj);
     const review = plan.matches.filter(m => m.status === 'review');
     const flagged = importSupersetFlags(plan, m => m.target).length > 0;
     const choices = review.length || flagged ? await reviewRoutineImport(plan, review) : null;
@@ -5080,6 +5118,8 @@ function normalizeImportedWorkout(w){
 function importHistory(file){
   readJSONFile(file, obj => {
     if (!obj) return;
+    const newer = newerFileMessage(obj);
+    if (newer){ toast(newer); return; }
     const list = Array.isArray(obj) ? obj : obj.workouts;
     if (!Array.isArray(list) || !list.length){ toast('No workout history found in that file'); return; }
     const existing = new Map(state.workouts.map(w => [w.id, w]));
