@@ -404,6 +404,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
    breakpoint. Outranks the "done" colours above on specificity, so a
    completed warm-up still reads as a warm-up. */
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
+/* One side at a time: the box carries the side the next tap logs. */
+.side-box{ display:inline-grid; place-items:center; width:20px; height:20px; border:2.2px solid currentColor; border-radius:4px; font-size:11px; font-weight:750; line-height:1; }
+.set-done-btn.is-left-done{ border-color:var(--accent); color:var(--accent); background:var(--surface-2); }
+.side-note{ margin-top:var(--sp-2); color:var(--muted); }
+.side-note strong{ color:var(--text); }
+.ab-side{ color:var(--accent); font-weight:650; }
 .numeric-editor .editor-pair{ display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2); }
 .numeric-editor hr{ width:100%; border:0; border-top:1px solid var(--border); margin:var(--sp-1) 0; }
 /* A logged set reads as one line of text (htmlDoneSetRow). Its controls are
@@ -1931,7 +1937,7 @@ const BACKUP_MAX_NODES = 200000;
 const LS_KEY = 'liftlog.v1';
 const LS_RESCUE_KEY = 'liftlog.v1.unreadable';  /* holds data we could not load, so nothing is lost silently */
 const LS_REMOTE_RESTORE_KEY = 'liftlog.v1.before-remote-restore';
-const SCHEMA_VERSION = 17;  /* v3: sets carry durationSeconds (time no longer overloads reps)
+const SCHEMA_VERSION = 18;  /* v3: sets carry durationSeconds (time no longer overloads reps)
                                + countForVolume / countForPR split execution from analytics
                                v4: settings carry effortMetric ('none'|'rpe'|'rir'), sets carry rir
                                v5: library exercises carry url (how to perform the movement)
@@ -1947,8 +1953,9 @@ const SCHEMA_VERSION = 17;  /* v3: sets carry durationSeconds (time no longer ov
                                v14: routines can be one-off plans (plan, plannedFor)
                                v15: library exercises can override the rest length (restSeconds)
                                v16: library exercises carry instructions (Markdown text)
-                               v17: library exercises can be straight sets only; routines can keep a flagged superset */
-const EXPORT_SCHEMA = '1.17.0'; /* version of the documented import/export contract — 1.1: sets[].rir;
+                               v17: library exercises can be straight sets only; routines can keep a flagged superset
+                               v18: library exercises can rest between sides (sideRestSeconds); sets carry leftDoneAt */
+const EXPORT_SCHEMA = '1.18.0'; /* version of the documented import/export contract — 1.1: sets[].rir;
                                   1.2: exercises[].url; 1.3: per-item rest dropped; 1.4: items[].eitherOf;
                                   1.5: lower/upper rep targets and optional target RIR;
                                   1.6: reversible historical exercise links;
@@ -1961,7 +1968,8 @@ const EXPORT_SCHEMA = '1.17.0'; /* version of the documented import/export contr
                                   1.15: items[].setPlan and items[].implementCount, sets[].role and
                                   per-set targets (optional: older versions read the item summary);
                                   1.16: exercises[].group and workout exercises[].excludeFromProgression;
-                                  1.17: exercises[].straightSetsOnly and routines[].keptSupersets */
+                                  1.17: exercises[].straightSetsOnly and routines[].keptSupersets;
+                                  1.18: exercises[].sideRestSeconds and sets[].leftDoneAt */
 
 /* Set by load() when stored data could not be used, surfaced once after init. */
 const localStore = LiftlogStorage.createLocal({
@@ -2074,6 +2082,7 @@ function validateBackup(s){
     if (typeof e.instructions === 'string' && e.instructions.length > WorkoutMarkdown.MAX_LENGTH)
       fail(path + '.instructions', 'at most ' + WorkoutMarkdown.MAX_LENGTH + ' characters');
     number(e.restSeconds, path + '.restSeconds');
+    number(e.sideRestSeconds, path + '.sideRestSeconds');
     if (e.group != null && !EXERCISE_GROUPS.includes(e.group)) fail(path + '.group', 'one of ' + EXERCISE_GROUPS.join(', '));
     bool(e.archived, path + '.archived');
     bool(e.straightSetsOnly, path + '.straightSetsOnly');
@@ -2175,6 +2184,7 @@ function validateBackup(s){
         fields(set, here, ['weight', 'addedWeight', 'reps', 'durationSeconds', 'rpe', 'rir', 'distance', 'restSeconds', 'targetRepsMin', 'targetRepsMax', 'targetRir'], number);
         if (set.role != null && !SET_ROLES.includes(set.role)) fail(here + '.role', 'one of ' + SET_ROLES.join(', '));
         timestamp(set.completedAt, here + '.completedAt');
+        timestamp(set.leftDoneAt, here + '.leftDoneAt');
         fields(set, here, ['unit', 'setType', 'addedWeightUnit', 'distanceUnit'], text);
         fields(set, here, ['completed', 'countForVolume', 'countForPR', 'includeInVolume'], bool);
       });
@@ -2215,6 +2225,7 @@ function migrateState(s){
   if (s.version === 14) s.version = 15; // optional rest override: old exercises use Settings
   if (s.version === 15) s.version = 16; // optional instructions: old exercises have none
   if (s.version === 16) s.version = 17; // optional straightSetsOnly and keptSupersets: older data has none, which means false and none kept
+  if (s.version === 17) s.version = 18; // optional sideRestSeconds and leftDoneAt: older exercises train both sides together
   return s;
 }
 /* v1 shipped an earlier seed library/routines. v2 refreshes both to the
@@ -2371,8 +2382,9 @@ function normalizeState(s){
       if (bodyweightIds.has(entry.id) || bodyweightDates.has(entry.loggedAt)) return false;
       bodyweightIds.add(entry.id); bodyweightDates.add(entry.loggedAt); return true;
     });
-  s.exercises = (s.exercises || []).map(({ restSeconds, group, straightSetsOnly, ...e }) => ({ ...e,
+  s.exercises = (s.exercises || []).map(({ restSeconds, sideRestSeconds, group, straightSetsOnly, ...e }) => ({ ...e,
     ...(normalizeRestSeconds(restSeconds) != null ? { restSeconds:normalizeRestSeconds(restSeconds) } : {}),
+    ...(normalizeRestSeconds(sideRestSeconds) != null ? { sideRestSeconds:normalizeRestSeconds(sideRestSeconds) } : {}),
     ...(normalizeGroup(group) ? { group } : {}),
     ...(straightSetsOnly === true ? { straightSetsOnly:true } : {}),
     category: normalizeCategory(e.category, e.name),
@@ -3093,7 +3105,7 @@ function focusReadyMember(){
   const w = state.activeWorkout;
   if (!w || workoutHandoff.held()) return false;
   const run = supersetRun(w, w.currentExerciseIndex), cur = currentMemberIndex(w);
-  if (run.length < 2 || !memberResting(w, cur)) return false;
+  if (run.length < 2 || !memberResting(w, cur) || halfDoneSet(w.exercises[cur])) return false;
   const ready = run.find(i => i !== cur && workoutController().takesTurn(w.exercises[i]) && !memberResting(w, i));
   if (ready == null) return false;
   pointAt(w, ready);
@@ -3199,6 +3211,23 @@ function restOverride(block){
   const def = block && exerciseById(canonicalExerciseId(block.exerciseId));
   return def ? normalizeRestSeconds(def.restSeconds) : null;
 }
+/* A movement trained one side at a time (split squat, single-leg RDL) sets a
+   rest between sides in the library. Its working sets then log in two taps:
+   the left side, which starts this rest, then the right side, which logs the
+   set and starts the normal rest. Left always comes first, so the order is
+   the same every session. Warm-ups log in one tap: they are light enough
+   that no rest between sides is needed. */
+function sideRestOf(block){
+  const def = block && exerciseById(canonicalExerciseId(block.exerciseId));
+  return def ? normalizeRestSeconds(def.sideRestSeconds) : null;
+}
+function oneSideAtATime(block, set){
+  return sideRestOf(block) != null && !!set && !isWarmup(set);
+}
+/* The set whose left side is done and right side is still open, if any. */
+function halfDoneSet(block){
+  return block && Array.isArray(block.sets) ? block.sets.find(x => !x.completed && x.leftDoneAt && oneSideAtATime(block, x)) || null : null;
+}
 /* The rest after a set of `ex`; by default the exercise on screen. A
    warm-up set carries its own rest (Settings → Warm-up sets), which applies
    while it is the latest set logged and work is still open. */
@@ -3222,6 +3251,7 @@ function startGroupGap(){
 function currentRestSeconds(ex){
   const w = state.activeWorkout;
   if (ex === undefined) ex = w ? w.exercises[currentMemberIndex(w)] : null;
+  if (halfDoneSet(ex)) return sideRestOf(ex);
   const warm = warmupRest(ex);
   if (warm != null){ const gap = groupGapSeconds(ex); return gap != null ? Math.max(warm, gap) : warm; }
   const own = restOverride(ex);
@@ -3446,6 +3476,11 @@ function partnerLinkHTML(i, name){
   return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
     'aria-label="Superset: switch to ' + esc(name) + '">' + esc(name) + '</button>';
 }
+/* Whether the exercise a clock belongs to has a set waiting for its right side. */
+function timerHalfDone(key){
+  const w = state.activeWorkout; if (!w || !key) return false;
+  return w.exercises.some((ex, i) => restKey(w, i) === key && !!halfDoneSet(ex));
+}
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
   const timeEl = $('#timer-time');
@@ -3459,8 +3494,11 @@ function drawTimer(){
   /* a same-group wait names the group: its clock counts from the group's last set */
   const named = timer.group && timer.running ? timer.group + ' group' : timer.label;
   const to = timer.group && timer.running ? -1 : restPartner(timer.key);
-  if (label) label.innerHTML = !named ? 'Rest' : 'Rest · ' + (to >= 0 ? partnerLinkHTML(to, named) : esc(named));
-  timeEl.setAttribute('aria-label', 'Rest time remaining' + (named ? ' for ' + named : ''));
+  /* between the sides of a set, the bar says which side comes next */
+  const side = !timer.group && timerHalfDone(timer.key) ? 'right side next' : '';
+  if (label) label.innerHTML = (!named ? 'Rest' : 'Rest · ' + (to >= 0 ? partnerLinkHTML(to, named) : esc(named))) +
+    (side ? ' · <span class="ab-side">' + side + '</span>' : '');
+  timeEl.setAttribute('aria-label', 'Rest time remaining' + (named ? ' for ' + named : '') + (side ? ', ' + side : ''));
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
@@ -3757,6 +3795,7 @@ function workoutController(){
     get confirmDlg(){return confirmDlg;},
     get convertWeight(){return convertWeight;},
     get currentRestSeconds(){return currentRestSeconds;},
+    get oneSideAtATime(){return oneSideAtATime;},
     get deleteRecoverableSet(){return deleteRecoverableSet;},
     get dialog(){return dialog;},
     get canonicalExerciseId(){return canonicalExerciseId;},
@@ -4897,6 +4936,7 @@ function schemaHelpHTML(){
       ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
       ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
       ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it in a superset shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
+      ['exercises[].sideRestSeconds', 'optional integer', 'Rest between sides, ' + REST_MIN + '\u2013' + REST_MAX + ' seconds, for a movement trained one side at a time. Its working sets are logged in two taps, left side then right; the first starts this rest. Missing means both sides together.'],
     ]) +
     code(sampleRoutinesFile()) +
 
@@ -4927,6 +4967,7 @@ function schemaHelpHTML(){
       ['sets[].completed', 'boolean', 'Whether the set was performed.'],
       ['sets[].countForVolume', 'boolean', 'Default true. <code>false</code> marks a warm-up: performed, but out of the totals. <code>includeInVolume</code> is accepted as an alias.'],
       ['sets[].countForPR', 'boolean', 'Default true. <code>false</code> keeps a set out of records.'],
+      ['sets[].leftDoneAt', 'optional epoch ms', 'When the left side of a one-side-at-a-time set was done. <code>completedAt</code> is when the right side, and so the set, was done.'],
       ['sets[].role', 'optional enum', '<code>top</code> or <code>backoff</code>, from a routine set plan. Working sets have none; warm-ups use <code>countForVolume</code>.'],
       ['sets[].targetRepsMin / targetRepsMax / targetRir', 'optional number', 'The set\u2019s own target from a set plan. Without them a set uses its exercise\u2019s target.'],
       ['bodyweights[]', 'optional', 'Dated entries with <code>id</code>, <code>loggedAt</code>, <code>weight</code>, and <code>unit</code>. Used for bodyweight volume and progression.'],
@@ -5035,6 +5076,7 @@ function normalizeImportedSet(s, exUnit){
   o.durationSeconds = normalizeSetNumber('durationSeconds', s.durationSeconds);
   o.completed = !!s.completed;
   o.completedAt = (typeof s.completedAt === 'number' && s.completedAt > 0 && Number.isFinite(new Date(s.completedAt).getTime())) ? s.completedAt : 0;
+  if (typeof s.leftDoneAt === 'number' && s.leftDoneAt > 0 && Number.isFinite(new Date(s.leftDoneAt).getTime())) o.leftDoneAt = s.leftDoneAt;
   /* execution (completed) is separate from analytics inclusion; only explicit opt-outs are stored */
   const cv = s.countForVolume != null ? s.countForVolume : s.includeInVolume;
   if (cv === false) o.countForVolume = false;
@@ -5821,6 +5863,28 @@ function doneSetText(s, ex){
   /* per implement, as the load column's "Each" head says */
   return fmtNum(perImplement(ex, s.weight)) + ' × ' + reps;
 }
+/* The open row's Done. A set trained one side at a time shows the side the
+   next tap logs: L, then R once the left side is done. */
+function doneButtonHTML(ex, s, n){
+  const attrs = 'type="button" id="sd-' + esc(s.id) + '" data-action="toggle-set" data-longpress="toggle-warmup" data-id="' + esc(s.id) + '" aria-pressed="false" ';
+  if (!oneSideAtATime(ex, s))
+    return '<button ' + attrs + 'class="btn set-done-btn" aria-label="Mark set ' + n + roleWords(s) + ' as done" title="Mark set ' + n + ' as done · hold to mark it a warm-up">' +
+      IC.box + '</button>';
+  const left = !s.leftDoneAt;
+  const words = left ? 'Log the left side of set ' + n + roleWords(s) : 'Log the right side of set ' + n + roleWords(s) + ' and finish the set';
+  return '<button ' + attrs + 'class="btn set-done-btn is-sided' + (left ? '' : ' is-left-done') + '" aria-label="' + words + '" title="' + words + ' · hold to mark it a warm-up">' +
+    '<span class="side-box" aria-hidden="true">' + (left ? 'L' : 'R') + '</span></button>';
+}
+/* What the exercise panel says about sides: the order before a set, and what
+   is next while a set is half done. */
+function sideNoteHTML(ex){
+  const rest = sideRestOf(ex);
+  if (rest == null || !ex.sets.some(s => !s.completed && !isWarmup(s))) return '';
+  const half = halfDoneSet(ex);
+  return '<p class="side-note small" role="note">' + (half
+    ? '<strong>Set ' + (ex.sets.indexOf(half) + 1) + ': left side done.</strong> Right side next.'
+    : 'One side at a time: <strong>left side first</strong>, then right · ' + fmtClock(rest) + ' between sides.') + '</p>';
+}
 function htmlDoneSetRow(ex, s, n, metric){
   const warm = isWarmup(s), effort = metric && s[metric.field] != null ? metric.label + ' ' + fmtNum(s[metric.field]) : '';
   const range = repRangeState(ex, s), tail = effort ? ' · ' + effort : '';
@@ -5899,10 +5963,7 @@ function htmlCurrentExercise(w, ex){
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
        press. */
-    setsHTML += '<button type="button" id="sd-' + esc(s.id) + '" class="btn set-done-btn" data-action="toggle-set" ' +
-      'data-longpress="toggle-warmup" data-id="' + esc(s.id) + '" ' +
-      'aria-pressed="false" aria-label="Mark set ' + n + roleWords(s) + ' as done" title="Mark set ' + n + ' as done · hold to mark it a warm-up">' +
-      IC.box + '</button>';
+    setsHTML += doneButtonHTML(ex, s, n);
     setsHTML += '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + esc(s.id) + '" ' +
       'aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button>';
     setsHTML += '</div>';
@@ -5915,6 +5976,7 @@ function htmlCurrentExercise(w, ex){
     prevHTML +
     (ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : '') +
     (cue ? loadCueHTML(cue, ex) : '') +
+    sideNoteHTML(ex) +
     warmupButtonHTML(ex) +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
     '<div class="sets-foot">' +
@@ -6360,6 +6422,7 @@ function exerciseDetailHTML(e){
   if (e.equipmentKey) facts.push(['Equipment', e.equipmentKey]);
   if (e.straightSetsOnly) facts.push(['Straight sets only', 'Yes: warns when paired in a superset']);
   facts.push(['Rest', normalizeRestSeconds(e.restSeconds) != null ? fmtClock(normalizeRestSeconds(e.restSeconds)) + ' (this exercise)' : fmtClock(state.settings.defaultRest) + ' (Settings)']);
+  if (normalizeRestSeconds(e.sideRestSeconds) != null) facts.push(['Between sides', fmtClock(normalizeRestSeconds(e.sideRestSeconds)) + ', left side first']);
   const dl = rows => '<dl class="detail-facts">' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>';
   let html = '<div class="detail-section">' + dl(facts.map(([k, v]) => [k, esc(v)])) +
     (e.notes ? '<p class="detail-note quote">“' + esc(e.notes) + '”</p>' : '') +
@@ -7719,6 +7782,7 @@ function exerciseFieldsHTML(bind, v, ids){
     field('Load convention', '<select ' + bind({ form:'exloadmode', field:'loadMode' }) + '>' + loadModeOptions(v.loadMode) + '</select>') +
     field('Equipment key (optional)', text('exequipment', 'equipmentKey', v.equipmentKey, ' placeholder="gym-a-leg-press"'), 'Same key means the same implement or machine.') +
     restField(bind({ form:'exrest', field:'restSeconds' }), v.restSeconds) +
+    sideRestField(bind({ form:'exsiderest', field:'sideRestSeconds' }), v.sideRestSeconds) +
     straightSetsSwitch(ids.straight, bind({ form:'exstraight', field:'straightSetsOnly' }), v.straightSetsOnly === true) +
     field('Notes (optional)', text('exnotes', 'notes', v.notes, ' placeholder="Machine settings: seat height, pin position, grip…"'),
       'Machine and setup settings. Sets, rep ranges, RIR and starting load belong in the routine.') +
@@ -7736,7 +7800,7 @@ function htmlExerciseForm(){
     '<form data-form="ex-new" class="ex-form">' +
       '<h3 class="panel-title mb-3">New exercise</h3>' +
       exerciseFieldsHTML(n => 'name="' + n.form + '"', { name:'', category:'Other', unit:state.settings.unit, movementFamily:'', group:'', loadMode:'total',
-        equipmentKey:'', restSeconds:'', straightSetsOnly:false, notes:'', instructions:'', url:'' }, { families:'ex-families', straight:'ex-new-straight', instructions:'ex-new-instructions', isNew:true }) +
+        equipmentKey:'', restSeconds:'', sideRestSeconds:'', straightSetsOnly:false, notes:'', instructions:'', url:'' }, { families:'ex-families', straight:'ex-new-straight', instructions:'ex-new-instructions', isNew:true }) +
       (ui.exerciseFormError ? '<p class="error-text mt-2" role="alert">' + esc(ui.exerciseFormError) + '</p>' : '') +
       '<div class="form-actions mt-3">' +
         '<button type="submit" class="btn btn-primary">Add exercise</button>' +
@@ -7786,6 +7850,14 @@ function restField(attrs, value){
     '<input type="number" ' + attrs + ' min="' + REST_MIN + '" max="' + REST_MAX + '" step="15" inputmode="numeric" ' +
     'value="' + esc(value == null ? '' : String(value)) + '" placeholder="' + state.settings.defaultRest + ' (Settings)">' +
     '<span class="hint">For movements that need longer or shorter rest in every routine.</span></label>';
+}
+/* Filled in for a movement trained one side at a time. Empty means both
+   sides together, which is every exercise until this is set. */
+function sideRestField(attrs, value){
+  return '<label class="field"><span class="cap">Rest between sides (seconds, optional)</span>' +
+    '<input type="number" ' + attrs + ' min="' + REST_MIN + '" max="' + REST_MAX + '" step="15" inputmode="numeric" ' +
+    'value="' + esc(value == null ? '' : String(value)) + '" placeholder="Both sides together">' +
+    '<span class="hint">For one side at a time (split squat, single-leg RDL). Done then takes two taps: left side, then right.</span></label>';
 }
 /* The library editor's fields. Both editor sheets submit the form by id from
    their action row. */
@@ -8685,7 +8757,7 @@ document.addEventListener('submit', e => {
     const g = n => { const el = form.elements.namedItem(n); return el ? el.value : ''; };
     saveNewExercise({ name:g('exname'), category:g('excat'), unit:g('exunit'), loadMode:g('exloadmode'),
       equipmentKey:g('exequipment'), movementFamily:g('exfamily'), group:g('exgroup'), notes:g('exnotes'), instructions:g('exinstructions'),
-      url:g('exurl'), restSeconds:g('exrest'),
+      url:g('exurl'), restSeconds:g('exrest'), sideRestSeconds:g('exsiderest'),
       straightSetsOnly:!!(form.elements.namedItem('exstraight') || {}).checked });
   }
   else if (kind === 'ex-save'){ saveExerciseDraft(); }

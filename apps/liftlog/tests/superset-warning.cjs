@@ -219,7 +219,7 @@ const routines = () => [
       return out;
     });
     for (const version of [15, 16]){
-      assert.deepEqual(old[version], { version:17, flagged:0, count:lib.length }, 'a ' + version + ' file without the field: the schema moves to 17 and every exercise is false');
+      assert.deepEqual(old[version], { version:18, flagged:0, count:lib.length }, 'a ' + version + ' file without the field: the schema moves to 18 and every exercise is false');
     }
     assert.deepEqual(old.round, { flagged:['Bulgarian Split Squat', 'Leg Press'], kept:['bss|hip-thrust'] });
     assert.match(old.bad[0], /straightSetsOnly.*boolean/); assert.match(old.bad[1], /keptSupersets.*array/);

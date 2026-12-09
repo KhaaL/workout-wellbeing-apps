@@ -345,6 +345,21 @@ function toggleSet(setId, checked){
   if (i === -1) return;
   const s = ex.sets[i];
   const w = context.state.activeWorkout;
+  /* One side at a time: the first tap logs the left side and starts the rest
+     between sides. The set stays open on this exercise (no superset handover)
+     until the second tap logs it. Figures are checked on that second tap,
+     once both sides are done. */
+  if (!s.completed && !s.leftDoneAt && context.oneSideAtATime(ex, s)){
+    s.leftDoneAt = Date.now();
+    context.save({changed:['activeWorkout']});
+    context.announce('Set ' + (i+1) + ': left side done. Right side next.');
+    if (context.state.settings.autoRest){
+      context.loadTimer(context.currentRestSeconds(ex));
+      context.startTimer();
+    }
+    context.ui.focus = 'sd-' + setId; context.render();
+    return;
+  }
   /* Checked as it would be logged, after an untouched count takes its lower bound. */
   if (!s.completed && !checked){
     const preview = { ...s }; fillSetDefaults(ex, preview);
@@ -358,7 +373,7 @@ function toggleSet(setId, checked){
   }
   s.completed = !s.completed;
   if (s.completed){ s.completedAt = Date.now(); fillSetDefaults(ex, s); }
-  else s.completedAt = null;
+  else { s.completedAt = null; delete s.leftDoneAt; }
   const lastSet = s.completed && allSetsDone(ex);
   let finished = lastSet;
   const askPartner = s.completed ? eitherPartnerToAsk(w, ex) : null;
@@ -492,11 +507,24 @@ function openSetEditor(setId){
     context.trackChange(context.setUndoTarget(context.state.activeWorkout,ex,set),'Edited set',()=>{for(const {input,field}of inputs)set[field]=context.normalizeSetNumber(field,context.inputLoad(input));context.save();});dialog.close();context.ui.focus='sd-'+setId;context.render();},pair);
   save.innerHTML=context.IC.save+'<span class="sr-only">Save changes</span>';save.setAttribute('aria-label','Save changes');save.title='Save changes';
   actions.append(document.createElement('hr'));
+  if(!set.completed&&set.leftDoneAt)button('Undo left side','',()=>{dialog.close();undoLeftSide(setId);});
   button(context.isWarmup(set)?'Mark as working set':'Mark as warm-up','',()=>{dialog.close();toggleWarmup(setId);});
   button('Delete set '+number+'…','btn-danger',()=>{dialog.close();deleteSet(setId);});
   dialog.addEventListener('close',()=>{dialog.remove();if(opener?.isConnected)opener.focus();},{once:true});document.body.append(dialog);context.WorkoutUI.attachSteppers(dialog);dialog.showModal();
 }
 
+/* Takes back a left-side tap: the set is open again from the left, and the
+   rest between sides it started goes back to a stopped, normal rest. */
+function undoLeftSide(setId){
+  if(context.workoutHandoff.held())return;
+  const ex=currentExercise(),set=ex?.sets.find(s=>s.id===setId);
+  if(!set||set.completed||!set.leftDoneAt)return;
+  delete set.leftDoneAt;
+  context.save({changed:['activeWorkout']});
+  context.loadTimer(context.currentRestSeconds(ex));
+  context.ui.focus='sd-'+setId;context.render();
+  context.announce('Left side of set '+(ex.sets.indexOf(set)+1)+' undone.');
+}
 /* Swap the current exercise for another, for this session only, keeping the
    prescription: the set count, and the rep range and target RIR when both
    movements are counted the same way (reps or seconds). A planned load belongs
