@@ -329,6 +329,22 @@ const CheckinCore = (() => {
     return it;
   }
   const visible = (s, kind) => s.items.filter(i => i.kind === kind && i.pinned && !i.archived);
+  /* The symptom names "+ Other" suggests: archived symptoms and those not on
+     Today, so a symptom that comes back is typed under its old name and keeps
+     its history. One name each, sorted; an active item wins over an archived
+     one of the same name. */
+  function otherNames(s){
+    const seen = new Map();
+    for (const it of s.items){
+      if (it.kind !== 'symptom' || (it.pinned && !it.archived)) continue;
+      const key = it.name.toLowerCase(), had = seen.get(key);
+      if (!had || (had.archived && !it.archived)) seen.set(key, it);
+    }
+    return [...seen.values()].map(it => it.name).sort((a, b) => a.localeCompare(b));
+  }
+  // Whether typing this name under "+ Other" brings a symptom back from the archive.
+  const archivedNamed = (s, name) => !findActive(s, 'symptom', name) &&
+    s.items.some(i => i.kind === 'symptom' && i.archived && i.name.toLowerCase() === String(name).trim().toLowerCase());
   const findActive = (s, kind, name) => s.items.find(i => i.kind === kind && !i.archived && i.name.toLowerCase() === String(name).trim().toLowerCase()) || null;
 
   /* Reading. */
@@ -444,5 +460,5 @@ const CheckinCore = (() => {
   }
 
   return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, label, parts, describe, days, grid, calendar, monthStats};
+    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, otherNames, archivedNamed, label, parts, describe, days, grid, calendar, monthStats};
 })();

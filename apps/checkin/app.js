@@ -73,12 +73,14 @@
   }
   function removeSymptom(it){change(record(it,null),it.name+' removed from this day.');}
   // A symptom typed on Today is recorded as 1 at once. A new name becomes an
-  // item that shows on Today while it is recorded or ongoing.
+  // item that shows on Today while it is recorded or ongoing. An archived name
+  // is restored under its old ID, so its history continues, and the toast says so.
   function quickAdd(name){
+    const restored=C.archivedNamed(S(),name);
     change(now=>{
       const it=C.findActive(S(),'symptom',name)||C.addItem(S(),{kind:'symptom',name,pinned:false},newId('s-'));
       if(!valueOf(it))record(it,1)(now);
-    },name.trim()+' recorded as 1/5. Pick another score in its row if needed.');
+    },name.trim()+(restored?' restored from the archive and recorded as 1/5.':' recorded as 1/5.')+' Pick another score in its row if needed.');
   }
 
   /* Today: one check-in per day, browsed with the day pager. */
@@ -140,6 +142,10 @@
       button.addEventListener('click',()=>startSymptom(it));chips.append(button);
     }
     const add=el('button',{type:'button',className:'symptom add-symptom',textContent:'+ Other'});add.setAttribute('aria-label','Record another symptom');add.setAttribute('aria-expanded',String(!$('quickAdd').hidden));
+    // The browser's own suggestions: archived symptoms and those not on Today.
+    // A symptom already recorded on this day is left out: it has its row.
+    const here=new Set(S().items.filter(i=>i.id in values).map(i=>i.name.toLowerCase()));
+    $('otherSymptoms').replaceChildren(...C.otherNames(S()).filter(n=>!here.has(n.toLowerCase())).map(value=>el('option',{value})));
     add.addEventListener('click',()=>{$('quickAdd').hidden=false;add.setAttribute('aria-expanded','true');$('quickName').focus();});chips.append(add);
     if(document.activeElement!==$('note'))$('note').value=cur?.note||'';
     $('dayEmpty').hidden=!!cur;$('copyToday').hidden=!cur;
