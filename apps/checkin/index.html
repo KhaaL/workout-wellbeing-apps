@@ -125,7 +125,7 @@ button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.tren
 <fieldset id="symptomBox"><legend><button id="historyAll" class="name-btn legend-btn" type="button" aria-label="Symptom history">Symptoms <span aria-hidden="true">›</span></button></legend>
 <ul id="symptomRows" class="ongoing-list" aria-label="Recorded and ongoing symptoms"></ul>
 <div id="symptomChips" class="symptoms"></div>
-<form id="quickAdd" class="add-row quick-add" hidden><label class="field">Other symptom<input id="quickName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" required></label><button class="btn btn-primary" type="submit">Record</button><button id="quickCancel" class="btn" type="button">Cancel</button></form>
+<form id="quickAdd" class="add-row quick-add" hidden><label class="field">Other symptom<input id="quickName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" list="otherSymptoms" required></label><datalist id="otherSymptoms"></datalist><button class="btn btn-primary" type="submit">Record</button><button id="quickCancel" class="btn" type="button">Cancel</button></form>
 <p class="hint">Tap a symptom to record it as 1, then pick its score from 1 (mild) to 5 (severe) in its row. Tapping again later adds a new score at that time. Long-press a score to set its time, or a name to see the day’s scores. Trying scores never removes it; × does. A symptom recorded in the last 7 days stays until you mark it Gone.</p></fieldset>
 <details id="noteBox"><summary>Note</summary><label class="field">Note for this day<textarea id="note" rows="3" maxlength="1000"></textarea></label></details>
 </div>
@@ -155,7 +155,7 @@ button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.tren
 <div id="storage-summary"></div>
 <div class="panel settings-panel stack">
 <section class="stack" aria-labelledby="itemsTitle"><h2 id="itemsTitle">Tracked items</h2>
-<p class="hint">Items marked “On Today” always show on Today. Others show while recorded or ongoing; “+ Other” on Today adds them. Archived items leave Today and keep their history.</p>
+<p class="hint">Items marked “On Today” always show on Today. Others show while recorded or ongoing; “+ Other” on Today suggests and adds them, archived ones included. Archived items leave Today and keep their history.</p>
 <ul id="itemRows" class="item-list" aria-label="Tracked items"></ul>
 <form id="addItemForm" class="add-row"><label class="field">New symptom<input id="newItemName" type="text" maxlength="60" autocomplete="off" required></label><button class="btn" type="submit">Add symptom</button></form>
 <p id="itemsStatus" class="hint" role="status"></p>

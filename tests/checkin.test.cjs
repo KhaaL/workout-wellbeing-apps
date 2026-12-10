@@ -269,6 +269,16 @@ test('findActive matches names ignoring case; adding an archived name keeps the 
   assert.equal(C.describe(s,{values:{nausea:0}}),'Nausea gone');
 });
 
+test('+ Other suggests archived and off-Today symptoms once each; an archived name is reported as a restore',()=>{
+  const s=fresh();assert.deepEqual(plain(C.otherNames(s)),[],'every default symptom is on Today');
+  C.archiveItem(s,'nausea',true);C.addItem(s,{kind:'symptom',name:'Runny nose',pinned:false},'s-1');
+  assert.deepEqual(plain(C.otherNames(s)),['Nausea','Runny nose']);
+  assert.equal(C.archivedNamed(s,' nausea '),true);assert.equal(C.archivedNamed(s,'Runny nose'),false);assert.equal(C.archivedNamed(s,'Vertigo'),false);
+  C.renameItem(s,'s-1','Nausea');
+  assert.deepEqual(plain(C.otherNames(s)),['Nausea'],'one name when an active symptom shares an archived name');
+  assert.equal(C.archivedNamed(s,'Nausea'),false,'the active one is recorded, nothing is restored');
+});
+
 test('the trend grid holds one row per recorded item and one cell per day, the worst score for a symptom',()=>{
   const s=fresh(),t=at('2026-01-20T09:00:00+01:00');
   C.setValue(s,'mood',4,'2026-01-20',t,id);C.setValue(s,'mood',2,'2025-12-23',t,id);

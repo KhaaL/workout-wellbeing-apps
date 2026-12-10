@@ -312,6 +312,17 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     assert.equal(await row('Runny nose').count(),0,'gone ends it');assert.equal(await symptom('Runny nose').count(),0,'and it leaves Today');
     console.log('PASS a lasting symptom: added from Today in 2 taps, then 1 tap a day in Ongoing until marked gone');
 
+    // An archived symptom comes back: + Other suggests it and restores it under its old ID.
+    await nav('today');
+    assert.deepEqual(await page.locator('#otherSymptoms option').evaluateAll(o=>o.map(x=>x.value)),['Low mood','Nausea','Runny nose'],'+ Other suggests archived Nausea and the off-Today Low mood and Runny nose');
+    await page.locator('.add-symptom').click();await page.fill('#quickName','nausea');await page.press('#quickName','Enter');
+    assert.match(await page.textContent('#toast'),/restored from the archive and recorded as 1\/5/);
+    state=await saved();const nausea=state.items.find(i=>i.id==='nausea');
+    assert.equal(nausea.archived,false);assert.equal(nausea.pinned,false,'restored from Today, so it shows only while recorded or ongoing');
+    assert.equal(state.entries.at(-1).values.nausea,1,'recorded under its old ID, so its history continues');
+    assert.equal(await page.locator('#otherSymptoms option[value="Nausea"]').count(),0,'recorded today, so no longer suggested');
+    console.log('PASS + Other suggests an archived symptom and restores it with its history');
+
     await page.setViewportSize({width:320,height:640});
     for(const view of ['today','history','settings']){await nav(view);await fits(view);}
     await nav('today');await page.locator('.add-symptom').click();await fits('quick add form');
