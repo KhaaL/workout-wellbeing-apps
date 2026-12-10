@@ -1504,6 +1504,9 @@ let workoutControllerInstance;
 /* liftlog-routines-controller:start */
 /* liftlog-routines-controller:end */
 let routinesControllerInstance;
+/* liftlog-session-copy:start */
+/* liftlog-session-copy:end */
+let sessionCopyInstance;
 /* liftlog-exercises-controller:start */
 /* liftlog-exercises-controller:end */
 let exercisesControllerInstance;
@@ -3983,6 +3986,35 @@ function addRoutineItem(...args){return routinesController().addRoutineItem(...a
 /* ============================================================
    ACTIONS — exercises
    ============================================================ */
+function sessionCopy(){
+  return sessionCopyInstance ||= LiftlogSessionCopy.create({
+    get state(){return state;},
+    get unitLabel(){return unitLabel;},
+    get bodyweightAt(){return bodyweightAt;},
+    get toNum(){return toNum;},
+    get setWeight(){return setWeight;},
+    get addedSetWeight(){return addedSetWeight;},
+    get implementCountOf(){return implementCountOf;},
+    get isWarmup(){return isWarmup;},
+    get setTarget(){return setTarget;},
+    get epley(){return epley;},
+    get performedOrder(){return performedOrder;},
+    get canonicalExerciseId(){return canonicalExerciseId;},
+    get progressionStatus(){return progressionStatus;},
+    get exerciseById(){return exerciseById;},
+    get orderConflict(){return orderConflict;},
+    get restOverride(){return restOverride;},
+    get sideRestOf(){return sideRestOf;},
+    get convertWeight(){return convertWeight;},
+    get exerciseGroup(){return exerciseGroup;},
+    get LOAD_MODE_TEXT(){return LOAD_MODE_TEXT;},
+    get EXCLUDE_REASONS(){return EXCLUDE_REASONS;},
+    get EXPORT_SCHEMA(){return EXPORT_SCHEMA;},
+    get workoutDuration(){return workoutDuration;},
+    get workoutVolume(){return workoutVolume;},
+    get toast(){return toast;},
+  });
+}
 function exercisesController(){
   return exercisesControllerInstance ||= LiftlogExerciseController.create({
     get LOAD_MODE_TEXT(){return LOAD_MODE_TEXT;},
@@ -6457,7 +6489,8 @@ function exerciseDetailActions(e){
     detailBtn('detail-edit', 'ex-edit', e.id, 'Edit ' + e.name, IC.pen + '<span>Edit</span>', 'btn-primary');
 }
 function workoutDetailActions(w){
-  return detailBtn('detail-delete-workout','history-delete',w.id,'Delete session',IC.trash + '<span class="sr-only">Delete</span>','btn-danger') + detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span>Edit session</span>', 'btn-primary');
+  return detailBtn('detail-delete-workout','history-delete',w.id,'Delete session',IC.trash + '<span class="sr-only">Delete</span>','btn-danger') +
+    detailBtn('detail-copy', 'history-copy', w.id, 'Copy to clipboard', IC.copy + '<span>Copy to clipboard</span>') + detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span>Edit session</span>', 'btn-primary');
 }
 
 /* ---------- ROUTINES ---------- */
@@ -8114,6 +8147,7 @@ const actions = {
   'ex-del'(d){ deleteExercise(d.id); },
 
   'history-delete'(d){deleteFinishedWorkout(d.id);},
+  'history-copy'(d){ sessionCopy().copySession(d.id); },
   'history-edit'(d){
     if (state.workouts.some(w => w.id === d.id)) editFromDetail(() => { ui.editWorkoutId = d.id; }, 'hedit');
   },
