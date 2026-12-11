@@ -3240,16 +3240,16 @@ function restOverride(block){
   return def ? normalizeRestSeconds(def.restSeconds) : null;
 }
 /* A unilateral exercise (split squat, single-leg RDL) is trained one side
-   at a time. Its working sets log in two taps: the first side, then the
-   other, which logs the set. Each tap starts the exercise's own rest. The
-   first side is the same every set and every session (Settings). Warm-ups log
-   in one tap. */
+   at a time. Every set, warm-ups included, logs in two taps: the first side,
+   then the other, which logs the set. Each tap starts the rest that set
+   carries: a warm-up's own rest, else the exercise's. The first side is the
+   same every set and every session (Settings). */
 function isUnilateral(block){
   const def = block && exerciseById(canonicalExerciseId(block.exerciseId));
   return !!(def && def.unilateral === true);
 }
 function oneSideAtATime(block, set){
-  return isUnilateral(block) && !!set && !isWarmup(set);
+  return isUnilateral(block) && !!set;
 }
 const otherSide = side => side === 'right' ? 'left' : 'right';
 /* The set whose first side is logged and second side is still open, if any. */
@@ -3261,18 +3261,16 @@ function nextSide(block){
   if (!isUnilateral(block)) return '';
   const half = halfDoneSet(block);
   if (half) return otherSide(half.firstSide);
-  const open = block.sets.find(x => !x.completed);
-  return open && !isWarmup(open) ? state.settings.unilateralStart : '';
+  return block.sets.some(x => !x.completed) ? state.settings.unilateralStart : '';
 }
 /* The side a unilateral exercise's latest rest follows: the first side of a
-   half-done set, else the second side of the latest working set. */
+   half-done set, else the second side of the latest set logged. */
 function restSide(block){
   if (!isUnilateral(block)) return '';
   const half = halfDoneSet(block);
   if (half) return half.firstSide;
-  const last = block.sets.filter(x => x.completed && !isWarmup(x)).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))[0];
-  const warmLater = block.sets.some(x => x.completed && isWarmup(x) && (x.completedAt || 0) > ((last && last.completedAt) || 0));
-  return last && last.firstSide && !warmLater ? otherSide(last.firstSide) : '';
+  const last = block.sets.filter(x => x.completed).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))[0];
+  return last && last.firstSide ? otherSide(last.firstSide) : '';
 }
 /* The rest after a set of `ex`; by default the exercise on screen. A
    warm-up set carries its own rest (Settings → Warm-up sets), which applies
@@ -3297,7 +3295,9 @@ function startGroupGap(){
 function currentRestSeconds(ex){
   const w = state.activeWorkout;
   if (ex === undefined) ex = w ? w.exercises[currentMemberIndex(w)] : null;
-  const warm = warmupRest(ex);
+  /* between the sides of a warm-up, that warm-up's own rest */
+  const half = halfDoneSet(ex), halfWarm = half && isWarmup(half) ? normalizeRestSeconds(half.restSeconds) : null;
+  const warm = halfWarm != null ? halfWarm : half ? null : warmupRest(ex);
   if (warm != null){ const gap = groupGapSeconds(ex); return gap != null ? Math.max(warm, gap) : warm; }
   const own = restOverride(ex);
   return own != null ? own : state.settings.defaultRest;
@@ -5013,7 +5013,7 @@ function schemaHelpHTML(){
       ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
       ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
       ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it in a superset shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
-      ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Its working sets log in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts the exercise\u2019s rest. Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
+      ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Every set, warm-ups included, logs in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts the rest (a warm-up\u2019s own, else the exercise\u2019s). Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
     ]) +
     code(sampleRoutinesFile()) +
 
