@@ -5,7 +5,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 const def = (id, name, extra) => ({ id, name, category:'Legs', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily:'squat', archived:false, notes:'', url:'', ...extra });
 const lib = [def('rdl', 'SL RDL', { unilateral:true, restSeconds:75, movementFamily:'hinge' }), def('row', 'Seated Row', { category:'Pull', movementFamily:'horizontal_pull' }),
   def('press', 'Leg Press')];
-const warm = { type:'warmup', weight:20, reps:8 }, work = { type:'working', weight:60, repsMin:8, repsMax:10 };
+const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'working', weight:60, repsMin:8, repsMax:10 };
 
 (async () => {
   const browser = await launchBrowser();
@@ -34,14 +34,20 @@ const warm = { type:'warmup', weight:20, reps:8 }, work = { type:'working', weig
     });
     const tapDone = () => page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
 
-    /* 1. A warm-up logs in one tap; the title then names the first side. */
+    /* 1. A warm-up takes two taps too: its own rest runs between the sides. */
     await begin([{ id:'i0', exerciseId:'rdl', sets:2, repsMin:8, repsMax:10, weight:60, supersetOf:'s', setPlan:[warm, work, work] },
       { id:'i1', exerciseId:'row', sets:2, repsMin:8, repsMax:10, weight:40, supersetOf:'s' }]);
     let v = await look();
-    assert.doesNotMatch(v.title, /\(L\)/, 'no side before a warm-up');
+    assert.match(v.title, /^SL RDL \(L\)/, 'the warm-up names its first side'); assert.match(v.aria, /left side of set 1 \(warm-up\)$/);
     await tapDone();
     v = await look();
-    assert.deepEqual(v.sets.map(s => s.done), [true, false, false], 'the warm-up logged in one tap');
+    assert.deepEqual(v.sets[0], { done:false, first:'left' }, 'the first tap logs one side of the warm-up');
+    assert.equal(v.half, true); assert.match(v.title, /^SL RDL \(R\)/);
+    assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /SL RDL \(L\)$/);
+    await tapDone();
+    v = await look();
+    assert.deepEqual(v.sets.map(s => s.done), [true, false, false], 'the second tap logs the warm-up');
+    assert.equal(v.rest, 45); assert.match(v.label, /SL RDL \(R\)$/);
     assert.match(v.title, /^SL RDL \(L\)/); assert.equal(v.half, false); assert.match(v.aria, /left side of set 2$/);
 
     /* 2. The first tap: the exercise's own rest runs for the left side, the box is half filled, no handover. */
