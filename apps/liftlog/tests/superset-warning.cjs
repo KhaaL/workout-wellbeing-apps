@@ -219,7 +219,7 @@ const routines = () => [
       return out;
     });
     for (const version of [15, 16]){
-      assert.deepEqual(old[version], { version:18, flagged:0, count:lib.length }, 'a ' + version + ' file without the field: the schema moves to 18 and every exercise is false');
+      assert.deepEqual(old[version], { version:19, flagged:0, count:lib.length }, 'a ' + version + ' file without the field: the schema moves to 19 and every exercise is false');
     }
     assert.deepEqual(old.round, { flagged:['Bulgarian Split Squat', 'Leg Press'], kept:['bss|hip-thrust'] });
     assert.match(old.bad[0], /straightSetsOnly.*boolean/); assert.match(old.bad[1], /keptSupersets.*array/);
@@ -231,14 +231,14 @@ const routines = () => [
     assert.equal(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] strong').textContent(), 'Straight sets only');
     assert.match(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] .hint').textContent(), /^Heavy or technical lift that needs full rest — warn when paired in a superset$/);
     await page.fill('[data-form="ex-new"] input[name="exname"]', 'Heavy Carry');
-    await page.locator('[data-form="ex-new"] .switch').click();
+    await page.locator('[data-form="ex-new"] .switch').first().click();
     await page.click('[data-form="ex-new"] button[type="submit"]');
     await page.waitForFunction(() => window.testAPI.state.exercises.some(e => e.name === 'Heavy Carry'));
     assert.equal((await state('state')).exercises.find(e => e.name === 'Heavy Carry').straightSetsOnly, true);
     assert.equal(await page.locator('.ex-row', { hasText:'Heavy Carry' }).locator('.tag', { hasText:'Straight sets only' }).count(), 1, 'the list shows it for review');
     await page.getByRole('button', { name:'Heavy Carry', exact:true }).first().click(); await page.locator('#detail-edit').click();
     assert.equal(await page.isChecked('#ex-edit-straight'), true);
-    await page.locator('#ex-edit-form .switch').click();
+    await page.locator('#ex-edit-form .switch').first().click();
     await page.click('#detail-actions button[type="submit"]');
     await page.waitForFunction(() => !window.testAPI.ui.exerciseDraft);
     assert.equal((await state('state')).exercises.find(e => e.name === 'Heavy Carry').straightSetsOnly, undefined, 'switched off, the field is gone (false)');
