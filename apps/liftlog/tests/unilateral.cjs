@@ -1,4 +1,4 @@
-// Unilateral exercises: Done logs the first side and starts the exercise's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
+// Unilateral exercises (in a superset: both sides, then the partner): Done logs the first side and starts the exercise's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -53,6 +53,10 @@ const warm = { type:'warmup', weight:20, reps:8 }, work = { type:'working', weig
     assert.match(v.title, /^SL RDL \(R\)/);
     assert.equal(v.rest, 75); assert.equal(v.running, true); assert.match(v.label, /SL RDL \(L\)$/);
     assert.equal(await page.locator('#main .set-row:not(.is-done) .set-done-btn.is-half path[fill="currentColor"]').count(), 1, 'the half-filled icon');
+    /* Superset option A: leaving and returning to the Workout tab keeps the second side on screen,
+       although the partner is ready and this exercise is resting. */
+    await page.evaluate(() => { window.testAPI.navigate('history'); window.testAPI.navigate('today'); });
+    assert.equal((await look()).name, 'SL RDL', 'the partner waits until both sides are done');
 
     /* 3. Undo in the set editor reopens the set and stops that rest. */
     await page.locator('#main .set-row:not(.is-done) .set-edit-btn').first().click();
