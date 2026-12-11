@@ -78,9 +78,9 @@ function build(w){
       const before = times.filter(x => x < s.completedAt).pop();
       out.secondsSincePreviousSetOfThisExercise = before ? seconds(s.completedAt - before) : null;
     }
-    if (s.leftDoneAt > 0){
-      out.leftSideLoggedAt = localTime(s.leftDoneAt);
-      if (s.completedAt > 0) out.secondsFromLeftSideToRightSide = seconds(s.completedAt - s.leftDoneAt);
+    if (s.firstSideAt > 0){
+      out.firstSide = s.firstSide; out.firstSideLoggedAt = localTime(s.firstSideAt);
+      if (s.completedAt > 0) out.secondsFromFirstSideToSecondSide = seconds(s.completedAt - s.firstSideAt);
     }
     out.countsTowardVolume = s.countForVolume !== false;
     out.countsTowardRecords = s.countForPR !== false;
@@ -117,7 +117,7 @@ function build(w){
   function exerciseRecord(ex, n){
     const def = context.exerciseById(context.canonicalExerciseId(ex.exerciseId)) || {};
     const timed = ex.unit === 'time', conflict = context.orderConflict(w, ex, w.finishedAt || Date.now());
-    const times = completedTimes(ex), rest = context.restOverride(ex), side = context.sideRestOf(ex);
+    const times = completedTimes(ex), rest = context.restOverride(ex);
     const planned = { sets:ex.plannedSets != null ? ex.plannedSets : null };
     if (ex.targetRepsMin != null) planned[timed ? 'secondsMin' : 'repsMin'] = ex.targetRepsMin;
     if (ex.targetRepsMax != null) planned[timed ? 'secondsMax' : 'repsMax'] = ex.targetRepsMax;
@@ -132,7 +132,7 @@ function build(w){
       loadCounting:context.LOAD_MODE_TEXT[ex.loadMode] || null, implements:context.implementCountOf(ex),
       equipmentKey:ex.equipmentKey || null, setupNotes:def.notes || ex.notes || null,
       restBetweenSetsSeconds:rest != null ? rest : settings.defaultRest, restBetweenSetsIsExerciseOwn:rest != null,
-      oneSideAtATime:side != null, restBetweenSidesSeconds:side,
+      unilateral:context.isUnilateral(ex),
       straightSetsOnly:def.straightSetsOnly === true,
       skipped:!!ex.skipped, planned,
       eitherOfPairedWith:ex.eitherOf ? w.exercises.filter(o => o !== ex && o.eitherOf === ex.eitherOf).map(o => o.name) : [],

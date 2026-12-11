@@ -116,6 +116,14 @@ const LiftlogSettings = (() => {
               (s.vibrate ? ' checked' : '') + (navigator.vibrate ? '' : ' disabled') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
         '</div>' +
+        '<div class="setting-block">' +
+          '<h3>Unilateral exercises</h3><p class="desc">Exercises marked “Unilateral exercise” in Exercises log each set in two taps, one per side. ' +
+            'This side comes first in every set; the exercise’s name shows the side to do next.</p>' +
+          '<div class="radio-row" role="radiogroup" aria-label="Unilateral exercises start on">' +
+            [['left','Left side first'], ['right','Right side first']].map(([v,label]) =>
+              '<label class="radio-pill"><input type="radio" name="unilateral-start" value="' + v + '" data-change="unilateral-start"' + (s.unilateralStart === v ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +
+          '</div>' +
+        '</div>' +
         warmupSettingsHTML() +
         '<div class="setting-block">' +
           '<h3>Appearance</h3><p class="desc">Theme follows your system by default. Color themes apply instantly and are remembered on this device.</p>' +

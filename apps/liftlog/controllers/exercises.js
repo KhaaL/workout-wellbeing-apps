@@ -28,7 +28,7 @@ function saveNewExercise(form){
     instructions: String(form.instructions || '').trimEnd(),
     url,
     ...(context.normalizeRestSeconds(form.restSeconds) != null ? { restSeconds:context.normalizeRestSeconds(form.restSeconds) } : {}),
-    ...(context.normalizeRestSeconds(form.sideRestSeconds) != null ? { sideRestSeconds:context.normalizeRestSeconds(form.sideRestSeconds) } : {})
+    ...(form.unilateral === true ? { unilateral:true } : {})
   });
   context.ui.showExerciseForm = false; context.ui.exerciseFormError = '';
   context.save(); context.render();
@@ -83,7 +83,7 @@ function saveExerciseDraft(){
                     ...(d.straightSetsOnly === true ? { straightSetsOnly:true } : {}),
                     archived:!!d.archived, notes:d.notes.trim(), instructions:String(d.instructions || '').trimEnd(), url,
                     ...(context.normalizeRestSeconds(d.restSeconds) != null ? { restSeconds:context.normalizeRestSeconds(d.restSeconds) } : {}),
-                    ...(context.normalizeRestSeconds(d.sideRestSeconds) != null ? { sideRestSeconds:context.normalizeRestSeconds(d.sideRestSeconds) } : {}) };
+                    ...(d.unilateral === true ? { unilateral:true } : {}) };
   const broken = context.linksBrokenBy(d.id, updated);
   if (!broken.length) return applyExerciseDraft(updated, badUrl ? ['the link was not a valid web address'] : []);
   return confirmHistorySplit(previous, updated, broken).then(choice => {

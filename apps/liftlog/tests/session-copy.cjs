@@ -5,7 +5,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 const def = (id, name, extra) => ({ id, name, category:'Other', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily:'other', archived:false, notes:'', url:'', ...extra });
 const lib = [
   def('db-press', 'Dumbbell Press', { category:'Push', movementFamily:'horizontal_push', notes:'Bench at notch 3', restSeconds:120 }),
-  def('bss', 'Split Squat', { category:'Legs', movementFamily:'squat', sideRestSeconds:45 }),
+  def('bss', 'Split Squat', { category:'Legs', movementFamily:'squat', unilateral:true }),
   def('row', 'Seated Row', { category:'Pull', movementFamily:'horizontal_pull' }),
   def('dip', 'Dip', { unit:'bw', loadMode:'bodyweight_added', movementFamily:'vertical_push' }),
   def('plank', 'Plank', { unit:'time', loadMode:'duration', movementFamily:'core' })
@@ -26,7 +26,7 @@ const session = { id:'w-now', routineId:'r', routineName:'Upper', startedAt:T, f
       set('r1', { weight:50, reps:13, completedAt:m(7) }), set('r2', { weight:50, reps:12, completedAt:m(11) })] },
     { exerciseId:'bss', name:'Split Squat', category:'Legs', unit:'kg', loadMode:'total', movementFamily:'squat', targetRepsMin:8, targetRepsMax:10,
       excludeFromProgression:{ reason:'injury', note:'Knee' }, sets:[
-      set('b1', { weight:30, reps:8, leftDoneAt:m(14), completedAt:m(15) })] },
+      set('b1', { weight:30, reps:8, firstSide:'left', firstSideAt:m(14), completedAt:m(15) })] },
     { exerciseId:'dip', name:'Dip', category:'Push', unit:'bw', loadMode:'bodyweight_added', movementFamily:'vertical_push', sets:[
       set('d1', { unit:'bw', weight:null, addedWeight:10, addedWeightUnit:'kg', reps:6, completedAt:m(20) })] },
     { exerciseId:'plank', name:'Plank', category:'Core', unit:'time', loadMode:'duration', movementFamily:'core', targetRepsMin:45, targetRepsMax:60, sets:[
@@ -83,8 +83,9 @@ const session = { id:'w-now', routineId:'r', routineName:'Upper', startedAt:T, f
 
     /* 4. One side at a time, bodyweight and timed work, and an exclusion. */
     const bss = data.exercises[2];
-    assert.equal(bss.oneSideAtATime, true); assert.equal(bss.restBetweenSidesSeconds, 45);
-    assert.equal(bss.sets[0].leftSideLoggedAt, '2026-03-02T17:14:00+01:00'); assert.equal(bss.sets[0].secondsFromLeftSideToRightSide, 60);
+    assert.equal(bss.unilateral, true); assert.equal(press.unilateral, false);
+    assert.equal(bss.sets[0].firstSide, 'left'); assert.equal(bss.sets[0].firstSideLoggedAt, '2026-03-02T17:14:00+01:00');
+    assert.equal(bss.sets[0].secondsFromFirstSideToSecondSide, 60);
     assert.deepEqual(bss.leftOutOfProgression, { reason:'Injury', note:'Knee' }); assert.equal(bss.progressionAsOfThisSession, null);
     const dip = data.exercises[3].sets[0];
     assert.equal(dip.addedLoadKg, 10); assert.equal(dip.bodyweightPlusAddedLoadKg, 90); assert.equal(dip.estimatedOneRepMaxKg, 108);
