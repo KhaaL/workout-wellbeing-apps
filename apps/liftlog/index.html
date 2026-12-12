@@ -6488,15 +6488,15 @@ const DETAIL_SHEETS = {
     view:'today', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
     title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to this workout and every routine',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
-    actions:() => saveIconBtn('Save', 'type="submit" form="ex-edit-form"') +
-      '<button type="button" class="btn" data-action="detail-close">Cancel</button>'
+    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
+      saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
   },
   exerciseEditLib:{
     view:'exercises', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
     title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to every routine and to future workouts',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
-    actions:() => saveIconBtn('Save', 'type="submit" form="ex-edit-form"') +
-      '<button type="button" class="btn" data-action="detail-close">Cancel</button>'
+    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
+      saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
   },
   /* A logged session's editor: Edit session in its sheet swaps that sheet for
      this one, and Save or Cancel swaps it back. */
