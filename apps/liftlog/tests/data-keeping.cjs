@@ -2,7 +2,7 @@
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
-const API = `{ navigate, render, startRoutine, setUnit, exSessions, clearStatsCache, recentChanges, flushSave, localStore,
+const API = `{ navigate, render, startRoutine, openWorkoutEditor, setUnit, exSessions, clearStatsCache, recentChanges, flushSave, localStore,
   get ui(){return ui}, get state(){return state} }`;
 
 (async () => {
@@ -57,13 +57,15 @@ const API = `{ navigate, render, startRoutine, setUnit, exSessions, clearStatsCa
     assert.equal(best.length, 3, 'all three sessions stay on the chart');
     assert.equal(Math.max(...best), best[1], 'the 12-rep session stays the best');
 
-    /* 4. Removing an exercise from a finished session offers Undo. */
+    /* 4. Removing an exercise from a finished session waits for Save, which offers Undo. */
     await a.evaluate(() => { const t = window.testAPI; t.state.workouts = t.state.workouts.slice(0, 1); t.state.workouts[0].exercises.push(
       { ...t.state.workouts[0].exercises[0], exerciseId:'other', name:'Dip', sets:[{ id:'d1', weight:null, reps:9, completed:true, completedAt:Date.now(), unit:'bw' }] });
-      t.flushSave(); t.navigate('history'); t.ui.editWorkoutId = t.state.workouts[0].id; t.render(); });
+      t.flushSave(); t.navigate('history'); t.openWorkoutEditor(t.state.workouts[0].id); });
     const names = () => a.evaluate(() => window.testAPI.state.workouts[0].exercises.map(e => e.name).join(','));
     await a.locator('[data-action="hex-del"]').last().click();
     await a.getByRole('button', { name:'Remove', exact:true }).click();
+    assert.equal(await names(), 'Pull-up,Dip', 'History is unchanged until Save');
+    await a.getByRole('button', { name:'Save session', exact:true }).click();
     assert.equal(await names(), 'Pull-up');
     await a.locator('#toast-region button', { hasText:'Undo' }).click();
     assert.equal(await names(), 'Pull-up,Dip', 'Undo puts the exercise and its sets back');
