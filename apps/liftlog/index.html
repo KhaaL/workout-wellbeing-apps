@@ -406,6 +406,15 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
 /* One side at a time: the box carries the side the next tap logs. */
 .set-done-btn.is-half{ border-color:var(--accent); color:var(--accent); }
+/* The value picker under a set: a caption, up to 7 values and "…" for typing. */
+.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center; padding:0 0 var(--sp-2); }
+/* Under the current set it shares the row's tint, so the two read as one set. */
+.set-row.is-current:has(+ .value-picker){ border-bottom-left-radius:0; border-bottom-right-radius:0; }
+.set-row.is-current + .value-picker{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:0 0 var(--radius) var(--radius); }
+.vp-cap{ font-size:var(--fs-xs); color:var(--muted); padding-right:4px; }
+.vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; }
+.vp-btn.is-target{ border-color:var(--accent); }
+.vp-btn[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .ex-side{ color:var(--accent); font-weight:650; }
 .numeric-editor .editor-pair{ display:grid; grid-template-columns:1fr 1fr; gap:var(--sp-2); }
 .numeric-editor hr{ width:100%; border:0; border-top:1px solid var(--border); margin:var(--sp-1) 0; }
@@ -5893,8 +5902,12 @@ function setMetric(ex){
    editor still gets every field. Below 640px the per-row captions are hidden
    (the head row already names the columns), so every input carries its own
    aria-label. */
-function setFieldsHTML(ex, s, n, metric = setMetric(ex)){
+function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   const wLabel = exerciseLoadLabel(ex), bodyweight = ex.unit === 'bw';
+  /* In the set row, the count and effort fields open the value picker
+     instead of the phone keyboard; "…" in the picker brings the keyboard
+     back. A hardware keyboard types as before. */
+  const pick = field => opts.picker ? 'inputmode="none" data-action="pick-open" data-field-pick="' + field + '" ' : '';
   const repsLabel = ex.unit === 'time' ? 'sec' : 'reps';
   let html = '';
   if (ex.unit !== 'time'){
@@ -5913,7 +5926,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex)){
   const target = setTarget(ex, s), hasTarget = target.targetRepsMin != null;
   const range = repRangeState(ex, s);
   html += '<label class="field"><span class="cap">' + esc(repsLabel) + '</span>' +
-    '<input id="sr-' + esc(s.id) + '" type="number" inputmode="numeric" min="0" step="1" ' +
+    '<input id="sr-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(timedField ? 'durationSeconds' : 'reps') : 'inputmode="numeric" ') + 'min="0" step="1" ' +
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
     'data-bind="set" data-change="set-reps" data-id="' + esc(s.id) + '" data-field="' + (timedField ? 'durationSeconds' : 'reps') + '" ' +
@@ -5921,12 +5934,92 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex)){
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
     html += '<label class="field"><span class="cap">' + metric.label + '</span>' +
-      '<input type="number" inputmode="decimal" min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
+      '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
       'aria-label="Set ' + n + ' ' + metric.label + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
       'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null ? target.targetRir : '–') + '"></label>';
   }
   return html;
+}
+/* ---------- value picker ----------
+   Count and effort are picked from a row of buttons under the set, so a set
+   is logged without the phone keyboard: "10, 2, Done" is 3 taps. The row
+   opens under the first open set at its count; picking a count moves on to
+   effort (when tracked), and picking effort closes it. Tapping a count or
+   effort field opens it for that field. "…" types instead. */
+const PICKER_MAX = 7;
+const countField = ex => ex.unit === 'time' ? 'durationSeconds' : 'reps';
+/* Which set and field the picker shows: the one chosen by hand while that
+   set is still open, else the first open set's count. */
+function activePicker(ex){
+  const vp = ui.valuePicker, open = ex.sets.find(x => !x.completed);
+  if (vp && ex.sets.some(x => x.id === vp.setId && !x.completed)) return vp;
+  return open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
+}
+/* The values worth one tap: the target range widened by two steps each way,
+   at most 7, trimmed from the top first. Without a target (warm-ups, free
+   sets) it centres on the set's own figure. */
+function pickerValues(ex, s, field){
+  if (field === 'rir') return [0, 1, 2, 3, 4, 5];
+  if (field === 'rpe') return [7, 7.5, 8, 8.5, 9, 9.5, 10];
+  const timed = field === 'durationSeconds', t = setTarget(ex, s);
+  let lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
+  if (isWarmup(s) || lo == null){
+    const own = toNum(timed ? setDuration(s) : s.reps);
+    lo = hi = own != null ? own : timed ? 30 : 8;
+  }
+  if (hi == null || hi < lo) hi = lo;
+  const step = timed ? (hi > 60 ? 15 : 5) : 1;
+  const out = [];
+  for (let v = Math.max(step, lo - 2 * step); v <= hi + 2 * step; v += step) out.push(v);
+  for (let end = true; out.length > PICKER_MAX; end = !end) end ? out.pop() : out.shift();
+  return out;
+}
+function valuePickerHTML(ex, s, n, field, metric){
+  const effort = field === 'rir' || field === 'rpe';
+  const cap = effort ? metric.label : field === 'durationSeconds' ? 'sec' : 'reps';
+  const t = setTarget(ex, s), lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
+  const now = toNum(field === 'durationSeconds' ? setDuration(s) : s[field]);
+  const inTarget = v => effort ? field === 'rir' && t.targetRir != null && v === t.targetRir
+    : !isWarmup(s) && lo != null && v >= lo && v <= (hi != null ? hi : lo);
+  const values = pickerValues(ex, s, field);
+  return '<div class="value-picker" role="group" aria-label="Set ' + n + ' ' + esc(cap) + '">' +
+    '<span class="vp-cap" aria-hidden="true">' + esc(cap) + '</span>' +
+    values.map(v => '<button type="button" class="btn vp-btn' + (inTarget(v) ? ' is-target' : '') + '" data-action="pick-value" data-id="' + esc(s.id) + '" ' +
+      'data-field="' + field + '" data-value="' + v + '" aria-pressed="' + (now === v) + '" ' +
+      'aria-label="' + esc(effort ? cap + ' ' + fmtNum(v) : fmtNum(v) + ' ' + cap) + '">' + fmtNum(v) + '</button>').join('') +
+    '<button type="button" class="btn vp-btn vp-type" data-action="pick-type" data-id="' + esc(s.id) + '" data-field="' + field + '" ' +
+      'aria-label="Type set ' + n + ' ' + esc(cap) + '" title="Type a value">…</button>' +
+  '</div>';
+}
+function openPicker(setId, field){
+  const ex = currentExercise(); if (!ex) return;
+  const cur = activePicker(ex);
+  if (cur.setId === setId && cur.field === field) return;
+  ui.valuePicker = { setId, field };
+  ui.focus = (field === 'reps' || field === 'durationSeconds' ? 'sr-' : 'se-') + setId;
+  render();
+}
+/* A picked value is written like a typed one; then the picker moves on to
+   effort, or closes, and Done has the focus. */
+function pickValue(setId, field, value){
+  if (workoutHandoff.held()) return;
+  const ex = currentExercise(); if (!ex) return;
+  const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
+  if (field === countField(ex)) setReps(setId, normalizeSetNumber(field, value));
+  else { s[field] = normalizeSetNumber(field, value); save({changed:['activeWorkout']}); }
+  const metric = setMetric(ex);
+  ui.valuePicker = { setId, field:field === countField(ex) && metric ? metric.field : null };
+  ui.focus = 'sd-' + setId;
+  render();
+  announce('Set ' + (ex.sets.indexOf(s) + 1) + ': ' + (field === 'rir' || field === 'rpe' ? field.toUpperCase() + ' ' + fmtNum(value) : fmtNum(value) + ' ' + (field === 'reps' ? 'reps' : 'seconds')) + '.');
+}
+/* "…": the field takes the phone keyboard for this edit. */
+function typePickerValue(setId, field){
+  const input = document.getElementById((field === 'reps' || field === 'durationSeconds' ? 'sr-' : 'se-') + setId);
+  if (!input) return;
+  input.inputMode = field === 'reps' ? 'numeric' : 'decimal';
+  input.blur(); input.focus(); input.select();
 }
 /* A logged set is a record to read, so it is one line of text: role letter,
    load × count, effort. The line opens the set editor, which holds every field and
@@ -6002,6 +6095,7 @@ function htmlCurrentExercise(w, ex){
 
   const currentIdx = ex.sets.findIndex(s => !s.completed);
   const metric = setMetric(ex);
+  const picker = activePicker(ex);
   const cols = 'sets' + (metric ? '' : ' no-rpe') + (showWeight ? '' : ' no-weight');
 
   let setsHTML =
@@ -6033,7 +6127,7 @@ function htmlCurrentExercise(w, ex){
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
         (setRoleMarkHTML(s) || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
-      '</span>' + setFieldsHTML(ex, s, n, metric);
+      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
@@ -6042,6 +6136,7 @@ function htmlCurrentExercise(w, ex){
     setsHTML += '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + esc(s.id) + '" ' +
       'aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button>';
     setsHTML += '</div>';
+    if (s.id === picker.setId && picker.field) setsHTML += valuePickerHTML(ex, s, n, picker.field, metric);
   });
 
   return '<div class="pad ex-body" id="ex-panel-top" tabindex="-1">' +
@@ -8010,6 +8105,9 @@ const actions = {
   'add-exercise-open'(){ openAddExerciseDialog(); },
 
   'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
+  'pick-open'(d){ openPicker(d.id, d.fieldPick); },
+  'pick-value'(d){ pickValue(d.id, d.field, Number(d.value)); },
+  'pick-type'(d){ typePickerValue(d.id, d.field); },
   'toggle-warmup'(d, el){ toggleWarmup(d.id, el && el.id); },
   'add-set'(){ addSet(); },
   'swap-exercise'(){ openSwapDialog(); },
@@ -8643,7 +8741,7 @@ document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  if(workoutHandoff.held()&&['toggle-set','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','delete-set','remove-workout-exercise','toggle-warmup','add-workout-exercise','swap-exercise','add-warmups','exercise-menu'].includes(el.dataset.action)){toast('Workout held for handoff');return;}
+  if(workoutHandoff.held()&&['toggle-set','pick-value','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','delete-set','remove-workout-exercise','toggle-warmup','add-workout-exercise','swap-exercise','add-warmups','exercise-menu'].includes(el.dataset.action)){toast('Workout held for handoff');return;}
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset, el, e);
 });
