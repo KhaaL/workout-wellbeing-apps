@@ -23,7 +23,7 @@
     "test:checkin-browser": "npm run build && node tests/checkin-browser.cjs"
   },
   "devDependencies": {
-    "eslint": "10.12.0",
+    "eslint": "10.16.0",
     "globals": "17.13.0",
     "playwright": "1.63.0"
   },
