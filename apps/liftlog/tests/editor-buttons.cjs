@@ -36,6 +36,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#hedit .ov-tool .ov-tool-title').textContent(), 'Progression');
     assert.equal(await page.locator('#hedit [data-action="exclude-all"]').textContent(), 'Exclude all…');
     await saveSession.click();
+    await page.getByRole('dialog', { name:'Push' }).waitFor();   /* Save returns to the session sheet */
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !window.testAPI.ui.detail);   /* set by the sheet's close event */
 
     /* 3. The routine editor saves with the floppy disk and adds through the picker dialog. */
     await page.evaluate(() => { window.testAPI.navigate('today'); window.testAPI.openDetail('routine', 'r'); });

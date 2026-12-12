@@ -44,11 +44,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('#hmore-s1').click();
     const menu = page.getByRole('dialog', { name:'Set 1' });
     await menu.getByRole('button', { name:'Mark as warm-up' }).click();
-    await page.waitForFunction(() => window.testAPI.state.workouts[0].exercises[0].sets[0].countForVolume === false);
+    await page.waitForFunction(() => window.testAPI.ui.workoutDraft.exercises[0].sets[0].countForVolume === false);
     assert.equal(await page.locator('.hset-row:not(.hset-head) .set-mark').first().textContent(), 'W');
     await page.locator('#hmore-s2').click();
     await page.getByRole('dialog', { name:'Set 2' }).getByRole('button', { name:/^Delete set 2/ }).click();
-    await page.waitForFunction(() => window.testAPI.state.workouts[0].exercises[0].sets.length === 1);
+    await page.waitForFunction(() => window.testAPI.ui.workoutDraft.exercises[0].sets.length === 1);
+    await page.getByRole('button', { name:'Save session', exact:true }).click();
+    assert.deepEqual(await page.evaluate(() => window.testAPI.state.workouts[0].exercises[0].sets.map(s => [s.id, s.countForVolume !== false])), [['s1', false]],
+      'Save keeps the warm-up and the deletion');
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);

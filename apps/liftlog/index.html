@@ -442,9 +442,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .sets-foot .next-up{ margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* history session editor */
-.hedit{ border:1px solid var(--border-strong); }
-.hedit-bar{ display:flex; align-items:center; gap:var(--sp-3); margin-bottom:var(--sp-4); }
-.hedit-hint{ flex:1; text-align:right; }
 .hedit-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:var(--sp-3); }
 .hedit-ex{ border:1px solid var(--border); border-radius:var(--radius); padding:var(--sp-3); margin-top:var(--sp-3); }
 .hedit-ex-head{ display:flex; gap:var(--sp-3); align-items:flex-end; flex-wrap:wrap; }
@@ -2715,6 +2712,7 @@ function freshUI(){
     progressionAnalysisOpen:false,
     importSummary:null,         /* last history import result; survives navigation until dismissed */
     editWorkoutId:null,         /* history session currently being edited */
+    workoutDraft:null,          /* its copy: edits land here, and only Save writes it to History */
     focus:null,                 /* element id to focus after render */
     remoteBusy:false,           /* a remote backup/restore/test request is in flight */
     remoteStatus:'idle',        /* checking | pending | synced | error */
@@ -2746,7 +2744,7 @@ function navigate(view, detail){
     ui.routineDraft = null; ui.routineError = '';
     ui.exerciseDraft = null; ui.showExerciseForm = false; ui.exerciseFormError = '';
     ui.mergeExerciseId = null; ui.mergeExerciseError = '';
-    ui.editWorkoutId = null;
+    ui.editWorkoutId = null; ui.workoutDraft = null;
     ui.detail = null;
     if (view !== 'history') ui.historyLinksOpen = false;
     ui.view = view;
@@ -4425,7 +4423,7 @@ async function deleteFinishedWorkout(id){
   if(!flushSave())return;
   const candidate=WorkoutStorage.copy(state);candidate.workouts=candidate.workouts.filter(w=>w.id!==id);candidate.settings.lastModifiedAt=Math.max(Date.now(),state.settings.lastModifiedAt+1);
   try{recentChanges.protect({target:{kind:'workout',id},before,after:null,label:'Deleted session',deleted:true},()=>localStore.commit(candidate));}catch(error){toast(error.message);return;}
-  scheduleRemoteBackup();ui.detail=null;ui.editWorkoutId=null;render();
+  scheduleRemoteBackup();ui.detail=null;ui.editWorkoutId=null;ui.workoutDraft=null;render();
 }
 
 function renderHandoffTools(){WorkoutStorage.renderHandoff($('#handoff-tools'),workoutHandoff,(raw,name)=>downloadBlob(new Blob([raw],{type:'application/json'}),name),toast,{heading:false,fileButton:true});}
@@ -5467,6 +5465,13 @@ function wireSheets(){
   const overview = $('#overview-dlg'), detail = $('#detail-dlg');
   if (overview) wireSheet(overview, () => ui.overviewOpen, closeOverview);
   if (detail) wireSheet(detail, () => !!ui.detail, closeDetail);
+  /* Esc and the back gesture on a session editor with changes: the sheet
+     stays open under the question. A dialog opened while Esc is closing this
+     one would be closed by the same key press. */
+  if (detail) detail.addEventListener('cancel', e => {
+    const d = ui.detail;
+    if (d && d.kind === 'workoutEdit' && workoutDraftDirty()){ e.preventDefault(); cancelWorkoutEdit(d.id); }
+  });
 }
 function closeOverview(){
   ui.overviewOpen = false;
@@ -6493,6 +6498,15 @@ const DETAIL_SHEETS = {
     actions:() => saveIconBtn('Save', 'type="submit" form="ex-edit-form"') +
       '<button type="button" class="btn" data-action="detail-close">Cancel</button>'
   },
+  /* A logged session's editor: Edit session in its sheet swaps that sheet for
+     this one, and Save or Cancel swaps it back. */
+  workoutEdit:{
+    view:'history', noun:'editor', find:id => { const w = editingWorkout(); return w && w.id === id ? w : null; },
+    title:() => 'Edit session', sub:w => w.routineName + ' \u00b7 ' + fmtDate(w.startedAt),
+    body:w => '<div class="detail-section">' + htmlWorkoutEditor(w) + '</div>',
+    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
+      saveIconBtn('Save session', 'type="button" data-action="history-edit-done"')
+  },
   workout:{
     view:'history', noun:'session', find:id => state.workouts.find(w => w.id === id),
     title:w => w.routineName, sub:w => fmtDate(w.startedAt) + ' · ' + relDays(w.startedAt),
@@ -6520,6 +6534,7 @@ function openDetail(kind, id){
 }
 function closeDetail(){
   const d = ui.detail;
+  if (d && d.kind === 'workoutEdit'){ cancelWorkoutEdit(d.id); return; }
   ui.detail = null;
   if (d && d.kind === 'workout') ui.historyHighlight = null;
   if (d) ui.focus = detailRowId(d.kind, d.id);
@@ -6967,7 +6982,48 @@ function toLocalInput(ts){
   const p = n => String(n).padStart(2,'0');
   return d.getFullYear() + '-' + p(d.getMonth()+1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
 }
-const editingWorkout = () => state.workouts.find(w => w.id === ui.editWorkoutId) || null;
+/* The session being edited is a copy: every History editor handler writes to
+   it, Save puts it in History as one change (Undo brings the old one back),
+   and Cancel drops it. */
+const editingWorkout = () => ui.workoutDraft && ui.workoutDraft.id === ui.editWorkoutId ? ui.workoutDraft : null;
+const workoutDraftDirty = () => {
+  const w = editingWorkout();
+  return !!w && JSON.stringify(w) !== JSON.stringify(state.workouts.find(x => x.id === w.id));
+};
+function openWorkoutEditor(id){
+  const w = state.workouts.find(x => x.id === id); if (!w) return;
+  ui.editWorkoutId = id; ui.workoutDraft = WorkoutStorage.copy(w);
+  openDetail('workoutEdit', id);
+}
+/* Editing ends back on the session's own sheet, where it started. */
+function endWorkoutEdit(id){
+  ui.editWorkoutId = null; ui.workoutDraft = null;
+  ui.detail = state.workouts.some(w => w.id === id) ? { kind:'workout', id } : null;
+  ui.focus = ui.detail ? 'detail-title' : 'history-search';
+  render();
+}
+function saveWorkoutDraft(){
+  const draft = editingWorkout(); if (!draft) return;
+  const i = state.workouts.findIndex(w => w.id === draft.id);
+  if (i === -1){ endWorkoutEdit(draft.id); toast('This session is no longer in History. Nothing saved.'); return; }
+  if (!workoutDraftDirty()){ endWorkoutEdit(draft.id); return; }
+  const target = { kind:'workout', id:draft.id }, before = WorkoutStorage.copy(state.workouts[i]);
+  state.workouts[i] = draft;
+  sortWorkouts();                                  /* a new start time can reorder History */
+  const entry = flushSave() ? recentChanges.record({ target, before, after:WorkoutStorage.copy(draft), label:'Edited session' }) : null;
+  endWorkoutEdit(draft.id);
+  toast('Session updated', entry ? { label:'Undo', run:() => {
+    try { recentChanges.undo(entry.id); toast('Change restored.'); } catch (error){ toast(error.message); }
+  } } : undefined);
+}
+/* Cancel, Esc, the scrim and the back gesture all end here. Unsaved changes
+   are asked about first; keeping them reopens the editor as it was. */
+function cancelWorkoutEdit(id){
+  if (!workoutDraftDirty()){ endWorkoutEdit(id); return; }
+  ui.detail = { kind:'workoutEdit', id };
+  confirmDlg('Discard changes to this session?', 'History keeps the session as it was before you opened the editor.', 'Discard', true)
+    .then(ok => { if (ok) endWorkoutEdit(id); else { ui.detail = { kind:'workoutEdit', id }; render(); } });
+}
 function findHEx(d){ const w = editingWorkout(); return w ? (w.exercises[Number(d.idx)] || null) : null; }
 function findHSet(d){ const ex = findHEx(d); return ex ? (ex.sets.find(s => s.id === d.sid) || null) : null; }
 
@@ -7130,9 +7186,6 @@ function viewHistoryContent(){
         '<span class="hist-cell hide-m"><b>' + fmtNum(vol) + '</b> ' + unitLabel() + '</span>' +
         '<span class="muted self-end">' + IC.chev + '</span>' +
       '</button>';
-    /* Looking is the sheet's job; a session being edited opens here, under
-       its row, as a routine or an exercise opens its editor in the page. */
-    if (ui.editWorkoutId === w.id) html += htmlWorkoutEditor(w);
     html += '</div>';
   });
   html += '</div>';
@@ -7197,12 +7250,10 @@ function htmlWorkoutDetail(w){
   html += '</div>';
   return html;
 }
-/* Inline editor for a logged session: edits save to localStorage as you type. */
+/* The body of the session editor sheet. It edits the draft (editingWorkout);
+   the sheet's footer holds Cancel and Save. */
 function htmlWorkoutEditor(w){
-  let html = '<div class="hist-detail hedit" id="hedit" tabindex="-1" role="group" aria-label="Edit session">' +
-    '<div class="hedit-bar"><strong>Edit session</strong>' +
-      '<span class="hedit-hint muted xs">Changes save as you type</span>' +
-      saveIconBtn('Save session', 'type="button" data-action="history-edit-done"') + '</div>' +
+  let html = '<div class="hedit" id="hedit" tabindex="-1" role="group" aria-label="Edit session">' +
     '<div class="hedit-grid">' +
       '<label class="field"><span class="cap">Session name</span>' +
         '<input type="text" data-bind="hwo" data-field="routineName" value="' + esc(w.routineName) + '"></label>' +
@@ -8303,9 +8354,9 @@ const actions = {
   'history-delete'(d){deleteFinishedWorkout(d.id);},
   'history-copy'(d){ sessionCopy().copySession(d.id); },
   'history-edit'(d){
-    if (state.workouts.some(w => w.id === d.id)) editFromDetail(() => { ui.editWorkoutId = d.id; }, 'hedit');
+    openWorkoutEditor(d.id);
   },
-  'history-edit-done'(){ ui.editWorkoutId = null; save(); render(); toast('Session updated'); },
+  'history-edit-done'(){ saveWorkoutDraft(); },
   'history-links-open'(){ openHistoryLinks(); },
   'history-links-close'(){ ui.historyLinksOpen = false; render(); },
   'history-links-dismiss'(){
@@ -8334,12 +8385,12 @@ const actions = {
   'hset-toggle'(d){
     const s = findHSet(d); if (!s) return;
     s.completed = !s.completed; s.completedAt = s.completed ? Date.now() : 0;
-    save(); render();
+    render();
   },
   'hset-warmup'(d){
     const s = findHSet(d); if (!s) return;
     setWarmup(s, !isWarmup(s));
-    save(); render();
+    render();
   },
   /* The rarer changes to a logged set, as in the workout's set editor. */
   'hset-menu'(d){
@@ -8362,8 +8413,11 @@ const actions = {
   },
   'hset-del'(d){
     const ex = findHEx(d); if (!ex) return;
-    const set=ex.sets.find(s=>s.id===d.sid);if(!set)return;
-    if(deleteRecoverableSet(editingWorkout(),ex,set))render();
+    const i = ex.sets.findIndex(s => s.id === d.sid); if (i === -1) return;
+    ex.sets.splice(i, 1);
+    const near = ex.sets[Math.min(i, ex.sets.length - 1)];
+    ui.focus = near ? 'hmore-' + near.id : 'hedit';
+    render(); toast('Set ' + (i + 1) + ' removed. Cancel brings it back.');
   },
   'hset-add'(d){
     const ex = findHEx(d); if (!ex) return;
@@ -8375,7 +8429,7 @@ const actions = {
       /* the load carries over; the count and effort are each set's own */
       reps:null, durationSeconds:null, rpe:null, rir:null,
       completed:false, completedAt:0, unit: ex.unit || 'kg' };
-    ex.sets.push(ns); save();
+    ex.sets.push(ns);
     ui.focus = 'hw-' + ns.id; render();
   },
   'hex-del'(d){
@@ -8384,16 +8438,10 @@ const actions = {
     confirmDlg('Remove exercise from this session?',
       '\u201C' + ex.name + '\u201D and its logged sets will be removed from this session only.', 'Remove', true)
       .then(ok => {
-        if (!ok || w.exercises[Number(d.idx)] !== ex) return;
-        /* The session before the removal goes to Recent changes, so the toast
-           can offer Undo as deleting a single set does. */
-        const target = {kind:'workout', id:w.id}, before = WorkoutStorage.copy(w);
+        if (!ok || editingWorkout() !== w || w.exercises[Number(d.idx)] !== ex) return;
         w.exercises.splice(Number(d.idx), 1);
-        const entry = flushSave() ? recentChanges.record({target, before, after:WorkoutStorage.copy(w), label:'Removed ' + ex.name}) : null;
-        render();
-        toast('Exercise removed', entry ? {label:'Undo', run:() => {
-          try { recentChanges.undo(entry.id); toast('Change restored.'); } catch (error){ toast(error.message); }
-        }} : undefined);
+        ui.focus = 'hedit'; render();
+        toast(ex.name + ' removed. Cancel brings it back.');
       });
   },
 
@@ -8797,25 +8845,23 @@ const binders = {
     it[t.dataset.field] = optional ? toNum(t.value) : (toNum(t.value) || 0);
   },
   edraft(t){ if (ui.exerciseDraft) ui.exerciseDraft[t.dataset.field] = t.type === 'checkbox' ? t.checked : t.value; },
-  hwo(t){ const w = editingWorkout(); if (w){ w[t.dataset.field] = t.value; save(); } },
-  hex(t){ const ex = findHEx(t.dataset); if (ex){ ex[t.dataset.field] = t.value; save(); } },
-  hset(t){ const s = findHSet(t.dataset); if (s){ s[t.dataset.field] = normalizeSetNumber(t.dataset.field, t.value); save(); } },
+  /* the session editor's fields write to its draft; Save stores it */
+  hwo(t){ const w = editingWorkout(); if (w) w[t.dataset.field] = t.value; },
+  hex(t){ const ex = findHEx(t.dataset); if (ex) ex[t.dataset.field] = t.value; },
+  hset(t){ const s = findHSet(t.dataset); if (s) s[t.dataset.field] = normalizeSetNumber(t.dataset.field, t.value); },
   exfilter(t){ ui.exerciseFilter = t.value; ui.focus = 'ex-search'; render(); },
   'history-search'(t){ ui.historyQuery = t.value; ui.focus = 'history-search'; render(); },
   'history-link-filter'(t){ ui.historyLinkFilter = t.value; ui.focus = 'history-link-filter'; render(); }
 };
-for(const key of ['set','hset','hwo','hex']){
-  const original=binders[key];if(!original)continue;
-  binders[key]=t=>{
-    const w=key==='set'?state.activeWorkout:editingWorkout();if(!w)return original(t);
-    const ex=key==='set'?currentExercise():key==='hset'?findHEx(t.dataset):null;
-    const set=ex?.sets.find(s=>s.id===(t.dataset.sid||t.dataset.id));
-    const target=set?setUndoTarget(w,ex,set):{kind:'workout',id:w.id};
-    return trackChange(target,set?'Edited set':'Edited session',()=>original(t),true);
+/* Live set edits in a workout are each a Recent change. The session
+   editor's are not: its Save records the whole edit as one. */
+{
+  const original=binders.set;
+  binders.set=t=>{
+    const w=state.activeWorkout;if(!w)return original(t);
+    const ex=currentExercise(),set=ex?.sets.find(s=>s.id===t.dataset.id);
+    return trackChange(set?setUndoTarget(w,ex,set):{kind:'workout',id:w.id},set?'Edited set':'Edited session',()=>original(t),true);
   };
-}
-for(const key of ['hset-toggle','hset-warmup']){
-  const original=actions[key];actions[key]=d=>{const w=editingWorkout(),ex=findHEx(d),set=ex?.sets.find(s=>s.id===d.sid);if(!w||!set)return;trackChange(setUndoTarget(w,ex,set),'Edited set',()=>original(d));};
 }
 document.addEventListener('input', e => {
   const t = e.target;
@@ -8895,7 +8941,7 @@ const changeHandlers = {
   'hex-exclude'(t){
     const w = editingWorkout(), ex = w && w.exercises[Number(t.dataset.idx)]; if (!ex) return;
     const keep = ex.excludeFromProgression && ex.excludeFromProgression.note;
-    setExclusion([ex], t.value ? normalizeExclusion({ reason:t.value, note:keep }) : null); save();
+    setExclusion([ex], t.value ? normalizeExclusion({ reason:t.value, note:keep }) : null);
   },
   'workout-time'(t){
     const w = editingWorkout(); if (!w) return;
@@ -8905,8 +8951,7 @@ const changeHandlers = {
     w[field] = ts;
     const adjusted = w.finishedAt != null && w.finishedAt < w.startedAt;
     if (adjusted) w.finishedAt = w.startedAt;
-    sortWorkouts();                                /* a new start time can reorder history */
-    save(); render();
+    render();
     toast(adjusted ? 'Time updated — the end cannot be before the start' :
       (field === 'startedAt' ? 'Start time updated' : 'End time updated'));
   },
@@ -8919,8 +8964,6 @@ const changeHandlers = {
   'import-routines'(t){ withPickedFile(t, importRoutines); },
   'import-history'(t){ withPickedFile(t, importHistory); }
 };
-const changeWorkoutTime=changeHandlers['workout-time'];
-changeHandlers['workout-time']=t=>{const w=editingWorkout();if(w)trackChange({kind:'workout',id:w.id},'Edited session time',()=>changeWorkoutTime(t),true);};
 /* file inputs are reset so re-picking the same file fires change again */
 function withPickedFile(input, fn){
   const file = input.files && input.files[0];

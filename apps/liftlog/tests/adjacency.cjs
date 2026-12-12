@@ -20,7 +20,7 @@ const lib = [
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, exerciseGroup, performedOrder, orderConflict, progressionStatus, loadCueFor,
-      validateBackup, importHistory, historyPayload, openDetail, get timer(){return timer}, get ui(){return ui}, get state(){return state} }`);
+      validateBackup, importHistory, historyPayload, openDetail, openWorkoutEditor, get timer(){return timer}, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(lib => {
@@ -196,9 +196,10 @@ const lib = [
     assert.deepEqual(await sheet.locator('.order-note').allTextContents(),
       ['Same group After Seated Cable Row (back)', 'Not in progression Order conflict']);
     assert.match(await page.locator('.hist-row').first().textContent(), /Not in progression/, 'the History row carries a marker');
-    await page.evaluate(() => { const t = window.testAPI; t.ui.detail = null; t.ui.editWorkoutId = 'nov5'; t.render(); });
+    await page.evaluate(() => window.testAPI.openWorkoutEditor('nov5'));
     const select = page.locator('[data-change="hex-exclude"]').nth(0);
     await select.selectOption('sleep');
+    await page.getByRole('button', { name:'Save session', exact:true }).click();
     assert.deepEqual(await page.evaluate(() => window.testAPI.state.workouts[0].exercises[0].excludeFromProgression), { reason:'sleep' });
 
     /* Data: invalid values are refused in backups; a history file keeps the flag; the library editor sets a group by hand. */

@@ -207,12 +207,14 @@ const fixture = () => ({
     assert.equal(await weight.getAttribute('data-sid'),setId);
     assert.equal(await weight.getAttribute('id'),'hw-'+setId);
     await weight.fill('-5');
-    assert.equal(await page.evaluate(() => window.testAPI.state.workouts[0].exercises[0].sets[0].weight),null);
+    assert.equal(await page.evaluate(() => window.testAPI.ui.workoutDraft.exercises[0].sets[0].weight),null);
     await weight.fill('42');
-    assert.equal(await page.evaluate(() => window.testAPI.state.workouts[0].exercises[0].sets[0].weight),42);
+    assert.equal(await page.evaluate(() => window.testAPI.ui.workoutDraft.exercises[0].sets[0].weight),42);
     const finished=page.getByLabel('Finished');
     await finished.fill('2020-01-01T00:00');
     await finished.press('Tab');
+    await page.getByRole('button',{name:'Save session',exact:true}).click();
+    assert.equal(await page.evaluate(() => window.testAPI.state.workouts[0].exercises[0].sets[0].weight),42);
     assert.equal(await page.evaluate(() => {
       const w=window.testAPI.state.workouts[0]; return w.finishedAt === w.startedAt;
     }),true, 'history editor prevents a negative workout duration');
@@ -234,6 +236,7 @@ const fixture = () => ({
     await page.locator('[data-action="detail-open"][data-kind="workout"]').evaluateAll((els,id)=>els.find(e=>e.dataset.id===id).click(),imported.id);
     await page.locator('[data-action="history-edit"]').click();
     await assertInert();
+    await page.evaluate(() => { window.testAPI.navigate('today'); window.testAPI.navigate('history'); }); // navigating away closes the editor sheet
     await page.evaluate(() => window.testAPI.prepareBackup(window.testAPI.backupPayload()));
     const countBefore=await page.evaluate(()=>window.testAPI.state.workouts.length);
     await page.evaluate(()=>{

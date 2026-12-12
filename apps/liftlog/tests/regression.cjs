@@ -1500,9 +1500,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       (await sessionSheet.innerText()).includes('Felt strong') && await sessionSheet.locator('.hist-ex').count() === 1,
       'a logged session opens in the same sheet with its totals, note and exercises');
     await sessionSheet.getByRole('button', {name:'Edit session'}).click();
-    sheetCheck(!(await sheetState()).open && (await sheetState()).focus === 'hedit' && await ds.locator('#hedit input').count() > 0,
-      'Edit session closes the sheet and opens the editor under the row');
+    sheetCheck((await sheetState()).open && await ds.getByRole('dialog', {name:'Edit session'}).locator('#hedit input').count() > 0,
+      'Edit session swaps the session sheet for its editor sheet');
     await ds.getByRole('button', {name:'Save session', exact:true}).click();
+    sheetCheck(await ds.getByRole('dialog', {name:'Push day'}).isVisible(), 'Save returns to the session sheet');
 
     await ds.evaluate(() => { window.testAPI.state.exercises.find(e => e.id === 'ds-bench').archived = false; window.testAPI.startRoutine('ds-push'); });
     await ds.evaluate(() => { window.testAPI.toggleSet(window.testAPI.state.activeWorkout.exercises[0].sets[0].id); window.testAPI.finishWorkout(); });
