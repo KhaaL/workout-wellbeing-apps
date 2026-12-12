@@ -30,6 +30,17 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const del = page.locator('#detail-delete-workout');
     assert.equal(await del.getAttribute('aria-label'), 'Delete session');
     assert.equal(await del.evaluate(b => !!b.querySelector('svg') && !b.querySelector('span:not(.sr-only)')), true, 'icon only');
+    /* Edit is the pencil alone, last, and Delete, Copy and Edit share one row down to 320 px. */
+    const iconOnly = loc => loc.evaluate(b => !!b.querySelector('svg') && [...b.querySelectorAll('span:not(.sr-only)')].every(t => !t.getClientRects().length));
+    const actionRows = () => page.locator('#detail-actions button').evaluateAll(bs => new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size);
+    assert.equal(await page.locator('#detail-edit').getAttribute('aria-label'), 'Edit session');
+    assert.equal(await iconOnly(page.locator('#detail-edit')), true, 'Edit session is the pencil alone');
+    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Delete session', 'Copy to clipboard', 'Edit session']);
+    assert.equal(await actionRows(), 1, 'one row at 390 px');
+    await page.setViewportSize({ width:320, height:900 });
+    assert.equal(await actionRows(), 1, 'one row at 320 px');
+    assert.equal(await iconOnly(page.locator('#detail-copy')), true, 'Copy shows its icon alone below 360 px');
+    await page.setViewportSize({ width:390, height:900 });
 
     /* 2. The history editor saves with the floppy disk and shows the Progression row. */
     await page.locator('#detail-edit').click();
@@ -58,6 +69,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* 4. The exercise editor and the set editor save with the floppy disk. */
     await page.evaluate(() => { window.testAPI.navigate('exercises'); window.testAPI.openDetail('exercise', 'a'); });
+    assert.equal(await page.locator('#detail-edit').getAttribute('aria-label'), 'Edit Chest Press');
+    assert.equal(await iconOnly(page.locator('#detail-edit')), true, 'the exercise sheet\u2019s Edit is the pencil alone');
+    assert.equal(await actionRows(), 1, 'the exercise sheet\u2019s actions share one row at 390 px');
     await page.locator('#detail-edit').click();
     assert.equal(await isSave(page.getByRole('dialog', { name:'Edit Chest Press' }).getByRole('button', { name:'Save', exact:true })), true);
     assert.deepEqual(await footer(page.locator('#detail-actions')), ['Cancel', 'Save'], 'exercise editor: Cancel, then Save');
@@ -68,6 +82,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.deepEqual(await footer(page.locator('dialog.numeric-editor .editor-pair')), ['Cancel', 'Save changes'], 'set editor: Cancel, then Save');
 
     assert.deepEqual(errors, []);
-    console.log('editor-buttons: 14 checks passed');
+    console.log('editor-buttons: 23 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
