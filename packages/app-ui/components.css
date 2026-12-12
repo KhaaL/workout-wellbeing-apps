@@ -178,3 +178,9 @@ dialog::backdrop{background:rgb(15 17 20 / .6)}
 .md-preview{border:1px solid var(--border);border-radius:var(--radius);padding:var(--sp-3);background:var(--surface);color:var(--text);min-height:6em;}
 .md a{color:var(--accent)}
 .md-empty{color:var(--muted);margin:0;}
+/* App update banner (updates.js): first in the page while an update waits, above each app's own layout. */
+.update-banner{position:relative;box-sizing:border-box;margin:calc(8px + env(safe-area-inset-top)) auto 8px;width:min(480px,calc(100% - 16px));display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border:1px solid var(--border-strong);border-radius:var(--radius-lg);background:var(--surface);color:var(--text);box-shadow:var(--shadow-md);font-family:var(--font-ui)}
+.update-banner-text{flex:1;margin:0;font-size:var(--fs-sm);font-weight:600;min-width:0}
+.update-banner button{min-height:40px;padding:0 14px;border-radius:var(--radius);border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm);font-weight:600;cursor:pointer}
+.update-banner .update-banner-update{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.update-banner button:disabled{opacity:.6;cursor:default}

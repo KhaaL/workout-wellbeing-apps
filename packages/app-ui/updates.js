@@ -4,7 +4,7 @@ globalThis.WorkoutUpdates = (() => {
     const service=navigator.serviceWorker,version=document.querySelector('meta[name="app-version"]')?.content||'development';
     let registration=null,busy=false,applyRequested=false,locked=false,lockTimer=0,lastAutoCheck=0,status='Checking offline support…',error='';
     const active=()=>!!options.isActive();
-    const notify=()=>options.onChange?.(api.state());
+    const notify=()=>{options.onChange?.(api.state());syncBanner();};
     function refresh(){notify();}
     function flush(){try{return options.flush()!==false;}catch(error){return false;}}
     function unlock(){locked=false;clearTimeout(lockTimer);notify();}
@@ -39,6 +39,33 @@ globalThis.WorkoutUpdates = (() => {
       if(!result.ok){applyRequested=false;busy=false;unlock();error=result.message||'Update deferred. A workout is active or a tab could not save.';notify();}
       else{status='Applying update…';notify();}
     }
+    /* The banner: a waiting update is offered at the top of the page, outside
+       Settings. It sits in the page flow, so it pushes content down and never
+       covers a control.
+       It stays hidden during a workout, and Later hides it until the app is
+       opened again. Clicks, keys and a return to the app re-read whether a
+       workout is still running, since the apps do not report its end. */
+    let banner=null,dismissed=false;
+    function syncBanner(){
+      if(options.banner===false||typeof document.createElement!=='function'||!document.body)return;
+      const state=api.state(),show=state.waiting&&!state.active&&!dismissed;
+      if(!show){if(banner)banner.hidden=true;return;}
+      if(!banner){
+        banner=document.createElement('div');banner.className='update-banner';banner.setAttribute('role','region');banner.setAttribute('aria-label','App update');
+        const text=document.createElement('p');text.className='update-banner-text';text.setAttribute('role','status');
+        const later=document.createElement('button'),update=document.createElement('button');
+        later.type=update.type='button';later.className='update-banner-later';update.className='update-banner-update';
+        later.textContent='Later';update.textContent='Update';
+        later.addEventListener('click',()=>{dismissed=true;syncBanner();});
+        update.addEventListener('click',()=>apply());
+        banner.append(text,later,update);document.body.prepend(banner);
+      }
+      banner.hidden=false;
+      banner.querySelector('.update-banner-text').textContent=state.error||(state.busy?state.status:'A new version is ready');
+      for(const button of banner.querySelectorAll('button'))button.disabled=state.busy;
+    }
+    const resync=()=>setTimeout(syncBanner,0);
+    if(typeof document.createElement==='function'){document.addEventListener('click',resync);document.addEventListener('keyup',resync);document.addEventListener('visibilitychange',resync);}
     const api={check,apply,refresh,canStart:()=>!locked&&!applyRequested,state:()=>({version,status,error,busy,waiting:!!registration?.waiting,active:active(),locked})};
     if(!service||!window.isSecureContext){status='Offline installation needs HTTPS hosting.';notify();return api;}
     document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check({automatic:true});});
