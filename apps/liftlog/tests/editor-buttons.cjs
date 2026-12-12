@@ -21,6 +21,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
           plannedSets:1, targetRepsMin:8, targetRepsMax:10, sets:[{ id:'s1', weight:50, reps:8, rir:2, completed:true, completedAt:now - 86400000 + 600000, unit:'kg' }] }] }];
       t.render();
     });
+    /* Every editor footer reads Cancel, then Save on the right. */
+    const footer = loc => loc.locator('button').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim()));
     const isSave = loc => loc.evaluate(b => !!b.querySelector('svg path[d^="M5 3h11"]') && b.textContent.trim() === b.querySelector('.sr-only').textContent.trim());
 
     /* 1. The history sheet deletes with the trash icon, as the routine and exercise sheets do. */
@@ -35,6 +37,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await isSave(saveSession), true);
     assert.equal(await page.locator('#hedit .ov-tool .ov-tool-title').textContent(), 'Progression');
     assert.equal(await page.locator('#hedit [data-action="exclude-all"]').textContent(), 'Exclude all…');
+    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Cancel', 'Save session'], 'session editor: Cancel, then Save');
     await saveSession.click();
     await page.getByRole('dialog', { name:'Push' }).waitFor();   /* Save returns to the session sheet */
     await page.keyboard.press('Escape');
@@ -57,12 +60,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.evaluate(() => { window.testAPI.navigate('exercises'); window.testAPI.openDetail('exercise', 'a'); });
     await page.locator('#detail-edit').click();
     assert.equal(await isSave(page.getByRole('dialog', { name:'Edit Chest Press' }).getByRole('button', { name:'Save', exact:true })), true);
+    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Cancel', 'Save'], 'exercise editor: Cancel, then Save');
     await page.evaluate(() => { const t = window.testAPI; t.ui.exerciseDraft = null; t.startRoutine('r'); t.navigate('today'); });
     await page.locator('#main .set-done-btn').first().click();
     await page.locator('#main .set-row.is-done .set-summary').first().click();
     assert.equal(await isSave(page.locator('dialog.numeric-editor').getByRole('button', { name:'Save changes', exact:true })), true);
+    assert.deepEqual(await footer(page.locator('dialog.numeric-editor .editor-pair')), ['Cancel', 'Save changes'], 'set editor: Cancel, then Save');
 
     assert.deepEqual(errors, []);
-    console.log('editor-buttons: 11 checks passed');
+    console.log('editor-buttons: 14 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
