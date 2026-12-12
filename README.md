@@ -1,79 +1,17 @@
 # Wellbeing apps
 
-Five standalone apps with one shared browser storage engine: three workout apps
-(Liftlog, Bike Cardio, Tabata), Foodlog, a food intake log, and Check-in, a mood
-and symptom log.
+Four standalone apps with one shared browser storage engine: three workout apps
+(Liftlog, Bike Cardio, Tabata) and Check-in, a mood and symptom log.
 
 See [STORAGE.md](STORAGE.md) for generic S3-compatible backup configuration.
 `npm run build` produces one static site in `dist/`:
 
 - `dist/index.html`: a home page that links to each app
-- `dist/liftlog/`, `dist/bike-cardio/`, `dist/tabata/`, `dist/foodlog/`, `dist/checkin/`: one folder per app
+- `dist/liftlog/`, `dist/bike-cardio/`, `dist/tabata/`, `dist/checkin/`: one folder per app
 - `dist/_headers`, `dist/_redirects`, `dist/404.html`: site-wide host files
 
-Each app keeps its own address (`/liftlog/`, `/bike-cardio/`, `/tabata/`, `/foodlog/`, `/checkin/`) and
+Each app keeps its own address (`/liftlog/`, `/bike-cardio/`, `/tabata/`, `/checkin/`) and
 installs as its own home-screen app. See [Deploying](#deploying).
-
-## Foodlog
-
-Foodlog logs what you eat from your own food catalog. Every logged item is a
-catalog food, so the catalog holds three kinds: packaged products with label
-values, everyday foods with typical values, and dishes with per-portion values.
-Nutrients describe 100 g, 100 ml or one portion. A blank value is unknown: it is
-never counted as 0, and totals say how many items lacked it.
-
-- **Catalog file:** Foods imports a JSON catalog (schema 1.x) and merges it by
-  `id`. Label values come from the file. Portions added in the app and archived
-  foods stay, and foods the file no longer lists are kept. Export writes the
-  same format, including foods added in the app and every field Foodlog does not
-  use. See [Foodlog catalog and exports](docs/FOODLOG.md).
-- **Logging:** Today groups the day by meal. Foods holds the catalog, and
-  the add sheet logs from it: **+** logs a food at its usual amount in one tap.
-  Steps, list order and start amounts are in
-  [apps/foodlog/README.md](apps/foodlog/README.md). Logs into today get the
-  clock time; logs into an earlier day get none. Logs before the day change
-  time (default 04:00) count toward the previous day. **Copy a meal…** on each
-  meal copies one from the last 14 days, same meal first, keeping amounts,
-  times and notes; a food still in the catalog logs at its current values.
-- **Frozen values:** logging stores a frozen copy of the food's values, shared
-  by all entries of that version. Correcting a label later leaves logged days
-  unchanged.
-- **Totals:** energy, the share of energy from estimated items, and bars for
-  daily targets. "At least" targets (such as protein and fibre) fill toward a
-  goal; "at most" limits (such as salt and saturated fat) warn when passed.
-  Targets can also cover free sugars and vitamins or minerals (vitamin D,
-  calcium, iron and others).
-- **Free sugars:** labels give total sugars, so each food is marked: its sugars
-  count as free (added sugar, honey, syrup, juice) or not (fruit, milk). Free
-  sugars add up the marked foods; a food with sugars and no mark leaves the
-  total unknown. **Mark which sugars are free…** lists the day's unmarked
-  foods. Marks apply to every day with that food. A catalog file's `sugar_g`
-  limit becomes the free sugars limit.
-- **Vitamins and minerals:** foods can list them (edited in the food form or
-  imported). Today's **Vitamins & minerals** shows each total with how many
-  items list it.
-- **History and export:** History starts with the last 7 days: the average per
-  day with food logged for energy and each target, days on target (a limit
-  counts only when every value is known), and the week before. Logged days
-  follow with their totals. **Export
-  day as JSON** writes a food-log file with meals, items, nutrition, subtotals
-  and day totals.
-- **Day import:** **Import day file…** reads the same shape, from Foodlog or
-  written elsewhere. Each item links to a catalog food by `food_id`, by exact
-  name, or by values that match a food within 2% for that amount; anything
-  else becomes a new food from the item's values. A preview lists every item's
-  outcome and compares the items with the file's day total before anything
-  changes. A day that already has items can be added to or replaced, and Undo
-  reverses the import. **Day file format & sample** (and **Catalog format &
-  sample** in Foods) describes both files and downloads samples built by the
-  same export code, so they always import.
-
-Foodlog uses the shared local saving, recovery, backup files, cloud backups and
-updates, with its own `foodlog.v1` namespace and `foodlog-backup.json` default
-object. Capacity is 5,000 foods and 20,000 logged items (about five years at ten
-items a day). Foodlog data is version 3: entries may have no time, a day may
-keep its own meal order, and foods carry favourites and free sugars marks.
-Version 1 and 2 data load unchanged, and older releases refuse version 3 data.
 
 ## Check-in
 
@@ -273,7 +211,7 @@ per app. The home page has no manifest or service worker; one at `/` would
 control every app's pages.
 
 Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
-[STORAGE.md](STORAGE.md). One origin covers all five apps.
+[STORAGE.md](STORAGE.md). One origin covers all four apps.
 
 ## Source layout
 
@@ -284,7 +222,6 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `apps/liftlog/storage-adapter.js` | Liftlog storage policy, revisions and comparable backup identity |
 | `apps/liftlog/screens/settings.js` | Settings templates with explicit state and helper inputs |
 | `apps/tabata/` | Tabata timer composition, timing core, storage adapter and offline shell |
-| `apps/foodlog/` | Foodlog model (`food-core.js`), storage adapter, screens and offline shell |
 | `apps/checkin/` | Check-in model (`checkin-core.js`), storage adapter, screens and offline shell |
 | `apps/bike-cardio/index.html` | Bike interface and app composition |
 | `apps/bike-cardio/controllers/storage.js` | Bike's settings for the shared storage panel, backup reminders and persistence requests |
@@ -346,9 +283,9 @@ ride keys into `bike-cardio.state.v1`, retaining the original bytes. Bike JSON
 backups include history, settings and any saved ride; CSV export also remains.
 
 Sync metadata uses separate `liftlog.v1.*`, `bike-cardio.v1.*`, `tabata.v1.*`
-and `foodlog.v1.*` namespaces. The default cloud objects are
+and `checkin.v1.*` namespaces. The default cloud objects are
 `liftlog-backup.json`, `bike-cardio-backup.json`, `tabata-backup.json` and
-`foodlog-backup.json`. Credentials are excluded from backups. No cloud
+`checkin-backup.json`. Credentials are excluded from backups. No cloud
 connection runs until the user saves one; a connection saved in one app starts
 backups in every app on the site the next time each is opened.
 
@@ -447,7 +384,7 @@ use them. Liftlog's workout format is unchanged.
 
 Browsers keep device data per site address. Moving the apps to a new address
 starts each app empty there: download a full backup (or make a cloud backup) at
-the old address, then restore it at the new one. The five apps share one origin
+the old address, then restore it at the new one. The four apps share one origin
 on the site. Their storage keys, theme keys, service-worker scopes and cache
 prefixes stay separate, and each app reacts only to its own storage events.
 Deployment credentials and personal workout data are not part of this package.
@@ -520,7 +457,7 @@ style or mode hides it. Every app's Settings says that the connection is shared
 and names this app's backup path.
 
 **Backups & cloud storage** is one shared panel
-(`WorkoutStorage.createStoragePanel`) in all five apps, in this order:
+(`WorkoutStorage.createStoragePanel`) in all four apps, in this order:
 
 1. Recovery copies, when present: the previous local copy (download, restore,
    discard) and unreadable saved data (download, discard). Liftlog opens the

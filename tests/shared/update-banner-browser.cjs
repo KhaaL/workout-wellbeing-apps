@@ -3,7 +3,7 @@
    Serves dist/ with a release number swapped in, as updates-browser.cjs does. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const root=path.resolve(__dirname,'../..'),apps=['liftlog','bike-cardio','tabata','foodlog','checkin'],releases=new Map(apps.map(app=>[app,1]));
+const root=path.resolve(__dirname,'../..'),apps=['liftlog','bike-cardio','tabata','checkin'],releases=new Map(apps.map(app=>[app,1]));
 const server=http.createServer((req,res)=>{
   const parts=new URL(req.url,'http://localhost').pathname.split('/').filter(Boolean),app=parts.shift();
   if(!releases.has(app)){res.writeHead(404).end();return;}

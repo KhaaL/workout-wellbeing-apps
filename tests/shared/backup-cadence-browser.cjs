@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const site=require('./site-server.cjs');
 const SHARED='wellbeing.connection.v1';
-const APPS=['liftlog','bike-cardio','tabata','foodlog','checkin'];
+const APPS=['liftlog','bike-cardio','tabata','checkin'];
 (async()=>{
   const server=await site.start(),origin=server.origin;
   const browser=await chromium.launch({headless:true,...process.env.BROWSER_PATH?{executablePath:process.env.BROWSER_PATH}:{}});
@@ -38,7 +38,7 @@ const APPS=['liftlog','bike-cardio','tabata','foodlog','checkin'];
         }
         /* apps that write nothing until the first change: their smallest valid
            state, with a revision */
-        const smallest={tabata:{version:3,history:[]},foodlog:{version:3,foods:[],versions:{},entries:[],days:{}},checkin:{version:3,items:[],entries:[]}}[app];
+        const smallest={tabata:{version:3,history:[]},checkin:{version:3,items:[],entries:[]}}[app];
         if(smallest&&!localStorage.getItem(app+'.state.v1'))localStorage.setItem(app+'.state.v1',JSON.stringify({app,...smallest,updatedAt:Date.now()-1000}));
         localStorage.setItem(shared,JSON.stringify({endpoint:'https://storage.test',region:'test',bucket:'apps',accessKeyId:'fake',secretAccessKey:'synthetic',pathStyle:true,syncMode:'immutable'}));
       },[SHARED,app]);
