@@ -1109,13 +1109,23 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
    thumb, whatever the other labels happen to measure; the rest share the row
    above it. Wrapping wherever the widths fell put Edit alone under Restore. */
 @media (max-width:640px){
-  .detail-actions .btn-primary{ order:1; flex:1 0 100%; }
+  .detail-actions .btn-primary:not(.btn-icon){ order:1; flex:1 0 100%; }
 }
+/* Edit in a session's or an exercise's sheet is the pencil alone, as Delete
+   is the trash alone and a set row's edit is the pencil: it stays last on the
+   one row of actions. Its aria-label names it. */
+.detail-actions .btn-icon{ min-width:44px; padding-inline:10px; justify-content:center; }
 /* and below 400px Duplicate keeps its icon and gives up its label (its
    aria-label still names it), as the timer toggle does */
 @media (max-width:400px){
   #detail-dup span{ display:none; }
   #detail-dup{ min-width:44px; padding-inline:10px; }
+}
+/* below 360px Copy to clipboard does the same, so a session's Delete, Copy
+   and Edit stay on one row */
+@media (max-width:359px){
+  #detail-copy span{ display:none; }
+  #detail-copy{ min-width:44px; padding-inline:10px; }
 }
 .detail-stats{ display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-4); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
 .detail-stats b{ font-weight:650; }
@@ -6659,11 +6669,11 @@ function exerciseDetailActions(e){
     '<button type="button" class="btn" id="detail-archive" data-action="ex-archive" data-id="' + esc(e.id) + '" ' +
       'data-archived="' + (!e.archived) + '" aria-label="' + (e.archived ? 'Unarchive ' : 'Archive ') + esc(e.name) + '">' +
       (e.archived ? 'Unarchive' : 'Archive') + '</button>' +
-    detailBtn('detail-edit', 'ex-edit', e.id, 'Edit ' + e.name, IC.pen + '<span>Edit</span>', 'btn-primary');
+    detailBtn('detail-edit', 'ex-edit', e.id, 'Edit ' + e.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-primary btn-icon');
 }
 function workoutDetailActions(w){
   return detailBtn('detail-delete-workout','history-delete',w.id,'Delete session',IC.trash + '<span class="sr-only">Delete</span>','btn-danger') +
-    detailBtn('detail-copy', 'history-copy', w.id, 'Copy to clipboard', IC.copy + '<span>Copy to clipboard</span>') + detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span>Edit session</span>', 'btn-primary');
+    detailBtn('detail-copy', 'history-copy', w.id, 'Copy to clipboard', IC.copy + '<span>Copy to clipboard</span>') + detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span class="sr-only">Edit session</span>', 'btn-primary btn-icon');
 }
 
 /* ---------- ROUTINES ---------- */
