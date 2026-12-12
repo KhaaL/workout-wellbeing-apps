@@ -1,9 +1,11 @@
-// Value picker: the open set row picks reps and effort from a row of buttons, so "10, 2, Done" logs a set in 3 taps without the phone keyboard. node apps/liftlog/tests/value-picker.cjs after npm run build.
+// Value picker: the open set row picks load, reps and effort from a row of buttons, so "10, 2, Done" logs a set in 3 taps without the phone keyboard. Effort is never filled for you. node apps/liftlog/tests/value-picker.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
 const def = (id, name, extra) => ({ id, name, category:'Legs', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily:'squat', archived:false, notes:'', url:'', ...extra });
-const lib = [def('squat', 'Squat'), def('plank', 'Plank', { unit:'time', movementFamily:'core' })];
+const lib = [def('squat', 'Squat'), def('plank', 'Plank', { unit:'time', movementFamily:'core' }),
+  def('db', 'Dumbbell Press', { category:'Push', movementFamily:'horizontal_push' }),
+  def('dip', 'Dip', { category:'Push', unit:'bw', loadMode:'bodyweight_added', movementFamily:'vertical_push' })];
 const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'working', weight:80, repsMin:8, repsMax:10 };
 
 (async () => {
@@ -33,6 +35,8 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     });
     const sets = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets
       .map(s => ({ done:!!s.completed, reps:s.reps ?? null, sec:s.durationSeconds ?? null, rir:s.rir ?? null })));
+    const loads = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets.map(s => s.weight ?? s.addedWeight ?? null));
+    const openLoad = (i = 0) => page.locator('#main .set-row:not(.is-done) input[id^="sw-"]').nth(i).click();
     const pick = (label) => page.getByRole('button', { name:label, exact:true }).click();
 
     /* 1. The picker sits under the first open set at its count: the target range 8 to 10, widened by 2 each way. */
@@ -104,7 +108,45 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.equal(fit.right, true, 'no button overflows at 320 px');
     assert.ok(fit.width >= 24 && fit.height >= 40, 'buttons stay tappable: ' + JSON.stringify(fit));
 
+    await page.setViewportSize({ width:390, height:844 });
+
+    /* 8. Load: the Settings step (2.5 kg), two steps each way. A pick writes this row only, since the rows below hold
+       their planned load, then moves on to reps. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }]);
+    await openLoad();
+    p = await picker();
+    assert.deepEqual([p.set, p.cap, p.values, p.pressed, p.target], [1, 'kg', ['75', '77.5', '80', '82.5', '85'], ['80'], []]);
+    await pick('82.5 kg');
+    assert.deepEqual(await loads(), [82.5, 80], 'a planned load below is kept, as when typed');
+    assert.equal((await picker()).cap, 'reps', 'the load moves on to the count');
+    await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.exercises[0].sets[1].weight = null; t.render(); });
+    await openLoad();
+    await pick('85 kg');
+    assert.deepEqual(await loads(), [85, 85], 'an empty row below takes the load, as when typed');
+
+    /* 9. Two dumbbells: the row shows and picks one, the set stores both. Bodyweight picks added load from 0. */
+    await begin([{ id:'i0', exerciseId:'db', sets:1, repsMin:8, repsMax:10, weight:40, implementCount:2 }]);
+    await openLoad();
+    p = await picker();
+    assert.deepEqual([p.values, p.pressed], [['15', '17.5', '20', '22.5', '25'], ['20']], 'one dumbbell is 20 kg');
+    await pick('22.5 kg');
+    assert.deepEqual(await loads(), [45], 'the set stores the total of both');
+    await begin([{ id:'i0', exerciseId:'dip', sets:1, repsMin:8, repsMax:10 }]);
+    await openLoad();
+    p = await picker();
+    assert.deepEqual([p.cap, p.values], ['+kg', ['0', '2.5', '5', '7.5', '10']], 'no load starts the row at 0');
+    await pick('5 +kg');
+    assert.deepEqual(await loads(), [5]);
+
+    /* 10. RIR is never filled for you: not by Done, not from the plan's target, not into an added set. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80, targetRir:2 }]);
+    assert.deepEqual((await picker()).pressed, [], 'nothing pressed before a pick');
+    await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
+    await page.getByRole('button', { name:'Add set to Squat' }).click();
+    assert.deepEqual((await sets()).map(s => [s.done, s.reps, s.rir]), [[true, 8, null], [false, null, null], [false, null, null]],
+      'Done fills the count and leaves RIR empty; an added set has no RIR');
+
     assert.deepEqual(errors, []);
-    console.log('value picker: 7 checks passed');
+    console.log('value picker: 10 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

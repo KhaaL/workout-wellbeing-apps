@@ -5904,7 +5904,7 @@ function setMetric(ex){
    aria-label. */
 function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   const wLabel = exerciseLoadLabel(ex), bodyweight = ex.unit === 'bw';
-  /* In the set row, the count and effort fields open the value picker
+  /* In the set row, the load, count and effort fields open the value picker
      instead of the phone keyboard; "…" in the picker brings the keyboard
      back. A hardware keyboard types as before. */
   const pick = field => opts.picker ? 'inputmode="none" data-action="pick-open" data-field-pick="' + field + '" ' : '';
@@ -5915,7 +5915,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     const per = bodyweight ? 1 : implementCountOf(ex);
     const weightValue = bodyweight ? s.addedWeight : perImplement(ex, s.weight);
     html += '<label class="field"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
-      '<input id="sw-' + esc(s.id) + '" type="number" inputmode="decimal" min="0" step="0.5" ' +
+      '<input id="sw-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(weightField) : 'inputmode="decimal" ') + 'min="0" step="0.5" ' +
       'aria-label="Set ' + n + (bodyweight ? ' added load' : per === 2 ? ' weight per hand' : per > 1 ? ' weight of each of ' + per : ' weight') + ' in ' + esc(wLabel) + '" ' +
       'data-bind="set" data-change="set-weight" data-id="' + esc(s.id) + '" data-field="' + weightField + '" ' +
       (per > 1 ? 'data-per="' + per + '" ' : '') +
@@ -5942,13 +5942,20 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   return html;
 }
 /* ---------- value picker ----------
-   Count and effort are picked from a row of buttons under the set, so a set
-   is logged without the phone keyboard: "10, 2, Done" is 3 taps. The row
-   opens under the first open set at its count; picking a count moves on to
-   effort (when tracked), and picking effort closes it. Tapping a count or
-   effort field opens it for that field. "…" types instead. */
-const PICKER_MAX = 7;
+   Load, count and effort are picked from a row of buttons under the set, so
+   a set is logged without the phone keyboard: "10, 2, Done" is 3 taps. The
+   row opens under the first open set at its count, because the load is
+   usually filled already. Picking a load moves on to the count, a count to
+   effort (when tracked), and effort closes it. Tapping a field opens it for
+   that field. "…" types instead. Effort is only ever picked or typed: no
+   default, plan or earlier set fills it. */
+const PICKER_MAX = 7, LOAD_PICKS = 5;
 const countField = ex => ex.unit === 'time' ? 'durationSeconds' : 'reps';
+const isLoadField = f => f === 'weight' || f === 'addedWeight';
+const isEffortField = f => f === 'rir' || f === 'rpe';
+const pickerInputId = (field, setId) => (isLoadField(field) ? 'sw-' : isEffortField(field) ? 'se-' : 'sr-') + setId;
+/* The load as the row shows it: one implement's weight when there are two or more. */
+const shownLoad = (ex, s) => toNum(ex.unit === 'bw' ? s.addedWeight : perImplement(ex, s.weight));
 /* Which set and field the picker shows: the one chosen by hand while that
    set is still open, else the first open set's count. */
 function activePicker(ex){
@@ -5960,6 +5967,13 @@ function activePicker(ex){
    at most 7, trimmed from the top first. Without a target (warm-ups, free
    sets) it centres on the set's own figure. */
 function pickerValues(ex, s, field){
+  if (isLoadField(field)){
+    /* The load step from Settings, two steps each way of the current load;
+       a load near 0 shifts the row up so no value goes below 0. */
+    const step = state.settings.loadStep, now = shownLoad(ex, s) ?? 0;
+    const lo = Math.max(0, now - 2 * step);
+    return Array.from({ length:LOAD_PICKS }, (_, i) => Math.round((lo + i * step) * 100) / 100);
+  }
   if (field === 'rir') return [0, 1, 2, 3, 4, 5];
   if (field === 'rpe') return [7, 7.5, 8, 8.5, 9, 9.5, 10];
   const timed = field === 'durationSeconds', t = setTarget(ex, s);
@@ -5976,11 +5990,11 @@ function pickerValues(ex, s, field){
   return out;
 }
 function valuePickerHTML(ex, s, n, field, metric){
-  const effort = field === 'rir' || field === 'rpe';
-  const cap = effort ? metric.label : field === 'durationSeconds' ? 'sec' : 'reps';
+  const effort = isEffortField(field), load = isLoadField(field);
+  const cap = effort ? metric.label : load ? (field === 'addedWeight' ? '+' : '') + unitLabel() : field === 'durationSeconds' ? 'sec' : 'reps';
   const t = setTarget(ex, s), lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
-  const now = toNum(field === 'durationSeconds' ? setDuration(s) : s[field]);
-  const inTarget = v => effort ? field === 'rir' && t.targetRir != null && v === t.targetRir
+  const now = load ? shownLoad(ex, s) : toNum(field === 'durationSeconds' ? setDuration(s) : s[field]);
+  const inTarget = v => load ? false : effort ? field === 'rir' && t.targetRir != null && v === t.targetRir
     : !isWarmup(s) && lo != null && v >= lo && v <= (hi != null ? hi : lo);
   const values = pickerValues(ex, s, field);
   return '<div class="value-picker" role="group" aria-label="Set ' + n + ' ' + esc(cap) + '">' +
@@ -5997,26 +6011,33 @@ function openPicker(setId, field){
   const cur = activePicker(ex);
   if (cur.setId === setId && cur.field === field) return;
   ui.valuePicker = { setId, field };
-  ui.focus = (field === 'reps' || field === 'durationSeconds' ? 'sr-' : 'se-') + setId;
+  ui.focus = pickerInputId(field, setId);
   render();
 }
-/* A picked value is written like a typed one; then the picker moves on to
-   effort, or closes, and Done has the focus. */
+/* A picked value is written like a typed one: a load also fills the empty
+   rows below it (cascadeWeight). Then the picker moves on to the next
+   field, or closes, and Done has the focus. */
 function pickValue(setId, field, value){
   if (workoutHandoff.held()) return;
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
-  if (field === countField(ex)) setReps(setId, normalizeSetNumber(field, value));
+  const n = 'Set ' + (ex.sets.indexOf(s) + 1) + ': ';
+  if (isLoadField(field)){
+    /* cascadeWeight speaks instead when it also fills later rows */
+    announce(n + fmtNum(value) + ' ' + unitLabel() + '.');
+    cascadeWeight(setId, field === 'weight' ? Math.round(value * implementCountOf(ex) * 100) / 100 : value);
+  } else if (field === countField(ex)) setReps(setId, normalizeSetNumber(field, value));
   else { s[field] = normalizeSetNumber(field, value); save({changed:['activeWorkout']}); }
   const metric = setMetric(ex);
-  ui.valuePicker = { setId, field:field === countField(ex) && metric ? metric.field : null };
+  const next = isLoadField(field) ? countField(ex) : field === countField(ex) && metric ? metric.field : null;
+  ui.valuePicker = { setId, field:next };
   ui.focus = 'sd-' + setId;
   render();
-  announce('Set ' + (ex.sets.indexOf(s) + 1) + ': ' + (field === 'rir' || field === 'rpe' ? field.toUpperCase() + ' ' + fmtNum(value) : fmtNum(value) + ' ' + (field === 'reps' ? 'reps' : 'seconds')) + '.');
+  if (!isLoadField(field)) announce(n + (isEffortField(field) ? field.toUpperCase() + ' ' + fmtNum(value) : fmtNum(value) + ' ' + (field === 'reps' ? 'reps' : 'seconds')) + '.');
 }
 /* "…": the field takes the phone keyboard for this edit. */
 function typePickerValue(setId, field){
-  const input = document.getElementById((field === 'reps' || field === 'durationSeconds' ? 'sr-' : 'se-') + setId);
+  const input = document.getElementById(pickerInputId(field, setId));
   if (!input) return;
   input.inputMode = field === 'reps' ? 'numeric' : 'decimal';
   input.blur(); input.focus(); input.select();
