@@ -72,7 +72,7 @@ const BikePlanUI = {
       save.disabled = true;
       file.addEventListener('change', async () => { const chosen = file.files?.[0]; if (!chosen) return; input.value = await chosen.text(); file.value = ''; check(); });
       input.addEventListener('input', () => { parsed = null; save.disabled = true; });
-      const actions = el('div', {className:'shared-actions'}, button('Check plan', '', check), save, button('Copy plan format', '', () => copyFormat(status)), button('Cancel', '', () => dlg.close()));
+      const actions = el('div', {className:'shared-actions'}, button('Cancel', '', () => dlg.close()), button('Copy plan format', '', () => copyFormat(status)), button('Check plan', '', check), save);
       dlg.append(help, el('label', {className:'field', textContent:'Plan JSON'}, input), el('label', {className:'field', textContent:'Or load a file'}, file), actions, status, result, format);
       dlg.showModal(); input.focus();
     }
@@ -116,6 +116,6 @@ const BikePlanUI = {
       host.replaceChildren(card);
     }
     render();
-    return {render, preview, table, openAdd};
+    return {render, openAdd};
   }
 };

@@ -43,9 +43,10 @@ const TabataStorage = (() => {
     async function restore(raw){
       if(state.active)throw new Error('Finish or end the saved timer before restoring.');
       const expected=JSON.stringify(state),candidate=prepare(raw);
+      // Pause before the confirmation opens, so no sync runs during review.
+      remote.pauseRemoteSync('Local restore in progress',{code:'import'});
       if(!await options.confirm('Restore Tabata backup?','Replace this device’s settings and history? A recovery copy will be kept and cloud sync paused.','Restore backup',true))return false;
       if(state.active||expected!==JSON.stringify(state))throw new Error('Data changed during review. Restore cancelled.');
-      remote.pauseRemoteSync('Local backup restored',{code:'import'});
       candidate.updatedAt=Math.max(Date.now(),state.updatedAt+1,candidate.updatedAt+1);
       return remote.commitSnapshot(candidate);
     }

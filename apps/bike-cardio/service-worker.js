@@ -3,7 +3,7 @@
 const CACHE = 'bike-cardio-shell-source';
 const ENTRY = './';
 const FILES = [ENTRY, './manifest.webmanifest', './icon-32.png', './icon-192.png', './icon-512.png', './apple-touch-icon-180.png'];
-const PAGE_PATHS = ['./', './index.html', './sprint-intervals', './sprint-intervals.html'];
+const PAGE_PATHS = ['./', './index.html'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(url=>new Request(url,{cache:'reload'})))));
 });

@@ -78,5 +78,5 @@ const HeartRateCore = (() => {
     if(recovery.some(n=>n!==null))result.recovery60=recovery;
     return result;
   }
-  return {FRESH_MS,MAX_GAP_MS,parse,fresh,advice,rangeAdvice,createStats,breakSeries,sample,restoreStats,summary,analyze};
+  return {MAX_GAP_MS,parse,fresh,advice,rangeAdvice,createStats,breakSeries,sample,restoreStats,summary,analyze};
 })();

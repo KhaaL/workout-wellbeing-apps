@@ -100,7 +100,7 @@ test('history filtering and trends keep contexts, machines, targets and missing 
   const post=ride('post',b.startedAt,{bikeId:'window',context:'post-lifting'},{fixedHRWatts:'130'}),different=ride('target',b.startedAt,{bikeId:'window',targets:{comparisonHR:116}},{fixedHRWatts:'160'});
   const other=ride('other',b.startedAt,{bikeId:'door'},{fixedHRWatts:'170'});
   const rides=[b,post,a,missing,different,other];
-  assert.equal(B.value(missing,'fixedHRWatts'),null);assert.equal(B.value(missing,'coverage'),null);
+  assert.equal(B.series([missing],'fixedHRWatts')[0][0].value,null);assert.equal(B.series([missing],'coverage')[0][0].value,null);
   const groups=B.series(rides,'fixedHRWatts');assert.equal(groups.length,4);assert.equal(groups.find(g=>g.length===3)[1].value,null);
   const filtered=B.filter(rides,{machine:B.machineKey(a),context:'fresh',from:'2026-10-01',to:'2026-10-01'});assert.equal(filtered.length,4);assert.equal(filtered.at(-1).id,'a');
   assert.equal(B.filter(rides,{from:'2026-10-02'}).length,0);
@@ -186,6 +186,7 @@ test('a plan hash follows its steps and ignores name, date, order and notes',()=
   const [plan]=P.parse(planExample,()=>'plan-c'),again=P.normalize(plan);
   assert.equal(again.hash,plan.hash);assert.equal(json(again),json(plan),'normalizing twice changes nothing');
   assert.equal(P.normalize({...plan,name:'Renamed',scheduledFor:'2026-11-01',order:7,notes:'x'}).hash,plan.hash);
+  assert.equal(json(P.normalize({...plan,record:['everything']})),json(plan),'a stored plan with the retired record field loads without it');
   const longer=structuredClone(planExample);longer.id='x';longer.steps[0].seconds=600;assert.notEqual(P.normalize(longer).hash,plan.hash);
   const B=vm.runInContext('BikeHistory',context),key=p=>B.seriesKey({id:'r',config:C.config({plan:p})});
   assert.equal(key({...plan,name:'Other name'}),key(plan));assert.notEqual(key(P.normalize(longer)),key(plan));
@@ -200,7 +201,6 @@ test('invalid plans fail with the step that is wrong',()=>{
   bad(raw=>{raw.steps[3].repeat=21;},/repeat must be a whole number from 2 to 20/);
   bad(raw=>{raw.steps[0].resistance=[8,6];},/resistance must be/);
   bad(raw=>{raw.scheduledFor='17/10/2026';},/scheduledFor/);
-  bad(raw=>{raw.record=['everything'];},/record may list only/);
   assert.throws(()=>P.parse('{"name": "x",'),/not valid JSON/);
   const fenced=P.parse('```json\n'+JSON.stringify({plans:[planExample,{...planExample,name:'Second'}]})+'\n```',(()=>{let n=0;return ()=>'id-'+(++n);})());
   assert.equal(json(fenced.map(p=>[p.id,p.name])),json([['id-1','Sprint baseline'],['id-2','Second']]),'code fences and a plans list are accepted');

@@ -459,6 +459,6 @@ const CheckinCore = (() => {
     return lines.join('\n');
   }
 
-  return {LIMITS, KINDS, SCORES, MOOD, tone, option, dayState, dayText, SEVERITY, LEVELS, ONGOING_DAYS, ongoing, findActive, settings, item, state, defaults, valid, dayFor, shiftDate, localDate, localTime,
-    entryFor, setValue, readingsOf, startOf, peakOf, addReading, updateReading, removeReading, timeScore, symptomText, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, otherNames, archivedNamed, label, parts, describe, days, grid, calendar, monthStats};
+  return {LIMITS, SCORES, tone, option, dayText, SEVERITY, LEVELS, ongoing, findActive, settings, state, defaults, dayFor, shiftDate, localTime,
+    entryFor, setValue, readingsOf, startOf, addReading, updateReading, removeReading, timeScore, setNote, symptomRows, symptomHistory, addItem, renameItem, archiveItem, visible, otherNames, archivedNamed, label, describe, days, grid, calendar, monthStats};
 })();

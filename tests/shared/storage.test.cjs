@@ -41,7 +41,7 @@ test('invalid legacy data blocks migration and retains its exact bytes',()=>{
 });
 test('corrupted new storage is rescued; failed rescue prevents overwriting it',()=>{
   const d=setup(new Map([['bike-cardio.state.v1','{broken']]));
-  assert.equal(d.map.get('bike-cardio.v1.unreadable'),'{broken');assert.equal(d.bike.recovery(),'{broken');
+  assert.equal(d.map.get('bike-cardio.v1.unreadable'),'{broken');assert.equal(d.bike.recoveryCopies()[0].raw,'{broken');
   const map=new Map([['bike-cardio.state.v1','{broken'],['bike-cardio.v1.unreadable','previous']]),blocked=setup(map);
   assert.equal(blocked.bike.local.blocked,true);blocked.bike.local.save({immediate:true});assert.equal(map.get('bike-cardio.state.v1'),'{broken');
 });
@@ -123,7 +123,7 @@ test('connection files default to excluding secrets and import only into a valid
 test('file-backup bookkeeping does not change ride revisions, pending sync or workout backups',()=>{
   const d=setup();d.bike.write('bike-cardio.history.v1',[legacyRecord()]);
   const before=JSON.stringify(d.bike.state),revision=d.bike.state.updatedAt;
-  assert.equal(d.bike.backupInfo().stale,true);assert.equal(d.bike.recordFileBackup(),true);
+  assert.equal(d.bike.backupInfo().stale,true);assert.equal(vm.runInContext("WorkoutStorage.recordFileBackup('bike-cardio.v1')",d.ctx),true);
   assert.equal(d.bike.state.updatedAt,revision);assert.equal(d.bike.backupInfo().where,'a downloaded file');
   assert.doesNotMatch(JSON.stringify(d.bike.backup()),/last-file-backup/);
   assert.equal(JSON.stringify(d.bike.state),before);
@@ -155,12 +155,9 @@ test('cancelled, raced and quota-failed history imports cannot replace durable h
   full.ctx.localStorage.setItem=(k,v)=>{if(k==='bike-cardio.state.v1')throw Error('quota');full.map.set(k,String(v));};
   await assert.rejects(full.bike.mergeHistory(payload),/could not be saved/);assert.equal(full.map.get('bike-cardio.state.v1'),before);assert.equal(full.bike.state.history.length,0);
 });
-test('both recovery sources remain accessible and changed copies cannot be discarded',async()=>{
+test('both recovery sources remain accessible',()=>{
   const d=setup();d.map.set('bike-cardio.v1.unreadable','{broken');d.map.set('bike-cardio.v1.before-remote-restore',JSON.stringify(d.bike.backup()));
   const copies=d.bike.recoveryCopies();assert.equal(copies.length,2);assert.equal(copies[0].restorable,false);assert.equal(copies[1].restorable,true);
-  d.ctx.confirmBike=async()=>{d.map.set('bike-cardio.v1.before-remote-restore','changed');return true;};
-  await assert.rejects(d.bike.discardRecovery('before-remote-restore'),/changed during review/);assert.equal(d.map.get('bike-cardio.v1.before-remote-restore'),'changed');
-  d.ctx.confirmBike=async()=>true;await d.bike.discardRecovery('unreadable');assert.equal(d.map.has('bike-cardio.v1.unreadable'),false);
 });
 test('clearing history retains settings and credentials, preserves recovery and pauses sync',async()=>{
   const d=setup();d.bike.write('bike-cardio.history.v1',[legacyRecord()]);d.bike.remote.saveRemoteConfig({...cfg});

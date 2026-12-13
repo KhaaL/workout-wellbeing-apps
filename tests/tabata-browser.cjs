@@ -110,7 +110,9 @@ const csp=require('./shared/site-headers.cjs').csp('tabata');
     const downloadEvent=page.waitForEvent('download');await page.click('#exportBackup');const download=await downloadEvent;
     const backup=JSON.parse(fs.readFileSync(await download.path(),'utf8'));assert.equal(backup.app,'tabata');assert.equal(backup.history.length,2);assert.equal(backup.secretAccessKey,undefined);assert.deepEqual(backup.settings.workPresets,[60,155,180],'Custom presets survive sessions and backup export');
     const restored={...backup,settings:{...backup.settings,rounds:3}};
-    await confirmAction(page,()=>page.setInputFiles('#importBackup',{name:'tabata.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(restored))}));
+    const pauseReason=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('tabata.v1.remote-paused')||'null')?.reason);
+    await confirmAction(page,async()=>{await page.setInputFiles('#importBackup',{name:'tabata.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(restored))});await page.locator('#dlg[open]').waitFor();
+      assert.equal(await pauseReason(),'Local restore in progress','Cloud sync pauses before the restore confirmation opens');});
     assert.equal((await saved()).settings.rounds,3);assert.equal(await page.evaluate(()=>localStorage.getItem('tabata.v1.remote-paused')!==null),true);
     assert.equal(await page.locator('#downloadRecovery').isVisible(),true);
     await page.evaluate(()=>{
