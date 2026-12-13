@@ -499,11 +499,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ab-rows{ display:flex; flex-direction:column; gap:var(--sp-2); }
 /* whose rest the clock is, and the other exercises' rests still counting */
 .ab-meta{ font-size:var(--fs-xs); color:var(--muted); margin-bottom:calc(-1 * var(--sp-1)); }
-.ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; }
+.ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:var(--fs-sm); color:var(--text); }
+.ab-group{ font-weight:400; color:var(--muted); }
 .ab-others{ display:flex; gap:var(--sp-1); flex:0 1 auto; min-width:0; overflow:hidden; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
-.ab-other-name{ max-width:9em; overflow:hidden; text-overflow:ellipsis; }
+.ab-other-name{ max-width:12em; overflow:hidden; text-overflow:ellipsis; }
 /* A superset partner's name is a button on a 12px line. The label and the
    button reach 6px above and below the text, so the tap area is about 30px
    tall while the row keeps its height. */
@@ -3281,15 +3282,6 @@ function nextSide(block){
   if (half) return otherSide(half.firstSide);
   return block.sets.some(x => !x.completed) ? state.settings.unilateralStart : '';
 }
-/* The side a unilateral exercise's latest rest follows: the first side of a
-   half-done set, else the second side of the latest set logged. */
-function restSide(block){
-  if (!isUnilateral(block)) return '';
-  const half = halfDoneSet(block);
-  if (half) return half.firstSide;
-  const last = block.sets.filter(x => x.completed).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))[0];
-  return last && last.firstSide ? otherSide(last.firstSide) : '';
-}
 /* The rest after a set of `ex`; by default the exercise on screen. A
    warm-up set carries its own rest (Settings → Warm-up sets), which applies
    while it is the latest set logged and work is still open. */
@@ -3539,11 +3531,27 @@ function partnerLinkHTML(i, name){
   return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
     'aria-label="Superset: switch to ' + esc(name) + '">' + esc(name) + '</button>';
 }
-/* The side a clock's rest follows, for a unilateral exercise's clock. */
-function timerSide(key){
-  const w = state.activeWorkout; if (!w || !key) return '';
-  const ex = w.exercises.find((x, i) => restKey(w, i) === key);
-  return ex ? restSide(ex) : '';
+/* What a clock counts down to: the next set of the exercise it belongs to,
+   so a superset's two clocks never read as each other's. "Bench Press set 2
+   in", then "… set 2 now" at zero; a unilateral exercise adds the side the
+   next tap logs. An exercise with no open set reads "Rest after Bench Press".
+   A same-group wait counts down to the exercise on screen and names the
+   group. Returns the label as HTML (the partner's name is a button that
+   switches to it) and as text for the clock's aria-label. */
+function nextSetLabel(t, opts = {}){
+  const w = state.activeWorkout;
+  const named = w && t.key ? w.exercises.map((x, i) => i).filter(i => restKey(w, i) === t.key) : [];
+  const idx = named.find(i => w.exercises[i].sets.some(x => !x.completed)) ?? named[0];
+  const block = idx != null ? w.exercises[idx] : null, name = block ? block.name : t.label;
+  if (!name) return { html:'Rest', text:'Rest' };
+  const to = opts.partner === false ? -1 : restPartner(t.key);
+  const nameHTML = to >= 0 ? partnerLinkHTML(to, name) : esc(name);
+  const open = block ? block.sets.findIndex(x => !x.completed) : -1;
+  if (open < 0) return { html:'Rest after ' + nameHTML, text:'Rest after ' + name };
+  const side = nextSide(block), when = t.done ? 'now' : 'in';
+  const group = opts.group ? ' <span class="ab-group">(' + esc(opts.group) + ' group)</span>' : '';
+  return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
+    text:name + ' set ' + (open + 1) + (side ? ', ' + side + ' side,' : '') + ' ' + when + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
@@ -3553,21 +3561,16 @@ function drawTimer(){
   const rem = timerRemaining();
   const bar = $('#timer-panel');
   const toggle = $('#timer-toggle');
-  /* the clock names whose rest it is, so a countdown never reads as the wrong exercise's */
+  /* the clock names the set it counts down to, so it never reads as the wrong exercise's */
   const label = $('#timer-label');
-  /* a same-group wait names the group: its clock counts from the group's last set */
-  const named = timer.group && timer.running ? timer.group + ' group' : timer.label;
-  const to = timer.group && timer.running ? -1 : restPartner(timer.key);
-  /* a unilateral exercise's rest names the side it follows: "Rest · SL RDL (L)" */
-  const side = !timer.group && (timer.running || timer.done) ? timerSide(timer.key) : '';
-  if (label) label.innerHTML = (!named ? 'Rest' : 'Rest · ' + (to >= 0 ? partnerLinkHTML(to, named) : esc(named))) +
-    (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '');
-  timeEl.setAttribute('aria-label', 'Rest time remaining' + (named ? ' for ' + named : '') + (side ? ', after the ' + side + ' side' : ''));
+  const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
+  if (label) label.innerHTML = next.html;
+  timeEl.setAttribute('aria-label', next.text === 'Rest' ? 'Rest time remaining' : 'Time until ' + next.text.replace(/ (in|now)(?=,|$)/, ''));
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
       '<span class="ab-other' + (t.running ? ' is-running' : '') + '" data-key="' + esc(t.key) + '">' +
-        '<span class="ab-other-name">' + (restPartner(t.key) >= 0 ? partnerLinkHTML(restPartner(t.key), t.label) : esc(t.label)) + '</span> ' +
+        '<span class="ab-other-name">' + nextSetLabel(t).html.replace(/ (in|now)$/, '') + '</span> ' +
         '<span class="ab-other-time">' + fmtClock(timerLeft(t)) + '</span>' +
         (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>').join('');
     others.hidden = !others.children.length;

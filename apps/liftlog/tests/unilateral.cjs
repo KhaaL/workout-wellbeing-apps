@@ -43,11 +43,11 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     v = await look();
     assert.deepEqual(v.sets[0], { done:false, first:'left' }, 'the first tap logs one side of the warm-up');
     assert.equal(v.half, true); assert.match(v.title, /^SL RDL \(R\)/);
-    assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /SL RDL \(L\)$/);
+    assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /^SL RDL set 1 \(R\) in$/, 'the clock counts down to the second side');
     await tapDone();
     v = await look();
     assert.deepEqual(v.sets.map(s => s.done), [true, false, false], 'the second tap logs the warm-up');
-    assert.equal(v.rest, 45); assert.match(v.label, /SL RDL \(R\)$/);
+    assert.equal(v.rest, 45); assert.match(v.label, /^SL RDL set 2 \(L\) in$/);
     assert.match(v.title, /^SL RDL \(L\)/); assert.equal(v.half, false); assert.match(v.aria, /left side of set 2$/);
 
     /* 2. The first tap: the exercise's own rest runs for the left side, the box is half filled, no handover. */
@@ -57,7 +57,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.deepEqual(v.sets[1], { done:false, first:'left' });
     assert.equal(v.half, true); assert.match(v.aria, /right side of set 2 and finish the set/);
     assert.match(v.title, /^SL RDL \(R\)/);
-    assert.equal(v.rest, 75); assert.equal(v.running, true); assert.match(v.label, /SL RDL \(L\)$/);
+    assert.equal(v.rest, 75); assert.equal(v.running, true); assert.match(v.label, /^SL RDL set 2 \(R\) in$/);
     assert.equal(await page.locator('#main .set-row:not(.is-done) .set-done-btn.is-half path[fill="currentColor"]').count(), 1, 'the half-filled icon');
     /* Superset option A: leaving and returning to the Workout tab keeps the second side on screen,
        although the partner is ready and this exercise is resting. */
@@ -69,7 +69,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     await page.getByRole('button', { name:'Undo left side' }).click();
     v = await look();
     assert.deepEqual(v.sets[1], { done:false, first:null }); assert.equal(v.half, false); assert.equal(v.running, false);
-    assert.doesNotMatch(v.label, /\(L\)/);
+    assert.match(v.label, /^SL RDL set 2 \(L\) in$/, 'the clock counts down to the reopened set, left side first');
 
     /* 4. Both taps: one row logged, the same rest for the right side, then the superset hands over. */
     await tapDone(); await tapDone();
@@ -77,7 +77,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
       return { done:s.completed, order:s.firstSideAt > 0 && s.completedAt >= s.firstSideAt, logged:ex.sets.filter(x => x.completed).length,
         rest:t.timer.seconds, running:t.timer.running, key:t.timer.key, label:document.querySelector('#timer-label').textContent,
         now:t.state.activeWorkout.exercises[t.currentMemberIndex(t.state.activeWorkout)].name }; });
-    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, key:'exercise:rdl', label:'Rest · SL RDL (R)', now:'Seated Row' });
+    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, key:'exercise:rdl', label:'SL RDL set 3 (L) in', now:'Seated Row' });
 
     /* 5. Un-logging a set clears its first side. */
     await page.evaluate(() => window.testAPI.switchSupersetMember(0));
@@ -95,7 +95,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.match(v.title, /^SL RDL \(R\)/);
     await tapDone();
     v = await look();
-    assert.deepEqual(v.sets[0], { done:false, first:'right' }); assert.match(v.title, /^SL RDL \(L\)/); assert.match(v.label, /SL RDL \(R\)$/);
+    assert.deepEqual(v.sets[0], { done:false, first:'right' }); assert.match(v.title, /^SL RDL \(L\)/); assert.match(v.label, /^SL RDL set 1 \(L\) in$/);
 
     /* 7. Other exercises log in one tap. */
     await begin([{ id:'i0', exerciseId:'press', sets:2, repsMin:8, repsMax:10, weight:100 }]);
