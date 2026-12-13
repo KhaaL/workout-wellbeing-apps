@@ -860,7 +860,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   configureAppearance();WorkoutUI.attachSteppers($('setup'));WorkoutUI.attachSteppers($('effortLog'));buildDefaultFields();
   window.addEventListener('pagehide',()=>{save(true);storage.local.flush();});
   records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderHandoff();renderSensors();storageController().mount($('storagePanel'));renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
-  appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state,'bike');},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
+  appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state);},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
   appUpdates.refresh();updateShell();
 
 })();

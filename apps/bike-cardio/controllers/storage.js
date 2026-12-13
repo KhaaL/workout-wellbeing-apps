@@ -6,7 +6,7 @@ const BikeStorageController = {
   const persistence=WorkoutStorage.createPersistence({askedKey:'bike-cardio.v1.persist-asked',onChange:()=>panel?.refresh()});
   // Backups & cloud storage is the shared panel; Bike supplies its data and wording.
   function storagePanel(){
-    return panel ||= WorkoutStorage.createStoragePanel({appName:'Bike Cardio',namespace:'bike-cardio.v1',layout:'bike',remote:context.storage.remote,persistence,
+    return panel ||= WorkoutStorage.createStoragePanel({appName:'Bike Cardio',namespace:'bike-cardio.v1',remote:context.storage.remote,persistence,
       confirm:WorkoutUI.confirm,toast:context.toast,download:context.downloadJSON,onChange:()=>context.renderStorageStatus(),
       backup:{contents:'ride history, settings and any saved ride',size:()=>new Blob([JSON.stringify(context.storage.state)]).size,download:context.exportFullBackup,
         restore:raw=>context.storage.restore(raw),
