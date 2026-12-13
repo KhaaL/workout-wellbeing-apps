@@ -3548,24 +3548,27 @@ function partnerLinkHTML(i, name){
 /* What a clock counts down to: the next set of the exercise it belongs to,
    so a superset's two clocks never read as each other's. "Bench Press set 2
    in", then "… set 2 now" at zero; a unilateral exercise adds the side the
-   next tap logs. An exercise with no open set reads "Rest after Bench Press".
-   A same-group wait counts down to the exercise on screen and names the
-   group. Returns the label as HTML (the partner's name is a button that
-   switches to it) and as text for the clock's aria-label. */
+   next tap logs. An exercise with no open set reads "Rest after Bench Press",
+   and a clock that has not started reads "Bench Press rest": nothing counts
+   down yet, so it shows the rest's length. A same-group wait counts down to
+   the exercise on screen and names the group. Returns the label as HTML (the
+   partner's name is a button that switches to it) and `aria`, the clock's
+   aria-label. */
 function nextSetLabel(t, opts = {}){
   const w = state.activeWorkout;
   const named = w && t.key ? w.exercises.map((x, i) => i).filter(i => restKey(w, i) === t.key) : [];
   const idx = named.find(i => w.exercises[i].sets.some(x => !x.completed)) ?? named[0];
   const block = idx != null ? w.exercises[idx] : null, name = block ? block.name : t.label;
-  if (!name) return { html:'Rest', text:'Rest' };
+  if (!name) return { html:'Rest', aria:'Rest time remaining' };
   const to = opts.partner === false ? -1 : restPartner(t.key);
   const nameHTML = to >= 0 ? partnerLinkHTML(to, name) : esc(name);
   const open = block ? block.sets.findIndex(x => !x.completed) : -1;
-  if (open < 0) return { html:'Rest after ' + nameHTML, text:'Rest after ' + name };
+  if (open < 0) return { html:'Rest after ' + nameHTML, aria:'Rest time remaining after ' + name };
+  if (pristineTimer(t)) return { html:nameHTML + ' rest', aria:name + ' rest length' };
   const side = nextSide(block), when = t.done ? 'now' : 'in';
   const group = opts.group ? ' <span class="ab-group">(' + esc(opts.group) + ' group)</span>' : '';
   return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
-    text:name + ' set ' + (open + 1) + (side ? ', ' + side + ' side,' : '') + ' ' + when + (opts.group ? ', ' + opts.group + ' group rest' : '') };
+    aria:'Time until ' + name + ' set ' + (open + 1) + (side ? ', ' + side + ' side' : '') + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
@@ -3579,7 +3582,7 @@ function drawTimer(){
   const label = $('#timer-label');
   const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
   if (label) label.innerHTML = next.html;
-  timeEl.setAttribute('aria-label', next.text === 'Rest' ? 'Rest time remaining' : 'Time until ' + next.text.replace(/ (in|now)(?=,|$)/, ''));
+  timeEl.setAttribute('aria-label', next.aria);
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>

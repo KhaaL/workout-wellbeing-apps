@@ -69,7 +69,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     await page.getByRole('button', { name:'Undo left side' }).click();
     v = await look();
     assert.deepEqual(v.sets[1], { done:false, first:null }); assert.equal(v.half, false); assert.equal(v.running, false);
-    assert.match(v.label, /^SL RDL set 2 \(L\) in$/, 'the clock counts down to the reopened set, left side first');
+    assert.equal(v.label, 'SL RDL rest', 'the stopped clock shows the rest length, not a countdown');
 
     /* 4. Both taps: one row logged, the same rest for the right side, then the superset hands over. */
     await tapDone(); await tapDone();
