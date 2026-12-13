@@ -38,7 +38,7 @@ async function dragAndHold(page, handle, y, ms, scroller){
       const ex = Array.from({ length:16 }, (_, i) => ({ id:'e' + i, name:'Exercise ' + i, category:'Legs', unit:'kg' }));
       const r = { id:'r1', name:'Long', items:ex.map(e => ({ exerciseId:e.id, sets:3, repsMin:5, repsMax:8, weight:null })) };
       t.state.exercises = ex; t.state.workouts = []; t.state.routines = [r];
-      t.navigate('routines');
+      t.navigate('today');
       t.ui.routineDraft = t.newRoutineDraft(r); t.render();
     });
     const order = () => page.evaluate(() => window.testAPI.ui.routineDraft.items.map(i => i.exerciseId));

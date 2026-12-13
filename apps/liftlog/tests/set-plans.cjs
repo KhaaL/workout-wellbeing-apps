@@ -35,7 +35,7 @@ const routinesFile = {
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, planRoutineImport, applyRoutineImport, validateBackup, prepareBackup, cascadeWeight,
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, planRoutineImport, applyRoutineImport, validateBackup, cascadeWeight,
       loadCueFor, progressionStatus, workoutVolume, routineById, newRoutineDraft, flushSave, get timer(){return timer}, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');

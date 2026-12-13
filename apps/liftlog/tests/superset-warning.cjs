@@ -35,7 +35,7 @@ const routines = () => [
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, openDetail, startRoutine, openPairDialog, newRoutineDraft, prepareBackup, supersetWarning, exerciseById, sampleFile:sampleRoutinesFile,
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, openPairDialog, newRoutineDraft, prepareBackup, supersetWarning, exerciseById, sampleFile:sampleRoutinesFile,
       get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
@@ -44,7 +44,7 @@ const routines = () => [
       t.state.exercises = lib; t.state.routines = routines; t.state.workouts = []; t.state.activeWorkout = null;
       t.ui.routineDraft = null; t.ui.exerciseDraft = null; t.ui.showExerciseForm = false;
       window.pair = (a, b) => t.supersetWarning(t.exerciseById(a), t.exerciseById(b)); window.sampleFile = t.sampleFile;
-      t.navigate('routines');
+      t.navigate('today');
     }, [lib, routines()]);
     await reset();
     const warn = (a, b) => page.evaluate(([a, b]) => window.pair(a, b), [a, b]);
@@ -145,7 +145,7 @@ const routines = () => [
 
     /* Import review: flagged supersets are listed per routine, the import goes on, nothing is rewritten. */
     await reset();
-    await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = []; t.navigate('routines'); });
+    await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = []; t.navigate('today'); });
     const file = (routines, exercises, schemaVersion = '1.17.0') => ({ name:'routines.json', mimeType:'application/json',
       buffer:Buffer.from(JSON.stringify({ app:'liftlog', kind:'routines', schemaVersion, source:'test', exercises, routines })) });
     const exDef = (id, name, movementFamily, extra = {}) => ({ id, name, category:'Legs', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily, archived:false, notes:'', url:'', ...extra });

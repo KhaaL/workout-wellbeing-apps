@@ -1,7 +1,7 @@
 // Browser checks for the recovery controls; only synthetic state/fake S3.
 const assert = require('node:assert/strict');
 const {appWithTestAPI,launchBrowser}=require('./harness.cjs');
-const html=appWithTestAPI(`{prepareBackup,applyFullBackup,navigate,remoteSyncPaused,get state(){return state},get ui(){return ui}}`);
+const html=appWithTestAPI(`{applyFullBackup,navigate,remoteSyncPaused,get state(){return state},get ui(){return ui}}`);
 const fixture=(revision,notes)=>({version:14,settings:{lastModifiedAt:revision},exercises:[{id:'e',name:'Squat',unit:'kg'}],routines:[],workouts:[{id:'w',startedAt:1,finishedAt:2,notes,exercises:[{exerciseId:'e',name:'Squat',unit:'kg',sets:[{id:'s',reps:5,weight:20,completed:true}]}]}],activeWorkout:null});
 const cfg={endpoint:'https://storage.test',region:'test',syncMode:'conditional',bucket:'test',pathStyle:true,objectKey:'backup.json',accessKeyId:'fake',secretAccessKey:'fake'};
 (async()=>{
@@ -25,7 +25,7 @@ const cfg={endpoint:'https://storage.test',region:'test',syncMode:'conditional',
  await page.goto('https://liftlog.test/');await fake(fixture(Date.now()+100000,'cloud'));
  await page.evaluate(()=>window.testAPI.navigate('settings'));
  await page.evaluate(value=>{window.testAPI.applyFullBackup(value);},fixture(100,'chosen local'));
- await page.getByRole('button',{name:'Import & replace',exact:true}).click();
+ await page.getByRole('button',{name:'Restore backup',exact:true}).click();
  await page.waitForFunction(()=>window.testAPI.state.workouts[0].notes==='chosen local');
  assert.equal(await page.evaluate(()=>window.testAPI.remoteSyncPaused()),true);
  assert.match(await page.locator('#storage-summary').textContent(),/Cloud sync paused/);

@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, openDetail, newRoutineDraft, routineById, get ui(){return ui}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, render, newRoutineDraft, routineById, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(() => {
@@ -54,10 +54,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.getByRole('dialog', { name:'Plank' }).getByRole('button', { name:'Remove Plank' }).click();
     await page.waitForFunction(() => window.testAPI.ui.routineDraft.items.length === 2);
 
-    /* 4. Add exercise is the footer's last button, at its far right, apart from Save and Cancel. */
+    /* 4. Cancel, then Save; Add exercise is the footer's last button, at its far right, apart from both. */
     assert.equal(await page.locator('#routine-form .routine-tools .ov-tool-title', { hasText:'Add exercise' }).count(), 0, 'no separate Add exercise band');
     assert.deepEqual(await page.locator('#routine-form .form-footer button:visible').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim())),
-      ['Save routine', 'Cancel', 'Add exercise…']);
+      ['Cancel', 'Save routine', 'Add exercise…']);
     assert.equal(await page.evaluate(() => {
       const f = document.querySelector('#routine-form .form-footer').getBoundingClientRect(), add = document.getElementById('routine-add-open').getBoundingClientRect();
       return Math.abs(f.right - add.right) < 1 && add.top < f.bottom;

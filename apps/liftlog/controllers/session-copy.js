@@ -148,7 +148,7 @@ function build(w){
   }
   const all = w.exercises.flatMap(ex => ex.sets.filter(s => s.completed));
   return {
-    format:'liftlog-session-for-coach', formatVersion:1, app:'Lift Log', dataSchema:context.EXPORT_SCHEMA,
+    format:'liftlog-session-for-coach', formatVersion:1, app:'Liftlog', dataSchema:context.EXPORT_SCHEMA,
     copiedAt:localTime(Date.now()), timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone || null,
     settings:{ weightUnit:unit, effortScale:effort === 'none' ? null : effort.toUpperCase(), defaultRestBetweenSetsSeconds:settings.defaultRest,
       [key('loadStep')]:context.toNum(settings.loadStep) },
@@ -164,7 +164,7 @@ function build(w){
 function text(w){
   const data = build(w), effort = data.settings.effortScale ? data.settings.effortScale.toLowerCase() : 'none';
   return [
-    'Lift Log session from ' + (data.session.startedAt || 'an unknown date').slice(0, 10) + ', copied for a coach. The JSON below is the full record.',
+    'Liftlog session from ' + (data.session.startedAt || 'an unknown date').slice(0, 10) + ', copied for a coach. The JSON below is the full record.',
     '- ' + EFFORT[effort],
     '- secondsSincePreviousSetOfThisExercise runs from one logged set to the next: it includes the set itself and any exercise done in between.',
     '- Times are local, with their UTC offset. Loads are in ' + data.settings.weightUnit + '.',
@@ -197,6 +197,6 @@ async function copySession(id){
     document.body.append(dialog); dialog.showModal(); area.focus(); area.select();
   }
 }
-    return {build, text, copySession, localTime};
+    return {copySession};
   }
 };

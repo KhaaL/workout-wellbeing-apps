@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, planDay, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, migrateState, normalizeState, defaultSettings, normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, htmlRoutineEditor, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, setExerciseArchived, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, supersetRun, currentMemberIndex, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
+    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, migrateState, normalizeState, normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const result = await page.evaluate(async () => {
@@ -406,7 +406,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       payload.activeWorkout.timer = {seconds:90,total:90,remaining:37,running:false,done:false,endsAt:0};
       window.testAPI.applyFullBackup(payload);
     });
-    await page.getByRole('button', {name:'Import & replace', exact:true}).click();
+    await page.getByRole('button', {name:'Restore backup', exact:true}).click();
     await page.waitForFunction(() => window.testAPI.state.activeWorkout?.timer?.remaining === 37);
     assert.equal(await page.evaluate(() => window.testAPI.state.version), 19, 'full backup restore migrates');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.timer.remaining), 37, 'backup restore retains rest timer');
@@ -948,7 +948,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await ss.getByRole('button', {name:'Back to workout'}).click();
     await ss.evaluate(() => {
       const t = window.testAPI;
-      t.state.activeWorkout = null; t.navigate('routines');
+      t.state.activeWorkout = null; t.navigate('today');
       t.ui.routineDraft = structuredClone(t.state.routines[0]); t.render();
     });
     assert.equal(await ss.locator('#routine-form .superset-pair').count(), 2, 'routine editor draws the superset bracket');
@@ -1423,7 +1423,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
           {exerciseId:'ds-bench',name:'Bench Press',category:'Push',unit:'kg',loadMode:'total',targetRepsMin:5,targetRepsMax:8,
             sets:[{id:'ds-s1',weight:80,reps:8,unit:'kg',completed:true},{id:'ds-s2',weight:80,reps:7,unit:'kg',completed:true}]}]}];
       t.state.activeWorkout = null;
-      t.navigate('routines');
+      t.navigate('today');
     });
 
     await ds.locator('[data-kind="routine"]').click();
@@ -1520,7 +1520,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.state.workouts.unshift({id:'ds-ready',routineId:'ds-push',routineName:'Push day',startedAt:at,finishedAt:at + 600000,notes:'',
         exercises:[{exerciseId:'ds-bench',name:'Bench Press',category:'Push',unit:'kg',loadMode:'total',plannedSets:3,targetRepsMin:5,targetRepsMax:8,targetRir:2,
           sets:[1,2,3].map(n => ({id:'ds-r' + n,weight:85,reps:8,rir:2,unit:'kg',completed:true}))}]});
-      t.navigate('routines');
+      t.navigate('today');
     });
     await ds.getByRole('button', {name:'Push day', exact:true}).click();
     const cueSheet = ds.getByRole('dialog', {name:'Push day'});

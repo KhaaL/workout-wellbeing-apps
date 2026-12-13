@@ -223,6 +223,6 @@ function deleteExercise(id){
     context.render();
   });
 }
-    return {saveNewExercise,syncExerciseDefinitionToActiveWorkout,saveExerciseDraft,confirmHistorySplit,applyExerciseDraft,setExerciseArchived,canMergeExercises,mergeExerciseInto,mergeExercises,duplicateExercise,deleteExercise};
+    return {saveNewExercise,saveExerciseDraft,setExerciseArchived,canMergeExercises,mergeExerciseInto,mergeExercises,duplicateExercise,deleteExercise};
   }
 };

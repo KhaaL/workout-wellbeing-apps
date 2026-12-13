@@ -11,7 +11,7 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, switchSupersetMember, currentMemberIndex,
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, switchSupersetMember, currentMemberIndex,
       get timer(){return timer}, get restTimers(){return restTimers}, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');

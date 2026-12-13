@@ -41,7 +41,7 @@ const session = { id:'w-now', routineId:'r', routineName:'Upper', startedAt:T, f
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, openDetail, sessionCopy, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, openDetail, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(({ lib, previous, session, T }) => {
@@ -56,7 +56,7 @@ const session = { id:'w-now', routineId:'r', routineName:'Upper', startedAt:T, f
     await page.getByRole('button', { name:'Copy to clipboard' }).click();
     await page.waitForFunction(() => /Session copied to clipboard/.test(document.querySelector('#toast-region').textContent));
     const text = await page.evaluate(() => navigator.clipboard.readText());
-    assert.match(text, /^Lift Log session from 2026-03-02, copied for a coach\./);
+    assert.match(text, /^Liftlog session from 2026-03-02, copied for a coach\./);
     assert.match(text, /reps in reserve \(RIR\): 0 means no rep was left/);
     assert.match(text, /includes the set itself and any exercise done in between/);
     const data = JSON.parse(text.slice(text.indexOf('```json') + 7, text.lastIndexOf('```')));
