@@ -4295,7 +4295,7 @@ const workoutHandoff=LiftlogStorage.createHandoff({getState:()=>state,remote:rem
   pause:()=>{pauseAllTimers();if(!flushSave())throw new Error('Workout could not be saved.');},
   confirm:(...args)=>confirmDlg(...args),onChange:()=>render(),notify:text=>toast(text)});
 /* Every action a held workout blocks gives the same reason. */
-function handoffBlocked(){if(!workoutHandoff.held())return false;toast('Workout held for handoff — cancel it in Settings to continue here');return true;}
+function handoffBlocked(){if(!workoutHandoff.held())return false;toast('Workout held for handoff. Cancel the handoff in Settings to continue here.');return true;}
 /* Record recovery is device-local and never replaces unrelated workout data. */
 function undoWorkout(root,id){return root.activeWorkout?.id===id?root.activeWorkout:root.workouts.find(w=>w.id===id);}
 function undoBlock(root,target){
