@@ -101,5 +101,5 @@ globalThis.WorkoutStorage = (() => {
       get pending(){return pending;}, get warning(){return warning;}, get existing(){return existing;}, set existing(value){existing = value;}};
   }
   // One cloud connection for every app on the site; see remote.js.
-  return {version:'1.0.0', SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, enforceLimits, createLocal};
+  return {SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, enforceLimits, createLocal};
 })();

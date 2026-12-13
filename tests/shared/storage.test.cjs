@@ -295,16 +295,13 @@ test('Automatic separate-file mode retains both devices’ independent backups d
   assert.equal(first.bike.remote.readRemoteWork().pending,false);assert.equal(first.bike.remote.configPayload().syncMode,'immutable');
   await assert.rejects(first.bike.remote.s3Request(automatic,'PUT','{}',{headers:{'if-none-match':'*'}}),/newly generated/);
 });
-test('Provider checks report unsupported conditions without blocking separate backups; explicit legacy restore stays paused',async()=>{
+test('Provider checks report unsupported conditions without blocking separate backups',async()=>{
   const d=setup(),store=probeStore(d,{ignoreConditions:true});d.bike.remote.saveRemoteConfig({...cfg,syncMode:'auto'});
   d.bike.write('bike-cardio.history.v1',[legacyRecord()]);const legacy=d.bike.backup();legacy.history[0].metrics.notes='legacy cloud';
   store.objects.set('bike-cardio-backup.json',{raw:JSON.stringify(legacy),etag:'"legacy"'});
   const report=await d.bike.remote.remoteCheckProvider();assert.equal(report.ifMatch,'failed');assert.equal(report.ifNoneMatch,'failed');assert.equal(report.compatible,true);assert.equal(report.mode,'immutable');
   const before=JSON.stringify(d.bike.state);store.calls.length=0;await d.bike.remote.remoteStartupSync();assert.equal(JSON.stringify(d.bike.state),before);assert.equal(store.calls.length,0);
   await d.bike.remote.remoteBackup();assert.ok(store.calls.some(c=>c.method==='PUT'&&c.key.includes('.snapshots/')));
-  await d.bike.remote.remoteRestoreLegacy();assert.equal(d.bike.state.history[0].metrics.notes,'legacy cloud');assert.equal(d.bike.remote.remoteSyncPaused(),true);
-  assert.equal(JSON.parse(d.map.get('bike-cardio.v1.before-remote-restore')).history[0].metrics.notes,'original');
-  store.calls.length=0;await d.bike.remote.remoteResumeSync();assert.equal(d.bike.remote.remoteSyncPaused(),false);assert.ok(store.calls.every(c=>c.key.includes('.snapshots/')));
 });
 test('immutable retries never overwrite an earlier upload and failed read-back does not claim success',async()=>{
   const d=setup(),store=probeStore(d);d.bike.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});d.bike.write('bike-cardio.history.v1',[legacyRecord()]);

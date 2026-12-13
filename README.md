@@ -116,7 +116,7 @@ backup and update machinery, while its data, theme and offline cache have
 separate namespaces. It backs up to `tabata-backup.json` through the site's
 shared cloud connection (see [Shared cloud connection](#shared-cloud-connection)).
 
-`npm run build:tabata` builds the site; Tabata is served from `dist/tabata/`. For direct source previews, serve the
+`npm run build` builds the site; Tabata is served from `dist/tabata/`. For direct source previews, serve the
 repository root and open `apps/tabata/`: it loads canonical styles and scripts
 without a build. Source previews require the rest of the checkout, and offline
 installation is provided by the built app. `npm run test:tabata-browser` checks mobile
@@ -260,8 +260,10 @@ those pairs empty, so every module exists once, in its canonical file; a missing
 doubled or reversed pair stops the build. Run or test the built app in `dist/`:
 the source HTML lacks its modules until built, and deployed apps fetch no
 extracted files. Shared styles come from `packages/app-ui/themes.css` and
-`components.css`; `foundation.js` provides theme application, navigation and
-numeric steppers. Security-header
+`components.css`, which style only shared components and the standard classes
+they emit (`btn`, `hint`, `form-actions`, `desc`, `setting-block`). Each app
+keeps its own layout in its own `<style>`. `foundation.js` provides theme
+application, navigation and numeric steppers. Security-header
 hashes and offline cache versions are generated from the deployed assets.
 
 Browser checks use isolated profiles and mocked cloud services. Set

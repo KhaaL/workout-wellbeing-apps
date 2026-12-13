@@ -1,19 +1,18 @@
 /* Shared storage tools presentation. Provider responses and keys stay inert text. */
-/* `parts` picks sections ('mode', 'checks', 'snapshots') so an app can place
-   them apart or leave one out; the default renders all of them in order. */
-WorkoutStorage.renderRemoteTools = function(container, remote, download, layout='liftlog', parts=['mode','checks','snapshots']) {
+/* `parts` picks the sections to render: 'checks' (Troubleshooting) and
+   'snapshots' (Earlier cloud backups). */
+WorkoutStorage.renderRemoteTools = function(container, remote, download, parts) {
   const state=remote.remoteTools(),cfg=remote.loadRemoteConfig();
   container.replaceChildren();if(!cfg)return;
   const element=(tag,text,parent=container)=>{const node=document.createElement(tag);if(text!=null)node.textContent=text;parent.append(node);return node;};
-  const paragraph=(text,parent=container)=>{const node=element('p',text,parent);node.className=layout==='bike'?'small':'hint';return node;};
-  const actions=parent=>{const node=element('div',null,parent);node.className=layout==='bike'?'stack':'form-actions';return node;};
+  const paragraph=(text,parent=container)=>{const node=element('p',text,parent);node.className='hint';return node;};
+  const actions=parent=>{const node=element('div',null,parent);node.className='form-actions';return node;};
   const run=action=>Promise.resolve().then(action).catch(()=>{});
   const button=(text,id,action,parent,disabled=false)=>{
-    const node=element('button',text,parent);node.type='button';node.id=id;node.className=layout==='bike'?'secondary':'btn';
+    const node=element('button',text,parent);node.type='button';node.id=id;node.className='btn';
     node.disabled=state.busy||disabled;node.addEventListener('click',()=>run(action));return node;
   };
   const immutable=state.mode==='immutable',term=immutable?'cloud backups':'cloud sync';
-  if(parts.includes('mode'))paragraph(immutable?'Separate backups: each upload creates a new file. Devices keep their local copies until you explicitly restore a chosen backup.':'Conditional sync: the provider must enforce overwrite protection before multiple devices can safely update one backup.');
   let controls;
   if(parts.includes('checks')){
     element('h3','Provider check');
@@ -47,7 +46,7 @@ WorkoutStorage.renderRemoteTools = function(container, remote, download, layout=
   const list=element('div');list.id='snapshotList';
   if(state.snapshots&&!state.snapshots.items.length)paragraph('No earlier backups found at this path.',list);
   for(const [index,item]of (state.snapshots?.items||[]).entries()){
-    const row=element('div',null,list);row.className=layout==='bike'?'card':'setting-block';
+    const row=element('div',null,list);row.className='setting-block';
     paragraph(new Date(item.at).toLocaleString()+' · '+(item.size/1024).toFixed(1)+' KiB',row);
     paragraph(item.key,row).style.overflowWrap='anywhere';
     if(item.summary)paragraph(`${item.summary.records} ${item.summary.recordLabel}${item.summary.hasActive?' · includes a saved workout':''}${item.summary.exportedAt?' · backup exported '+new Date(item.summary.exportedAt).toLocaleString():''}`,row);

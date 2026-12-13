@@ -1336,6 +1336,36 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
+
+/* Workout screen, value editor and set controls, moved here from the shared components.css.
+   Set buttons also carry .btn, so .btn.… keeps their 48px height above the shared .btn rule. */
+.numeric-editor{width:min(440px,calc(100vw - 24px));padding:24px}
+.numeric-editor h2{font-size:var(--fs-lg);margin:0 0 12px}
+.numeric-editor .field{margin-bottom:16px}
+.numeric-editor .editor-actions{display:grid;gap:8px}
+.numeric-editor button{min-height:48px}
+.btn.set-edit-btn{min-width:48px;min-height:48px;padding-inline:0;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted)}
+.set-edit-btn .ic{width:18px;height:18px}
+@media(hover:hover){.set-edit-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}}
+.btn.set-done-btn,.strip-step,.strip-num{min-width:48px;min-height:48px}
+@media(max-width:700px),(pointer:coarse){
+  .btn-sm,.icon-btn{min-height:48px}
+  .radio-pill span{display:flex;align-items:center;justify-content:center;min-height:48px}
+}
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){
+  .actionbar .ab-rows{max-width:600px;margin:auto}
+  .actionbar .ab-row{gap:8px}
+}
+@media(max-width:400px){
+  .sets{--mark-w:10px;--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 44px 48px 48px;gap:4px}
+  .sets.no-rpe{--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 48px 48px}
+  .sets.no-weight{--sets-cols:var(--mark-w) minmax(0,1fr) 44px 48px 48px}
+  .sets.no-weight.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) 48px 48px}
+  .sets-head,.set-row{gap:4px}
+  .set-row input{padding-inline:4px}
+  .set-done-btn{min-width:48px}
+  .ab-time{font-size:23px;min-width:64px}
+}
 </style>
 <style id="app-ui-styles">
 /* app-ui-styles:start */

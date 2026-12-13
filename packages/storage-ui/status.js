@@ -18,7 +18,7 @@ WorkoutStorage.pauseReasons = {
 WorkoutStorage.storageSummary = function(input){
   const cloudAt=Number(input.cloudAt)||null,fileAt=Number(input.fileAt)||null;
   const conditional=input.mode==='conditional',term=conditional?'Cloud sync':'Cloud backups';
-  const base={cloudAt,fileAt,pausedAt:null,configured:!!input.configured,detailsLabel:input.detailsLabel||'Backup settings',action:'download',actionLabel:'Download full backup',tone:'neutral',detail:'Your data is saved on this device.'};
+  const base={cloudAt,fileAt,pausedAt:null,configured:!!input.configured,action:'download',actionLabel:'Download full backup',tone:'neutral',detail:'Your data is saved on this device.'};
   const state=(id,title,detail,action=base.action,actionLabel=base.actionLabel,tone=base.tone)=>({...base,id,title,detail,action,actionLabel,tone});
   if(input.failed||input.blocked)return state('attention','Needs attention','Changes may only be in memory. Keep this page open and download a backup.','download','Download full backup','danger');
   if(input.localPending)return state('saving','Saving on this device…','Keep this page open until saving finishes.',null,null);
@@ -94,6 +94,6 @@ WorkoutStorage.renderStorageSummary = function(container,input,actions){
   if(model.action)button(model.action,model.actionLabel,true);
   if(model.action&&model.action!=='download')button('download','Download full backup',false);
   // Setting up or reviewing the connection already opens the same section.
-  if(model.action!=='configure')button('details',model.detailsLabel,false);
+  if(model.action!=='configure')button('details','Backup settings',false);
   if(focused)(buttons.querySelector('[data-storage-action="'+focused+'"]')||buttons.lastElementChild)?.focus();
 };

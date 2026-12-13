@@ -1,6 +1,8 @@
 // Settings parity across the four apps on one origin: section order, the status
 // card, one theme control, and one shared Backups & cloud storage panel with the
 // same parts, fields and cloud buttons for each backup mode and pause state.
+// Shared components use one class vocabulary, and the App updates status line
+// has the same colour and size in every app.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const site=require('./site-server.cjs');
@@ -40,7 +42,7 @@ const EXPECTED={
       catch(error){assert.deepEqual(await cloudButtons(),labels,app);}
     };
     await page.goto(origin+'/');
-    const modes=[],themes=[],panels=[];
+    const modes=[],themes=[],panels=[],updates=[];
     for(const [app,spec] of Object.entries(APPS)){
       await connect('immutable');await page.evaluate(ns=>localStorage.removeItem(ns+'.remote-paused'),spec.ns);
       await open(app);
@@ -52,7 +54,11 @@ const EXPECTED={
         const panel=main.querySelector('.storage-panel'),shape=[...panel.querySelectorAll('h3,summary,button[id],input[id],select[id],label')].map(node=>node.tagName+'#'+node.id+':'+(node.matches('summary')?node.firstChild.firstChild.textContent:node.matches('h3,label')?node.textContent.trim():''));
         return {titles,labels,shape,status:!!document.querySelector('#storage-summary h2'),h1:[...main.querySelectorAll('h1')].filter(visible).map(node=>node.textContent.trim()),text:main.textContent,
           modes:[...main.querySelectorAll('#cloudMode option')].map(node=>[node.value,node.textContent]),
-          themes:[...document.querySelectorAll('#themeChoice option')].map(node=>node.value)};
+          themes:[...document.querySelectorAll('#themeChoice option')].map(node=>node.value),
+          // The update status line and the classes shared components emit.
+          update:(()=>{const node=document.querySelector('.app-updates .desc'),style=node&&getComputedStyle(node);return style&&{color:style.color,size:style.fontSize};})(),
+          vocabulary:[...document.querySelectorAll('.storage-panel button,.storage-panel .sp-file,.app-updates button')].map(node=>node.className.split(' ').filter(name=>name.startsWith('btn')||['secondary','primary','small','stack','card'].includes(name)).join(' ')),
+          toolBlocks:[...document.querySelectorAll('.storage-panel .remote-tools p,.storage-panel .remote-tools div:not(#snapshotList)')].map(node=>node.className)};
       });
       assert.deepEqual(view.h1,['Settings'],app+' has one visible h1');assert.equal(view.status,true,app+' shows the storage status card');
       let at=-1;
@@ -60,7 +66,10 @@ const EXPECTED={
       assert.deepEqual(view.labels.filter(label=>FIELDS.includes(label)),FIELDS,app+' connection fields');
       for(const text of ['Path-style addressing','Check & save connection','Forget connection…','Download full backup','Restore from file'])assert.ok(view.text.includes(text),app+' shows '+text);
       assert.doesNotMatch(view.text,/legacy/i,app+' offers no legacy restore');
-      modes.push(view.modes);themes.push(view.themes);panels.push(view.shape);
+      modes.push(view.modes);themes.push(view.themes);panels.push(view.shape);updates.push(view.update);
+      assert.ok(view.vocabulary.length>10,app+' shared buttons found');
+      for(const name of view.vocabulary)assert.match(name,/^btn( btn-(primary|danger))?$/,app+' shared buttons use the btn classes: '+JSON.stringify(view.vocabulary));
+      for(const name of view.toolBlocks)assert.ok(['hint','form-actions'].includes(name),app+' troubleshooting and earlier backups use hint and form-actions: '+JSON.stringify(view.toolBlocks));
       await expectButtons(app,EXPECTED.immutable.running);await pause();await expectButtons(app,EXPECTED.immutable.paused);
       await connect('conditional');await page.evaluate(ns=>localStorage.removeItem(ns+'.remote-paused'),spec.ns);await open(app);
       await expectButtons(app,EXPECTED.conditional.running);await pause();await expectButtons(app,EXPECTED.conditional.paused);
@@ -69,6 +78,8 @@ const EXPECTED={
     for(const list of modes)assert.deepEqual(list,[['immutable','Separate backup files (recommended)'],['conditional','Conditional sync (one shared file)']]);
     for(const list of themes)assert.deepEqual(list,themes[0]);assert.equal(themes[0].length,14);
     for(const [index,shape] of panels.entries())assert.deepEqual(shape,panels[0],Object.keys(APPS)[index]+' panel matches Liftlog\'s');
+    assert.ok(updates[0]?.color&&updates[0]?.size,'the App updates status line is rendered');
+    for(const [index,update] of updates.entries())assert.deepEqual(update,updates[0],Object.keys(APPS)[index]+' App updates status line matches Liftlog\'s colour and size');
     assert.ok(panels[0].length>30,'the panel shape covers its controls');
     // The phone title row is the same shell in every app: the menu (three lines, named "Menu") first, the app name beside it, an empty action slot.
     const phone=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'}),small=await phone.newPage();small.on('pageerror',error=>errors.push(error.message));
