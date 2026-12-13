@@ -1380,6 +1380,20 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   .set-done-btn{min-width:48px}
   .ab-time{font-size:23px;min-width:64px}
 }
+/* Below 360 px the load and count boxes were 46 and 38 px wide, so "22.5"
+   showed as "22" and "8\u201310" as "8-". The workout card and its page give up
+   14 px of side padding each, and Done, Edit and the effort box give up 4 px
+   each (Done and Edit keep the 44 px floor), so the boxes get 62 px each, enough for "102.5" and "10\u201312". */
+@media(max-width:359px){
+  #main:has(.ex-panel){padding-inline:8px}
+  .ex-body{padding-inline:10px}
+  .set-row.is-current{margin-inline:-8px;padding-inline:8px}
+  .sets{--sets-cols:var(--mark-w) minmax(0,1fr) minmax(0,1fr) 40px 44px 44px}
+  .sets.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) minmax(0,1fr) 44px 44px}
+  .sets.no-weight{--sets-cols:var(--mark-w) minmax(0,1fr) 40px 44px 44px}
+  .sets.no-weight.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) 44px 44px}
+  .btn.set-done-btn,.btn.set-edit-btn{min-width:44px}
+}
 </style>
 <style id="app-ui-styles">
 /* app-ui-styles:start */
