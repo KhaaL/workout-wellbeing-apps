@@ -501,8 +501,26 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ab-meta{ font-size:var(--fs-xs); color:var(--muted); margin-bottom:calc(-1 * var(--sp-1)); }
 .ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:var(--fs-sm); color:var(--text); }
 .ab-group{ font-weight:400; color:var(--muted); }
-/* "Seated Row set 1 now": the member on screen can start while the bar counts a partner's rest. */
-.ab-now{ margin:0 0 calc(-1 * var(--sp-1)); font-size:var(--fs-sm); font-weight:700; color:var(--success); }
+/* A superset's bar: one clock per member, in the routine's order, so each
+   clock keeps its place whichever member is on screen. The member on screen
+   is outlined; the bar's buttons act on its clock. */
+.ab-slots{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:var(--sp-2); margin-top:var(--sp-2); }
+.ab-slot{ position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; min-height:56px;
+  padding:6px 10px 8px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); font:inherit; text-align:left; }
+button.ab-slot{ cursor:pointer; }
+.ab-slot.is-current{ border:2px solid var(--accent); padding:5px 9px 7px; }
+.ab-slot-name{ max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:var(--fs-sm); font-weight:650; }
+.ab-slot-next{ display:flex; flex-wrap:wrap; align-items:baseline; column-gap:4px; max-width:100%; white-space:nowrap; font-size:var(--fs-xs); color:var(--muted); }
+.ab-slot-time{ font-family:var(--font-mono); font-size:20px; font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; color:var(--muted); }
+/* Three or more clocks: the time always takes its own line, so the slots line up. */
+.ab-slots:has(> :nth-child(3)) .ab-slot-time{ flex-basis:100%; }
+.ab-slot.is-running .ab-slot-time{ color:var(--accent); }
+.ab-slot.is-soon .ab-slot-time{ color:var(--warning); }
+.ab-slot-now{ font-size:var(--fs-sm); font-weight:700; color:var(--success); }
+.ab-slot-fill{ position:absolute; left:0; bottom:0; height:4px; background:var(--accent); }
+.ab-slot.is-soon .ab-slot-fill{ background:var(--warning); }
+.actionbar.has-slots .ab-drain, .actionbar.has-slots .ab-time, .actionbar.has-slots #timer-label{ display:none; }
+.actionbar.has-slots .ab-meta:has(#timer-others[hidden]){ display:none; }
 .ab-others{ display:flex; gap:var(--sp-1); flex:0 1 auto; min-width:0; overflow:hidden; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
@@ -3121,6 +3139,13 @@ function restLabel(w, idx){
   return ex ? ex.name : '';
 }
 function pristineTimer(t){ return !t.running && !t.done && t.remaining >= t.total; }
+/* The superset run on screen, as session indices in routine order, when it
+   has two or more members; else null. Each gets a fixed clock in the bar. */
+function restSlots(){
+  const w = state.activeWorkout; if (!w) return null;
+  const run = supersetRun(w, w.currentExerciseIndex);
+  return run.length > 1 ? run : null;
+}
 function currentRestKey(){
   const w = state.activeWorkout;
   return w ? restKey(w, currentMemberIndex(w)) : '';
@@ -3136,6 +3161,9 @@ function currentRestKey(){
 function syncRestTimer(own){
   const w = state.activeWorkout;
   if (!w) return false;
+  /* a superset shows every member's clock in its own place, so the bar's
+     buttons always act on the member on screen */
+  if (restSlots()) own = true;
   const cur = currentRestKey();
   const label = cur ? restLabel(w, currentMemberIndex(w)) : '';
   const keys = new Set(w.exercises.map((ex, i) => restKey(w, i)));
@@ -3312,6 +3340,8 @@ function startGroupGap(){
   if (!w || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
   const ex = w.exercises[currentMemberIndex(w)];
   if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === timer.key) return;
+  /* members of a superset under way alternate without a group wait */
+  if ((restSlots() || []).some(i => w.exercises[i] !== ex && w.exercises[i].sets.some(s => s.completed))) return;
   const left = groupGapSeconds(ex);
   if (left == null) return;
   ui.groupGapFor = timer.key;
@@ -3513,7 +3543,8 @@ function timerLeft(t){
 function timerRemaining(){ return timerLeft(timer); }
 /* The other exercises' clocks that are still under way, for the bar's side list. */
 function otherRests(){
-  return [...restTimers.values()].filter(t => t.running || (!t.done && t.remaining < t.total));
+  const w = state.activeWorkout, mine = new Set((restSlots() || []).map(i => restKey(w, i)));
+  return [...restTimers.values()].filter(t => !mine.has(t.key) && (t.running || (!t.done && t.remaining < t.total)));
 }
 /* Under this many seconds the bar turns amber — a peripheral "nearly up"
    signal, so the digits don't have to be read. */
@@ -3529,6 +3560,14 @@ function paintTimerTime(){
   if (fill) fill.style.width = (timer.total > 0 ? clamp(rem/timer.total*100, 0, 100) : 0) + '%';
   const bar = $('#timer-panel');
   if (bar) bar.classList.toggle('is-soon', timer.running && rem <= REST_SOON);
+  $$('#timer-slots [data-key]').forEach(el => {
+    const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time'), fill = el.querySelector('.ab-slot-fill');
+    if (!t || !time) return;
+    const left = timerLeft(t);
+    time.textContent = fmtClock(left);
+    if (fill) fill.style.width = (t.total > 0 ? clamp(left / t.total * 100, 0, 100) : 0) + '%';
+    el.classList.toggle('is-soon', t.running && left <= REST_SOON);
+  });
   $$('#timer-others [data-key]').forEach(el => {
     const t = restTimers.get(el.dataset.key), time = el.querySelector('.ab-other-time');
     if (t && time) time.textContent = fmtClock(timerLeft(t));
@@ -3572,20 +3611,26 @@ function nextSetLabel(t, opts = {}){
   return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
     aria:'Time until ' + name + ' set ' + (open + 1) + (side ? ', ' + side + ' side' : '') + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
-/* While the bar counts a superset partner's rest, the member on screen may
-   be free to start: its own clock has not started or has finished. Then the
-   bar says so on a line of its own, "Seated Row set 1 now", above the
-   partner's countdown, so the countdown never reads as a wait for the set
-   on screen. '' when the member on screen is resting, done or is the clock's. */
-function startNowText(){
-  const w = state.activeWorkout, cur = currentRestKey();
-  if (!w || !cur || cur === timer.key || restPartner(timer.key) < 0 || !(timer.running || timer.done)) return '';
-  const own = restTimers.get(cur);
-  if (own && !own.done && !pristineTimer(own)) return '';
-  const block = w.exercises[currentMemberIndex(w)], open = block ? block.sets.findIndex(x => !x.completed) : -1;
-  if (open < 0) return '';
-  const side = nextSide(block);
-  return esc(block.name) + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' now';
+/* One member's clock in a superset's bar: its name, then the set it counts
+   down to with the time left ("set 2 (L) in 1:15"), or "set 1 now" when it
+   can start (its clock has not started or has finished), or "done". The
+   member on screen is outlined; another member's clock is a button that
+   switches to it. */
+function slotClock(t){ return !!t && (t.running || (!t.done && !pristineTimer(t))); }
+function restSlotHTML(i){
+  const w = state.activeWorkout, ex = w.exercises[i], key = restKey(w, i), t = clockFor(key);
+  const cur = i === currentMemberIndex(w), open = ex.sets.findIndex(x => !x.completed);
+  const side = open < 0 ? '' : nextSide(ex);
+  const setText = open < 0 ? '' : 'set ' + (open + 1) + (side ? ' <span class="ex-side" aria-hidden="true">(' + SIDE_LETTER[side] + ')</span><span class="sr-only">, ' + side + ' side,</span>' : '');
+  const counting = open >= 0 && slotClock(t), left = counting ? timerLeft(t) : 0;
+  const next = open < 0 ? '<span class="ab-slot-next">done</span>'
+    : counting ? '<span class="ab-slot-next"><span class="ab-slot-set">' + setText + ' in</span> <b class="ab-slot-time">' + fmtClock(left) + '</b>' + (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>'
+    : '<span class="ab-slot-next ab-slot-now">' + setText + ' now</span>';
+  const cls = 'ab-slot' + (cur ? ' is-current' : '') + (counting && t.running ? ' is-running' : '') + (counting && t.running && left <= REST_SOON ? ' is-soon' : '');
+  const body = '<span class="ab-slot-name">' + esc(ex.name) + '</span>' + next +
+    (counting ? '<i class="ab-slot-fill" aria-hidden="true" style="width:' + (t.total > 0 ? clamp(left / t.total * 100, 0, 100) : 0) + '%"></i>' : '');
+  return cur ? '<div class="' + cls + '" data-key="' + esc(key) + '" aria-current="true">' + body + '</div>'
+    : '<button type="button" class="' + cls + '" data-key="' + esc(key) + '" data-action="superset-switch" data-idx="' + i + '" aria-description="Switch to ' + esc(ex.name) + '">' + body + '</button>';
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
@@ -3599,9 +3644,10 @@ function drawTimer(){
   const label = $('#timer-label');
   const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
   if (label) label.innerHTML = next.html;
-  const now = $('#timer-now');
-  if (now){ const go = startNowText(); now.innerHTML = go; now.hidden = !go; }
   timeEl.setAttribute('aria-label', next.aria);
+  const slots = $('#timer-slots'), run = restSlots();
+  if (slots){ slots.innerHTML = run ? run.map(restSlotHTML).join('') : ''; slots.hidden = !run; }
+  if (bar) bar.classList.toggle('has-slots', !!run);
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
@@ -6367,7 +6413,7 @@ function htmlActionBar(){
   return '<div class="actionbar" id="timer-panel" aria-label="Rest timer">' +
     '<div class="ab-drain" aria-hidden="true"><i id="timer-fill"></i></div>' +
     '<div class="ab-rows">' +
-      '<p id="timer-now" class="ab-now" hidden></p>' +
+      '<div id="timer-slots" class="ab-slots" hidden></div>' +
       '<div class="ab-row ab-meta">' +
         '<span id="timer-label" class="ab-for">Rest</span>' +
         '<span id="timer-others" class="ab-others" aria-label="Other rests" hidden></span>' +
