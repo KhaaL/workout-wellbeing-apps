@@ -14,7 +14,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     const html = appWithTestAPI(`{ navigate, render, startRoutine, currentMemberIndex, prepareBackup, saveNewExercise, switchSupersetMember,
-      get timer(){return timer}, get state(){return state}, get ui(){return ui} }`);
+      get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const begin = (items, start = 'left') => page.evaluate(({ lib, items, start }) => {
@@ -69,15 +69,18 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     await page.getByRole('button', { name:'Undo left side' }).click();
     v = await look();
     assert.deepEqual(v.sets[1], { done:false, first:null }); assert.equal(v.half, false); assert.equal(v.running, false);
-    assert.match(v.label, /^SL RDL set 2 \(L\) in$/, 'the clock counts down to the reopened set, left side first');
+    assert.equal(v.label, 'SL RDL rest', 'the stopped clock shows the rest length, not a countdown');
 
     /* 4. Both taps: one row logged, the same rest for the right side, then the superset hands over. */
     await tapDone(); await tapDone();
     v = await page.evaluate(() => { const t = window.testAPI, ex = t.state.activeWorkout.exercises[0], s = ex.sets[1];
       return { done:s.completed, order:s.firstSideAt > 0 && s.completedAt >= s.firstSideAt, logged:ex.sets.filter(x => x.completed).length,
-        rest:t.timer.seconds, running:t.timer.running, key:t.timer.key, label:document.querySelector('#timer-label').textContent,
+        rest:(t.timer.key === 'exercise:rdl' ? t.timer : t.restTimers.get('exercise:rdl')).seconds,
+        running:(t.timer.key === 'exercise:rdl' ? t.timer : t.restTimers.get('exercise:rdl')).running,
+        slot:document.querySelector('#timer-slots .ab-slot[data-key="exercise:rdl"] .ab-slot-next').textContent.replace(/\d+:\d\d$/, 'm:ss'),
         now:t.state.activeWorkout.exercises[t.currentMemberIndex(t.state.activeWorkout)].name }; });
-    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, key:'exercise:rdl', label:'SL RDL set 3 (L) in', now:'Seated Row' });
+    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, slot:'set 3 (L), left side, in m:ss', now:'Seated Row' },
+      'the RDL rest runs in its own place in the bar while the row is up');
 
     /* 5. Un-logging a set clears its first side. */
     await page.evaluate(() => window.testAPI.switchSupersetMember(0));

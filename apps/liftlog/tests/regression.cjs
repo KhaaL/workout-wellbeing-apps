@@ -811,6 +811,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const resting = name => !!(clock(name) && clock(name).running);
       const barLabel = () => document.getElementById('timer-label').textContent;
       const others = () => document.getElementById('timer-others').textContent;
+      /* a superset's member clocks: what the named member's place in the bar reads */
+      const slot = name => { const el = [...document.querySelectorAll('#timer-slots .ab-slot')].find(e => e.querySelector('.ab-slot-name').textContent === name);
+        return el ? el.querySelector('.ab-slot-next').textContent.replace(/\s+/g, ' ').trim() : ''; };
+      const counting = name => /^set \d+ in \d+:\d\d$/.test(slot(name));
       t.startRoutine('rt-ss');
       const w = t.state.activeWorkout;
       check(w.exercises[0].supersetOf === w.exercises[1].supersetOf && w.currentExerciseIndex === 0 && w.supersetSide === 0,
@@ -819,12 +823,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const log = () => t.toggleSet(t.currentExercise().sets.find(s => !s.completed).id);
       log();
       check(t.currentExercise().name === 'Row' && w.currentExerciseIndex === 0 && w.supersetSide === 1 &&
-        resting('Bench') && !clock('Row') && /^Bench set \d+ (in|now)$/.test(barLabel()),
+        resting('Bench') && !resting('Row') && counting('Bench') && slot('Row') === 'set 1 now',
         'a set on the first member starts its own rest and hands over to the partner');
       check(t.isSettledRow(w, w.exercises[0], 0) === false, 'the waiting member is not treated as settled');
       log();
       check(t.currentExercise().name === 'Bench' && resting('Bench') && resting('Row') &&
-        /^Bench set \d+ (in|now)$/.test(barLabel()) && /Row set \d+ \d+:\d\d/.test(others()),
+        counting('Bench') && counting('Row') && t.timer.label === 'Bench',
         'each member rests on its own clock; returning shows its own rest, the partner\'s counts beside it');
       log(); log();
       check(t.currentExercise().name === 'Bench' && resting('Bench') && !resting('Row') && w.exercises[1].sets.every(s => s.completed),
@@ -857,25 +861,25 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.startRoutine('rt-ss');
       const w3 = t.state.activeWorkout;
       log(); log();
-      check(t.timer.running && t.timer.key === 'exercise:ex-a' && /^Bench set \d+ (in|now)$/.test(barLabel()) && others().includes('Row'),
+      check(t.timer.running && t.timer.key === 'exercise:ex-a' && counting('Bench') && counting('Row'),
         'superset members rest on separate clocks, each named for its exercise');
       w3.currentExerciseIndex = 2; w3.supersetSide = 0; t.render();
       check(t.timer.running && /^Bench set \d+ (in|now)$/.test(barLabel()),
         'an untouched exercise leaves the running rest on the bar, still named for its exercise');
       log();
-      check(t.currentExercise().name === 'Bench' && t.timer.key === 'exercise:ex-a' && /^Bench set \d+ (in|now)$/.test(barLabel()) &&
-        !others().includes('Plank') && others().includes('Row') && !resting('Plank'),
+      check(t.currentExercise().name === 'Bench' && t.timer.key === 'exercise:ex-a' && counting('Bench') &&
+        !others().includes('Plank') && counting('Row') && !resting('Plank'),
         'an exercise\'s last set starts no rest; going back shows the earlier rest, the partner\'s beside it');
       check(w3.restTimers.length === 1 && w3.restTimers.every(r => r.running) &&
         w3.restTimers.map(r => r.label).join() === 'Row',
         'every running rest is saved with the workout');
       w3.currentExerciseIndex = 0; w3.supersetSide = 1; t.render();
-      check(t.timer.running && /^Row set \d+ (in|now)$/.test(barLabel()) && others().includes('Bench'),
+      check(t.timer.running && t.timer.label === 'Row' && counting('Row') && counting('Bench'),
         'each superset member brings back its own rest');
       /* the pause's own repaint settles first, so only the tick can move the chip */
       t.pauseTimer();
       await new Promise(r => setTimeout(r, 400));
-      const benchChip = () => document.querySelector('#timer-others [data-key="exercise:ex-a"] .ab-other-time').textContent;
+      const benchChip = () => document.querySelector('#timer-slots [data-key="exercise:ex-a"] .ab-slot-time').textContent;
       const before = benchChip();
       t.restTimers.get('exercise:ex-a').endsAt -= 10000;
       await new Promise(r => setTimeout(r, 400));
@@ -889,7 +893,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.toggleSet(bench.sets[0].id);
       check(t.currentExercise() === bench && resting('Bench'), 'a superset warm-up stays on its exercise and rests like a straight set');
       t.toggleSet(bench.sets[1].id);
-      check(t.currentExercise().name === 'Row' && resting('Bench') && !clock('Row'),
+      check(t.currentExercise().name === 'Row' && resting('Bench') && !resting('Row'),
         'the first working set after a warm-up rests its own exercise and hands over as usual');
       t.state.activeWorkout = null;
       t.startRoutine('rt-ss');
