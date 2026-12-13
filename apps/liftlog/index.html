@@ -6546,7 +6546,7 @@ function routineDetailActions(r){
   return detailBtn('detail-del', 'routine-del', r.id, 'Delete ' + r.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
     (isPlan(r) ? '' : detailBtn('detail-plan', 'routine-plan-new', r.id, 'Plan a session from ' + r.name, IC.plus + '<span>Plan…</span>')) +
     detailBtn('detail-dup', 'routine-dup', r.id, 'Duplicate ' + r.name, IC.copy + '<span>Duplicate</span>') +
-    detailBtn('detail-edit', 'routine-edit', r.id, 'Edit ' + r.name, IC.pen + '<span>Edit</span>') +
+    detailBtn('detail-edit', 'routine-edit', r.id, 'Edit ' + r.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-icon') +
     detailBtn('detail-start', 'routine-start', r.id, 'Start ' + r.name, IC.play + '<span>Start</span>', 'btn-primary');
 }
 
