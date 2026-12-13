@@ -1,7 +1,7 @@
 // Browser checks for exercise instructions: the forms, the detail sheet and the workout pop-out.
 const assert = require('node:assert/strict');
 const {appWithTestAPI,launchBrowser}=require('./harness.cjs');
-const html=appWithTestAPI(`{navigate,render,startRoutine,startTimer,exerciseById,get timer(){return timer},get state(){return state},get ui(){return ui}}`);
+const html=appWithTestAPI(`{navigate,render,startRoutine,startTimer,exerciseById,get timer(){return timer},get state(){return state}}`);
 const steps='# Setup\nSeat height 4.\n\n1. Brace\n2. Press\n   - exhale at the top\n\n[a link](https://example.com)';
 (async()=>{
  const browser=await launchBrowser();const errors=[];

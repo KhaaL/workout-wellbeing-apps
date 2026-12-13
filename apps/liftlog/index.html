@@ -210,7 +210,6 @@ select{ appearance:none; padding-right:30px; background-image:linear-gradient(45
 .form-footer{ margin-top:var(--sp-5); padding-top:var(--sp-4); border-top:1px solid var(--border); }
 .form-footer .routine-add{ margin-left:auto; }
 .error-text{ color:var(--danger); font-size:var(--fs-sm); font-weight:600; }
-.warning-text{ color:var(--warning); font-size:var(--fs-sm); font-weight:500; }
 /* Not dismissable and not sticky: it sits under the header in normal flow so
    it cannot cover the session strip, and it stays until a write succeeds. */
 .save-banner{ background:var(--danger-soft); border-bottom:2px solid var(--danger-strong); }
@@ -244,7 +243,6 @@ kbd{
 .mb-3{ margin-bottom:var(--sp-3); }
 .mb-4{ margin-bottom:var(--sp-4); }
 .flex-2{ flex:2; }
-.flex-none{ flex:0 0 auto; }
 .push-right{ margin-left:auto; }
 .self-end{ justify-self:end; }
 .span-all{ grid-column:1 / -1; }
@@ -255,7 +253,6 @@ kbd{
 .panel-title{ font-size:var(--fs-md); font-weight:700; }
 .quote{ font-style:italic; }
 .ic-xs{ width:11px; height:11px; display:inline-block; vertical-align:-1px; }
-.ic-inline{ display:inline-block; vertical-align:-2px; }
 
 /* An archived exercise stays in the Exercises list, dimmed. */
 .ex-row.is-archived{ opacity:.72; }
@@ -510,7 +507,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .actionbar.is-running .ab-time{ color:var(--accent); }
 .actionbar.is-soon .ab-time{ color:var(--warning); }
 .actionbar.is-done .ab-time{ color:var(--success); }
-.ab-row .ab-grow{ flex:1; min-width:0; }
 .ab-row .btn{ white-space:nowrap; }
 .ab-icon{ flex:none; min-width:44px; padding-inline:10px; }
 .ab-row .ab-note{ margin-left:auto; }
@@ -647,7 +643,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .hist-title{ min-width:0; line-height:1.35; }
 .hist-title b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hist-title .k{ display:block; margin-top:2px; }
-.hist-detail{ border-bottom:1px solid var(--border); background:var(--surface-2); padding:var(--sp-4); }
 .md-note{ border-left:3px solid var(--border-strong); padding-left:var(--sp-3); }
 .md-note p{ margin:0 0 var(--sp-2); }
 .md-note p:last-child{ margin-bottom:0; }
@@ -821,7 +816,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
   line-height:1; pointer-events:none;
 }
 .superset-last::after{ content:"+"; font-size:13px; }
-.routine-pair-toolbar{ display:flex; flex-wrap:wrap; gap:var(--sp-2); }
 /* the shell's title row carries Finish on a phone (syncShellActions) */
 @media (max-width:700px),(max-height:550px) and (pointer:coarse){
   html.workout-screen .workout-head-actions{ display:none; }
@@ -836,7 +830,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .item-row > .item-name{ line-height:var(--control-h); padding-bottom:0; align-self:end; }
 .item-row > .set-plan-summary{ align-self:end; }
 .item-row .set-plan-open{ min-height:var(--control-h); }
-.routine-pair-toolbar{ margin:0 0 var(--sp-3); }
 .routine-pair-fields{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--sp-3); margin-top:var(--sp-3); }
 .routine-pair-existing{ margin:var(--sp-4) 0; }
 .routine-pair-existing h3{ font-size:var(--fs-sm); margin-bottom:var(--sp-2); }
@@ -1006,9 +999,6 @@ table.shortcuts tr:last-child td{ border-bottom:0; }
   font-size:var(--fs-sm); font-weight:600; transition:background .12s ease;
 }
 .file-btn:focus-within span{ outline:2px solid var(--focus); outline-offset:2px; }
-/* A secondary file action beside a view's main button: the size of .btn-sm
-   and the colour of .btn-quiet, so it does not compete with the main one. */
-.file-btn.is-quiet span{ min-height:30px; padding:3px var(--sp-3); font-size:var(--fs-xs); border-color:transparent; background:transparent; color:var(--muted); }
 /* A destructive choice in a shared dialog sits on its own line under the
    Cancel / confirm pair, after a rule. */
 .shared-actions .btn-apart{ order:3; flex-basis:100%; grid-column:1 / -1; margin-top:var(--sp-2) !important; }
@@ -1300,7 +1290,6 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
   .icon-btn:hover{ background:var(--surface-2); color:var(--text); border-color:var(--border); }
   .icon-btn.danger:hover{ color:var(--danger); border-color:var(--danger); background:var(--danger-soft); }
   .file-btn:hover span{ background:var(--surface-2); }
-  .file-btn.is-quiet:hover span{ color:var(--text); }
   .link-btn:hover{ text-decoration:none; }
   .footer-btn:hover{ color:var(--text); }
 }
@@ -1316,7 +1305,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
      tuned for a mouse, and these are the same controls under a thumb. */
   .btn{ min-height:44px; }
   .btn-big{ min-height:52px; }
-  .btn-sm,.file-btn.is-quiet span{ min-height:36px; }
+  .btn-sm{ min-height:36px; }
   .set-row input{ min-height:44px; }
   /* Destructive, and its neighbour is the control a thumb aims at between
      sets. It keeps its column but gives up the left 8px of it, so a miss to
@@ -1346,6 +1335,36 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{ animation:none !important; transition:none !important; scroll-behavior:auto !important; }
+}
+
+/* Workout screen, value editor and set controls, moved here from the shared components.css.
+   Set buttons also carry .btn, so .btn.… keeps their 48px height above the shared .btn rule. */
+.numeric-editor{width:min(440px,calc(100vw - 24px));padding:24px}
+.numeric-editor h2{font-size:var(--fs-lg);margin:0 0 12px}
+.numeric-editor .field{margin-bottom:16px}
+.numeric-editor .editor-actions{display:grid;gap:8px}
+.numeric-editor button{min-height:48px}
+.btn.set-edit-btn{min-width:48px;min-height:48px;padding-inline:0;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted)}
+.set-edit-btn .ic{width:18px;height:18px}
+@media(hover:hover){.set-edit-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}}
+.btn.set-done-btn,.strip-step,.strip-num{min-width:48px;min-height:48px}
+@media(max-width:700px),(pointer:coarse){
+  .btn-sm,.icon-btn{min-height:48px}
+  .radio-pill span{display:flex;align-items:center;justify-content:center;min-height:48px}
+}
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){
+  .actionbar .ab-rows{max-width:600px;margin:auto}
+  .actionbar .ab-row{gap:8px}
+}
+@media(max-width:400px){
+  .sets{--mark-w:10px;--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 44px 48px 48px;gap:4px}
+  .sets.no-rpe{--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 48px 48px}
+  .sets.no-weight{--sets-cols:var(--mark-w) minmax(0,1fr) 44px 48px 48px}
+  .sets.no-weight.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) 48px 48px}
+  .sets-head,.set-row{gap:4px}
+  .set-row input{padding-inline:4px}
+  .set-done-btn{min-width:48px}
+  .ab-time{font-size:23px;min-width:64px}
 }
 </style>
 <style id="app-ui-styles">
@@ -1740,7 +1759,6 @@ const IC = {
   copy:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
   play:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>',
   pause:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3.4v14H7zM13.6 5H17v14h-3.4z"/></svg>',
-  timer:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9.5V13l2.5 2M9.5 2.5h5"/></svg>',
   flag:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4"/><path d="M5 4h13l-2.5 4L18 12H5"/></svg>',
   box:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/></svg>',
   /* one side of a unilateral set logged: the box half filled along its diagonal */
@@ -1763,16 +1781,12 @@ const IC = {
 /* How an exercise is measured. Bodyweight sets can carry separate added load. */
 const UNITS = ['kg','lb','bw','time'];
 const isUnit = u => UNITS.indexOf(u) !== -1;
-const UNIT_TEXT = {                       /* short form, used in lists */
-  kg:'kg', lb:'lb', bw:'bodyweight', time:'timed'
-};
 const UNIT_OPTION_TEXT = {                /* long form, used in <select> */
   kg:'kg', lb:'lb', bw:'bodyweight', time:'time (seconds)'
 };
 const exerciseMeasureKind = unit => unit === 'time' ? 'time' : unit === 'bw' ? 'bodyweight' : 'weighted';
 const EXERCISE_CATEGORIES = ['Push','Pull','Legs','Hinge','Core','Cardio','Other'];
 const MOVEMENT_FAMILIES = ['horizontal_push','vertical_push','horizontal_pull','vertical_pull','squat','hinge','core','cardio','other'];
-const LOAD_MODES = ['total','per_hand','machine_stack','bodyweight_added','duration'];
 const LOAD_MODE_TEXT = {
   total:'Total load', per_hand:'Per hand', machine_stack:'Machine stack',
   bodyweight_added:'Bodyweight + added load', duration:'Duration'
@@ -1937,11 +1951,11 @@ const PAIR_KEYS = ['eitherOf', 'supersetOf'];
 /* Single-key view switches, shared by the shortcut handler. */
 const NAV_KEYS = { t:'today', h:'history', e:'exercises' };
 
-/* One list drives both the help dialog and the Settings table. */
 /* What a toggled switch is called in its confirmation toast. Every boolean
    setting with a switch needs an entry, or the toast names the wrong one. */
 const SETTING_LABEL = { autoRest:'Auto-rest', sound:'Timer sound', vibrate:'Timer vibration' };
 
+/* The keys the help dialog lists. */
 const SHORTCUTS = [
   { keys:['?'], text:'Open shortcut help' },
   { keys:['/'], text:'Focus search (Exercises)' },
@@ -1959,7 +1973,6 @@ const SHORTCUTS = [
    STORAGE
    ============================================================ */
 const BACKUP_MAX_BYTES = 8 * 1024 * 1024;
-const BACKUP_MAX_NODES = 200000;
 const LS_KEY = 'liftlog.v1';
 const LS_RESCUE_KEY = 'liftlog.v1.unreadable';  /* holds data we could not load, so nothing is lost silently */
 const LS_REMOTE_RESTORE_KEY = 'liftlog.v1.before-remote-restore';
@@ -2000,7 +2013,6 @@ const EXPORT_SCHEMA = '1.19.0'; /* version of the documented import/export contr
                                   1.18: exercises[].sideRestSeconds and sets[].leftDoneAt;
                                   1.19: exercises[].unilateral, sets[].firstSide/firstSideAt, settings.unilateralStart */
 
-/* Set by load() when stored data could not be used, surfaced once after init. */
 const localStore = LiftlogStorage.createLocal({
   key:LS_KEY,rescueKey:LS_RESCUE_KEY,getState:()=>state,setState:value=>{state=value;},
   /* The seed goes through the same migration and normalization as every load.
@@ -2034,9 +2046,6 @@ const persistence = WorkoutStorage.createPersistence({askedKey:LS_PERSIST_ASKED,
 function refreshStorageState(){persistence.refresh();}
 /* fromUser: the Settings button, where undoing an earlier refusal is the point. */
 function requestPersistence(fromUser){return persistence.request(fromUser);}
-/* Stored data we cannot read is never overwritten in place: it is moved aside
-   first so a bad parse or a downgrade can still be recovered by hand. */
-function rescueUnreadable(raw,why){return localStore.rescue(raw,why);}
 function load(){return localStore.load();}
 /* IDs are opaque strings, not HTML or CSS selectors. Control characters cannot
    round-trip through HTML attributes; punctuation, quotes and Unicode can. */
@@ -2702,7 +2711,7 @@ function freshUI(){
     routineDraft:null,          /* object while editing a routine */
     routineError:'',
     pairKind:'eitherOf', pairScope:'routine',
-    exerciseDraft:null,         /* object while editing one exercise row */
+    exerciseDraft:null,         /* object while the exercise edit sheet is open */
     showArchivedExercises:false,
     mergeExerciseId:null,
     mergeExerciseError:'',
@@ -2746,8 +2755,6 @@ function resetUI(){
    Every navigation path goes through here — nav buttons and shortcuts alike.
    A detail sheet belongs to its view too; `detail` opens one on arrival. */
 function navigate(view, detail){
-  /* Routines used to have a tab of their own; their list is the Workout tab now. */
-  if (view === 'routines') view = 'today';
   if (ui.view !== view){
     if (view === 'today') focusReadyMember();
     ui.cueMenuId = null;
@@ -3178,7 +3185,7 @@ function endRest(){
   loadTimer(currentRestSeconds());
 }
 function startTimer(){
-  if(workoutHandoff.held()){toast('Workout held for handoff — cancel it in Settings to continue here');return;}
+  if(handoffBlocked())return;
   if (timer.remaining <= 0){ timer.remaining = timer.seconds; timer.total = timer.seconds; timer.done = false; }
   timer.endsAt = Date.now() + timer.remaining * 1000;
   timer.running = true;
@@ -3265,13 +3272,10 @@ function isUnilateral(block){
   const def = block && exerciseById(canonicalExerciseId(block.exerciseId));
   return !!(def && def.unilateral === true);
 }
-function oneSideAtATime(block, set){
-  return isUnilateral(block) && !!set;
-}
 const otherSide = side => side === 'right' ? 'left' : 'right';
 /* The set whose first side is logged and second side is still open, if any. */
 function halfDoneSet(block){
-  return block && Array.isArray(block.sets) ? block.sets.find(x => !x.completed && x.firstSideAt && oneSideAtATime(block, x)) || null : null;
+  return block && Array.isArray(block.sets) ? block.sets.find(x => !x.completed && x.firstSideAt && isUnilateral(block)) || null : null;
 }
 /* The side the next tap logs on a unilateral exercise, else ''. */
 function nextSide(block){
@@ -3848,8 +3852,6 @@ function workoutDuration(w){
    ============================================================ */
 function workoutController(){
   return workoutControllerInstance ||= LiftlogWorkoutController.create({
-    get IC(){return IC;},
-    get SORTABLES(){return SORTABLES;},
     get WorkoutUI(){return WorkoutUI;},
     get discardRecoverableWorkout(){return discardRecoverableWorkout;},
     get announce(){return announce;},
@@ -3858,7 +3860,7 @@ function workoutController(){
     get confirmDlg(){return confirmDlg;},
     get convertWeight(){return convertWeight;},
     get currentRestSeconds(){return currentRestSeconds;},
-    get oneSideAtATime(){return oneSideAtATime;},
+    get isUnilateral(){return isUnilateral;},
     get otherSide(){return otherSide;},
     get deleteRecoverableSet(){return deleteRecoverableSet;},
     get dialog(){return dialog;},
@@ -3875,12 +3877,12 @@ function workoutController(){
     get setExclusion(){return setExclusion;},
     get isWarmup(){return isWarmup;},
     get setFieldsHTML(){return setFieldsHTML;},
-    get lastPerformance(){return lastPerformance;},
     get seedPerformance(){return seedPerformance;},
     get loadCueFor(){return loadCueFor;},
     get loadTimer(){return loadTimer;},
     get backupReminder(){return backupReminder;},
     get routineGroups(){return routineGroups;},
+    get groupPlannedSets(){return groupPlannedSets;},
     get navigate(){return navigate;},
     get normalizeLoadMode(){return normalizeLoadMode;},
     get normalizeSetNumber(){return normalizeSetNumber;},
@@ -3896,7 +3898,6 @@ function workoutController(){
     get sortWorkouts(){return sortWorkouts;},
     get startTimer(){return startTimer;},
     get endRest(){return endRest;},
-    get syncRestTimer(){return syncRestTimer;},
     get suggestedLoad(){return suggestedLoad;},
     get state(){return state;},
     get toNum(){return toNum;},
@@ -3906,14 +3907,15 @@ function workoutController(){
     get uid(){return uid;},
     get unitLabel(){return unitLabel;},
     get workoutHandoff(){return workoutHandoff;},
+    get handoffBlocked(){return handoffBlocked;},
+    get saveIconBtn(){return saveIconBtn;},
+    get actionMenu(){return actionMenu;},
     get workoutSets(){return workoutSets;},
     get workoutVolume(){return workoutVolume;}
   });
 }
-function newSetFrom(...args){return workoutController().newSetFrom(...args);}
 function buildWorkoutExercise(...args){return workoutController().buildWorkoutExercise(...args);}
 function beginWorkout(...args){return workoutController().beginWorkout(...args);}
-function startSession(...args){return workoutController().startSession(...args);}
 function newWorkout(...args){return workoutController().newWorkout(...args);}
 function startRoutine(...args){return workoutController().startRoutine(...args);}
 function startEmpty(...args){return workoutController().startEmpty(...args);}
@@ -3922,25 +3924,19 @@ function addExerciseToWorkout(...args){return workoutController().addExerciseToW
 function supersetRun(...args){return workoutController().supersetRun(...args);}
 function currentMemberIndex(...args){return workoutController().currentMemberIndex(...args);}
 function pointAt(...args){return workoutController().pointAt(...args);}
-function enterAt(...args){return workoutController().enterAt(...args);}
 function settleSupersets(...args){return workoutController().settleSupersets(...args);}
-function supersetTurn(...args){return workoutController().supersetTurn(...args);}
 function currentExercise(...args){return workoutController().currentExercise(...args);}
 function allSetsDone(...args){return workoutController().allSetsDone(...args);}
-function fillSetDefaults(...args){return workoutController().fillSetDefaults(...args);}
 function toggleWarmup(...args){return workoutController().toggleWarmup(...args);}
 function toggleSet(...args){return workoutController().toggleSet(...args);}
 function switchSupersetMember(...args){return workoutController().switchSupersetMember(...args);}
-function cascadeSetField(...args){return workoutController().cascadeSetField(...args);}
 function cascadeWeight(...args){return workoutController().cascadeWeight(...args);}
 function setReps(...args){return workoutController().setReps(...args);}
 function openSetEditor(...args){return workoutController().openSetEditor(...args);}
 function deleteSet(...args){return workoutController().deleteSet(...args);}
-function confirmExerciseRemoval(...args){return workoutController().confirmExerciseRemoval(...args);}
 function addSet(...args){return workoutController().addSet(...args);}
 function canSwap(...args){return workoutController().canSwap(...args);}
 function swapExercise(...args){return workoutController().swapExercise(...args);}
-function openSwapDialog(...args){return workoutController().openSwapDialog(...args);}
 function openExerciseMenu(...args){return workoutController().openExerciseMenu(...args);}
 function warmupPlan(...args){return workoutController().warmupPlan(...args);}
 function addWarmups(...args){return workoutController().addWarmups(...args);}
@@ -3992,7 +3988,6 @@ function routinesController(){
     get unpairSessionExercises(){return unpairSessionExercises;}
   });
 }
-function pairKeyOf(...args){return routinesController().pairKeyOf(...args);}
 function cleanRoutinePairs(...args){return routinesController().cleanRoutinePairs(...args);}
 function routineGroups(...args){return routinesController().routineGroups(...args);}
 function groupPlannedSets(...args){return routinesController().groupPlannedSets(...args);}
@@ -4000,7 +3995,6 @@ function keepRoutinePairsAdjacent(...args){return routinesController().keepRouti
 function routineSummary(...args){return routinesController().routineSummary(...args);}
 function normalizeRoutineItem(...args){return routinesController().normalizeRoutineItem(...args);}
 function normalizeKeptSupersets(...args){return routinesController().normalizeKeptSupersets(...args);}
-function supersetPairs(...args){return routinesController().supersetPairs(...args);}
 function keptSupersetKey(...args){return routinesController().keptSupersetKey(...args);}
 function normalizeWorkoutTargets(...args){return routinesController().normalizeWorkoutTargets(...args);}
 function repRangeState(...args){return routinesController().repRangeState(...args);}
@@ -4012,12 +4006,9 @@ function parseRepRange(...args){return routinesController().parseRepRange(...arg
 function targetRangeLabel(...args){return routinesController().targetRangeLabel(...args);}
 function pairRoutineItems(...args){return routinesController().pairRoutineItems(...args);}
 function unpairRoutineItems(...args){return routinesController().unpairRoutineItems(...args);}
-const PAIR_KINDS=routinesController().PAIR_KINDS;
 const SET_PLAN_TYPES=routinesController().SET_PLAN_TYPES;
-const PAIR_SCOPES=routinesController().PAIR_SCOPES;
 const pairScope=routinesController().pairScope;
 function pairCandidates(...args){return routinesController().pairCandidates(...args);}
-function pairPickerOptions(...args){return routinesController().pairPickerOptions(...args);}
 function refreshSecondPairPicker(...args){return routinesController().refreshSecondPairPicker(...args);}
 function renderPairWarning(...args){return routinesController().renderPairWarning(...args);}
 function keepSuperset(...args){return routinesController().keepSuperset(...args);}
@@ -4080,7 +4071,6 @@ function exercisesController(){
   return exercisesControllerInstance ||= LiftlogExerciseController.create({
     get LOAD_MODE_TEXT(){return LOAD_MODE_TEXT;},
     get combineProgressionPreferences(){return combineProgressionPreferences;},
-    get confirmDlg(){return confirmDlg;},
     get dialog(){return dialog;},
     get canonicalExerciseId(){return canonicalExerciseId;},
     get exerciseById(){return exerciseById;},
@@ -4113,10 +4103,7 @@ function exercisesController(){
   });
 }
 function saveNewExercise(...args){return exercisesController().saveNewExercise(...args);}
-function syncExerciseDefinitionToActiveWorkout(...args){return exercisesController().syncExerciseDefinitionToActiveWorkout(...args);}
 function saveExerciseDraft(...args){return exercisesController().saveExerciseDraft(...args);}
-function confirmHistorySplit(...args){return exercisesController().confirmHistorySplit(...args);}
-function applyExerciseDraft(...args){return exercisesController().applyExerciseDraft(...args);}
 function setExerciseArchived(...args){return exercisesController().setExerciseArchived(...args);}
 function canMergeExercises(...args){return exercisesController().canMergeExercises(...args);}
 function mergeExerciseInto(...args){return exercisesController().mergeExerciseInto(...args);}
@@ -4129,7 +4116,7 @@ function deleteExercise(...args){return exercisesController().deleteExercise(...
    ============================================================ */
 function setTheme(v){ state.settings.theme = v; applyTheme(); save(); }
 function setUnit(v){
-  if(workoutHandoff.held()){toast('Cancel the handoff before changing workout units');return;}
+  if(handoffBlocked())return;
   const from = state.settings.unit;
   if (v === from) return;
   state.settings.unit = v;
@@ -4288,20 +4275,20 @@ function applyFullBackup(obj, pauseCode = 'import'){
   const runningText = running ? ' The workout in progress (' + (running.routineName || 'Workout') + ' \u00b7 ' +
     plural(workoutSets(running), 'set') + ' logged) moves to Recently deleted, where you can restore it.' : '';
   return coordinateRemote(async ctx => {
-    const ok = await confirmDlg('Import data?', 'This replaces local exercises, routines, history and settings.' + runningText + ' Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Import & replace', true);
+    const ok = await confirmDlg('Restore backup?', 'This replaces local exercises, routines, history and settings.' + runningText + ' Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Restore backup', true);
     assertRemote(ctx);
-    if (!ok){ toast('Import cancelled — cloud sync remains paused'); return false; }
-    if (expected !== localRevisionKey()){ toast('Import cancelled — local data changed during confirmation'); return false; }
+    if (!ok){ toast('Restore cancelled. Cloud sync stays paused.'); return false; }
+    if (expected !== localRevisionKey()){ toast('Local data changed during review. Restore cancelled.'); return false; }
     // An explicit restore of different data is a new local edit, not an export.
     if (backupDataKey(candidate) !== backupDataKey(state))
       candidate.settings.lastModifiedAt = Math.max(Date.now(), remoteSnapshotTime(state) + 1, remoteSnapshotTime(candidate) + 1);
     let setAside = null;
     if (running){
-      if (!flushSave()){ toast('Import failed — previous data retained; cloud sync paused'); return false; }
+      if (!flushSave()){ toast('Restore could not be saved. Previous data retained; cloud sync paused.'); return false; }
       try { setAside = recentChanges.protect({target:{kind:'active', id:running.id}, before:WorkoutStorage.copy(running), after:null,
         label:'Workout in progress before restore', deleted:true}, () => commitSnapshot(candidate)); }
-      catch(e){ toast('Import failed — ' + e.message + ' Cloud sync paused.'); return false; }
-    } else if (!commitSnapshot(candidate)){ toast('Import failed — previous data retained; cloud sync paused'); return false; }
+      catch(e){ toast('Restore could not be saved. ' + e.message + ' Cloud sync paused.'); return false; }
+    } else if (!commitSnapshot(candidate)){ toast('Restore could not be saved. Previous data retained; cloud sync paused.'); return false; }
     scheduleRemoteBackup();
     setRemoteStatus('paused', 'Restored locally — cloud sync paused');
     toast('Restored locally — cloud sync paused' + (setAside ? '. The workout in progress is in Recently deleted.' : ''),
@@ -4322,8 +4309,6 @@ function applyFullBackup(obj, pauseCode = 'import'){
    the S3 API was chosen over WebDAV, and the bucket CORS policy it needs.
    ============================================================ */
 
-const LS_REMOTE_KEY = 'liftlog.v1.remote';
-const REMOTE_OBJECT_KEY_DEFAULT = 'liftlog-backup.json';
 const remoteEngine = LiftlogStorage.createRemote({
   recoveryKey:LS_REMOTE_RESTORE_KEY,local:localStore,getState:()=>state,
   prepare:(...args)=>prepareBackup(...args),validate:(...args)=>validateBackup(...args),backup:()=>backupPayload(),
@@ -4339,6 +4324,8 @@ const workoutHandoff=LiftlogStorage.createHandoff({getState:()=>state,remote:rem
   nameKey:normalizedExerciseName,sameContract:sameProgressionContract,
   pause:()=>{pauseAllTimers();if(!flushSave())throw new Error('Workout could not be saved.');},
   confirm:(...args)=>confirmDlg(...args),onChange:()=>render(),notify:text=>toast(text)});
+/* Every action a held workout blocks gives the same reason. */
+function handoffBlocked(){if(!workoutHandoff.held())return false;toast('Workout held for handoff. Cancel the handoff in Settings to continue here.');return true;}
 /* Record recovery is device-local and never replaces unrelated workout data. */
 function undoWorkout(root,id){return root.activeWorkout?.id===id?root.activeWorkout:root.workouts.find(w=>w.id===id);}
 function undoBlock(root,target){
@@ -4460,15 +4447,8 @@ function openStorageOptions(target){
   const focus=node||section.querySelector('summary');focus?.scrollIntoView({block:target==='review'?'center':'nearest'});focus?.focus();
 }
 function storageSummaryInput(){
-  const cfg=loadRemoteConfig();
-  return {
-    failed:localStore.failed,blocked:localStore.blocked,localPending:localStore.pending,
-    configured:!!cfg,paused:remoteSyncPaused(),pause:remoteEngine.remotePauseInfo(),held:!!workoutHandoff.held(),online:navigator.onLine,
-    status:ui.remoteStatus,errorCategory:remoteEngine.diagnosticsPayload().lastError?.category,busy:ui.remoteBusy,
-    pending:!!readRemoteWork()?.pending,revision:remoteSnapshotTime(state),
-    cloudAt:cfg?.lastBackupAt,cloudRevision:cfg?.lastUploadedModifiedAt,fileAt:state.settings.lastFileBackupAt,
-    active:!!state.activeWorkout,mode:remoteEngine.syncMode(cfg)
-  };
+  return WorkoutStorage.summaryInput({local:localStore,remote:remoteEngine,status:ui.remoteStatus,busy:ui.remoteBusy,
+    revision:remoteSnapshotTime(state),fileAt:state.settings.lastFileBackupAt,active:state.activeWorkout,held:workoutHandoff.held()});
 }
 /* The Cloud backup section's summary line repeats the banner title, so a
    collapsed section still says whether backups are working. */
@@ -4492,46 +4472,25 @@ function localRevisionKey(){ return JSON.stringify(state); }
 function remoteSyncPaused(...args){return remoteEngine.remoteSyncPaused(...args);}
 function pauseRemoteSync(...args){return remoteEngine.pauseRemoteSync(...args);}
 function pauseRemoteSyncAction(...args){return remoteEngine.pauseRemoteSyncAction(...args);}
-function resumeReviewedSync(...args){return remoteEngine.resumeReviewedSync(...args);}
-function enforceBackupLimits(obj){return WorkoutStorage.enforceLimits(obj,{workouts:10000,exercises:5000,routines:2000,bodyweights:20000});}
-function remoteIdentity(...args){return remoteEngine.remoteIdentity(...args);}
-function invalidateRemote(...args){return remoteEngine.invalidateRemote(...args);}
+function enforceBackupLimits(obj){return WorkoutStorage.enforceLimits(obj,LiftlogStorage.limits);}
 function assertRemote(...args){return remoteEngine.assertRemote(...args);}
 function coordinateRemote(...args){return remoteEngine.coordinateRemote(...args);}
 function readRemoteWork(...args){return remoteEngine.readRemoteWork(...args);}
-function writeRemoteWork(...args){return remoteEngine.writeRemoteWork(...args);}
 function validateRemoteConfig(...args){return remoteEngine.validateRemoteConfig(...args);}
 function loadRemoteConfig(...args){return remoteEngine.loadRemoteConfig(...args);}
 function saveRemoteConfig(...args){return remoteEngine.saveRemoteConfig(...args);}
 function clearRemoteConfig(...args){return remoteEngine.clearRemoteConfig(...args);}
-function remoteCryptoAvailable(...args){return remoteEngine.remoteCryptoAvailable(...args);}
-function toHex(...args){return remoteEngine.toHex(...args);}
-function sha256Hex(...args){return remoteEngine.sha256Hex(...args);}
-function hmacRaw(...args){return remoteEngine.hmacRaw(...args);}
-function signingKey(...args){return remoteEngine.signingKey(...args);}
-function amzNow(...args){return remoteEngine.amzNow(...args);}
-function uriEncode(...args){return remoteEngine.uriEncode(...args);}
-function remoteUrl(...args){return remoteEngine.remoteUrl(...args);}
 function s3Request(...args){return remoteEngine.s3Request(...args);}
-function remoteRunAction(...args){return remoteEngine.remoteRunAction(...args);}
 function scheduleRemoteBackup(...args){return remoteEngine.scheduleRemoteBackup(...args);}
-function armRemoteRetry(...args){return remoteEngine.armRemoteRetry(...args);}
-function retryRemoteError(...args){return remoteEngine.retryRemoteError(...args);}
 function readRemoteBackup(...args){return remoteEngine.readRemoteBackup(...args);}
-function preserveBeforeRemoteRestore(...args){return remoteEngine.preserveBeforeRemoteRestore(...args);}
 function commitSnapshot(...args){return remoteEngine.commitSnapshot(...args);}
 function installRemoteSnapshot(...args){return remoteEngine.installRemoteSnapshot(...args);}
-function markRemoteSuccess(...args){return remoteEngine.markRemoteSuccess(...args);}
-function reconcileRemote(...args){return remoteEngine.reconcileRemote(...args);}
 function putRemoteBackup(...args){return remoteEngine.putRemoteBackup(...args);}
 function autoRemoteBackup(...args){return remoteEngine.autoRemoteBackup(...args);}
 function remoteBackup(...args){return remoteEngine.remoteBackup(...args);}
-function reviewedRemoteDirection(...args){return remoteEngine.reviewedRemoteDirection(...args);}
-function remoteReviewChoice(...args){return remoteEngine.remoteReviewChoice(...args);}
 function remoteRestore(...args){return remoteEngine.remoteRestore(...args);}
 function remotePublishLocal(...args){return remoteEngine.remotePublishLocal(...args);}
 function remoteResumeSync(...args){return remoteEngine.remoteResumeSync(...args);}
-function preserveRemoteSnapshot(...args){return remoteEngine.preserveRemoteSnapshot(...args);}
 function remoteStartupSync(...args){return remoteEngine.remoteStartupSync(...args);}
 function remoteTestConnection(...args){return remoteEngine.remoteTestConnection(...args);}
 /* The panel saves through remoteEngine.configure; tests drive it directly. */
@@ -4820,7 +4779,7 @@ function reviewRoutineImport(plan, review){
     ($('#import-match-0') || $('#import-match-ok')).focus();
   });
 }
-/* A file from a newer Lift Log can carry fields this one does not know, and
+/* A file from a newer Liftlog can carry fields this one does not know, and
    an import would drop them without a word. Its schemaVersion (major.minor,
    compared with EXPORT_SCHEMA) or its state version (above SCHEMA_VERSION)
    says so first, and the import stops there. Returns the refusal, or ''. */
@@ -4832,7 +4791,7 @@ function newerFileMessage(obj){
   for (let i = 0; i < 2 && theirs.length >= 2 && theirs.slice(0, 2).every(Number.isInteger); i++){
     if (theirs[i] !== ours[i]){ newer = newer || theirs[i] > ours[i]; break; }
   }
-  return newer ? 'That file is from a newer Lift Log (' + (obj.schemaVersion || 'version ' + obj.version) + '). Update this app, then import it.' : '';
+  return newer ? 'That file is from a newer Liftlog (' + (obj.schemaVersion || 'version ' + obj.version) + '). Update this app, then import it.' : '';
 }
 /* Set-plan entries of a type this app does not know are dropped by
    normalizeSetPlan; the import toast counts them so a shorter plan is said. */
@@ -5002,7 +4961,7 @@ function schemaHelpHTML(){
     rows([
       ['routines[]', 'required', 'The list. A bare top-level array is accepted too.'],
       ['routines[].name', 'string, required', 'Skipped if missing, or if a routine of that name already exists (for a plan: that name on that day).'],
-      ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on Today, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a stable routine.'],
+      ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on the Workout tab, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a stable routine.'],
       ['routines[].plannedFor', 'optional string', 'A plan’s calendar day as <code>YYYY-MM-DD</code>. Missing or invalid means anytime; a past day stays listed as overdue until the plan is started or deleted.'],
       ['routines[].keptSupersets', 'optional array', 'Superset warnings you chose to keep in this routine: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the routine’s supersets are dropped. The import review does not list a kept pair.'],
       ['routines[].items[]', 'required', 'One entry per exercise; order is the order you train in.'],
@@ -5315,12 +5274,9 @@ function importHistory(file){
 async function clearWorkoutData(){
   if(state.activeWorkout){toast('Finish or discard the saved workout before clearing workout data');return false;}
   const expected=localRevisionKey();
-  const ok=await dialog({ title:'Clear workout data?',
-    body:'Finished workouts will be removed from this device. Bodyweight entries, exercises, routines, settings and remote backup configuration are kept. A full recovery copy is saved and cloud uploads stay paused until you review the data.',
-    buttons:[
-      { label:'Cancel', value:false, cls:'', autofocus:true },
-      { label:'Clear workout data', value:true, cls:'btn-danger-solid' }
-    ]});
+  const ok=await confirmDlg('Clear workout data?',
+    'Finished workouts will be removed from this device. Bodyweight entries, exercises, routines, settings and remote backup configuration are kept. A full recovery copy is saved and cloud uploads stay paused until you review the data.',
+    'Clear workout data',true);
   if(!ok)return false;
   try{
     if(state.activeWorkout||expected!==localRevisionKey())throw new Error('Local data changed during confirmation — clear cancelled');
@@ -6081,7 +6037,7 @@ function sideMarkHTML(ex){
    side is logged, then half filled along its diagonal until the second. */
 function doneButtonHTML(ex, s, n){
   const attrs = 'type="button" id="sd-' + esc(s.id) + '" data-action="toggle-set" data-longpress="toggle-warmup" data-id="' + esc(s.id) + '" aria-pressed="false" ';
-  if (!oneSideAtATime(ex, s))
+  if (!isUnilateral(ex))
     return '<button ' + attrs + 'class="btn set-done-btn" aria-label="Mark set ' + n + roleWords(s) + ' as done" title="Mark set ' + n + ' as done · hold to mark it a warm-up">' +
       IC.box + '</button>';
   const half = !!s.firstSideAt, side = half ? otherSide(s.firstSide) : state.settings.unilateralStart;
@@ -6330,9 +6286,11 @@ function overviewSheetHTML(w){
   return html;
 }
 /* A short list of actions in a dialog, as the exercise's More… menu is.
-   Each item runs after the dialog closes; Cancel returns focus to the opener. */
-function actionMenu(title, openerId, items){
-  const dlg = document.createElement('dialog'); dlg.className = 'numeric-editor'; dlg.setAttribute('aria-label', title);
+   Each item runs after the dialog closes; Cancel returns focus to the opener.
+   `opener` is the opening button's id, which the next render focuses, or the
+   button itself, which takes focus back before the item runs. */
+function actionMenu(title, opener, items, label){
+  const dlg = document.createElement('dialog'); dlg.className = 'numeric-editor'; dlg.setAttribute('aria-label', label || title);
   dlg.innerHTML = '<h2>' + esc(title) + '</h2><div class="editor-actions">' +
     items.map((x, k) => '<button type="button" class="btn ' + (x.cls || '') + '" value="' + k + '"' + (x.disabled ? ' disabled' : '') + '>' + esc(x.label) + '</button>' +
       (x.hint ? '<p class="hint menu-hint">' + esc(x.hint) + '</p>' : '')).join('') +
@@ -6342,8 +6300,10 @@ function actionMenu(title, openerId, items){
   dlg.addEventListener('close', () => {
     dlg.remove();
     const item = chosen != null && chosen !== 'cancel' ? items[Number(chosen)] : null;
-    if (item){ ui.focus = openerId; item.run(); }
-    else { const back = document.getElementById(openerId); if (back) back.focus(); }
+    if (item && typeof opener === 'string'){ ui.focus = opener; item.run(); return; }
+    const back = typeof opener === 'string' ? document.getElementById(opener) : opener;
+    if (back && back.isConnected) back.focus();
+    if (item) item.run();
   }, { once:true });
   document.body.append(dlg); dlg.showModal();
 }
@@ -6567,9 +6527,9 @@ function editFromDetail(start, focus){
   ui.focus = focus;
   render();
 }
-const detailBtn = (id, action, itemId, label, content, cls) =>
+const detailBtn = (id, action, itemId, label, content, cls, attrs) =>
   '<button type="button" class="btn' + (cls ? ' ' + cls : '') + '" id="' + id + '" data-action="' + action + '" ' +
-  'data-id="' + esc(itemId) + '" aria-label="' + esc(label) + '">' + content + '</button>';
+  'data-id="' + esc(itemId) + '"' + (attrs ? ' ' + attrs : '') + ' aria-label="' + esc(label) + '">' + content + '</button>';
 
 /* The target reads the way the workout's own target tag does. */
 function routineItemTarget(it, e){
@@ -6616,7 +6576,7 @@ function routineDetailActions(r){
   return detailBtn('detail-del', 'routine-del', r.id, 'Delete ' + r.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
     (isPlan(r) ? '' : detailBtn('detail-plan', 'routine-plan-new', r.id, 'Plan a session from ' + r.name, IC.plus + '<span>Plan…</span>')) +
     detailBtn('detail-dup', 'routine-dup', r.id, 'Duplicate ' + r.name, IC.copy + '<span>Duplicate</span>') +
-    detailBtn('detail-edit', 'routine-edit', r.id, 'Edit ' + r.name, IC.pen + '<span>Edit</span>') +
+    detailBtn('detail-edit', 'routine-edit', r.id, 'Edit ' + r.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-icon') +
     detailBtn('detail-start', 'routine-start', r.id, 'Start ' + r.name, IC.play + '<span>Start</span>', 'btn-primary');
 }
 
@@ -6666,9 +6626,7 @@ function exerciseDetailActions(e){
   return detailBtn('detail-del', 'ex-del', e.id, 'Delete ' + e.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
     detailBtn('detail-merge', 'ex-merge', e.id, 'Merge ' + e.name, 'Merge…') +
     detailBtn('detail-dup', 'ex-dup', e.id, 'Duplicate ' + e.name, IC.copy + '<span>Duplicate</span>') +
-    '<button type="button" class="btn" id="detail-archive" data-action="ex-archive" data-id="' + esc(e.id) + '" ' +
-      'data-archived="' + (!e.archived) + '" aria-label="' + (e.archived ? 'Unarchive ' : 'Archive ') + esc(e.name) + '">' +
-      (e.archived ? 'Unarchive' : 'Archive') + '</button>' +
+    detailBtn('detail-archive', 'ex-archive', e.id, (e.archived ? 'Unarchive ' : 'Archive ') + e.name, e.archived ? 'Unarchive' : 'Archive', '', 'data-archived="' + (!e.archived) + '"') +
     detailBtn('detail-edit', 'ex-edit', e.id, 'Edit ' + e.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-primary btn-icon');
 }
 function workoutDetailActions(w){
@@ -6786,7 +6744,7 @@ function openSetPlanEditor(idx, openerId){
     '<button type="button" class="btn sp-add" value="add">' + IC.plus + '<span>Add set</span></button>' +
     '<p class="error-text" role="alert" hidden></p>' +
     '<div class="editor-actions"><div class="editor-pair"><button type="button" class="btn" value="cancel">Cancel</button>' +
-    '<button type="button" class="btn btn-primary" value="save">Save sets</button></div></div>';
+    saveIconBtn('Save sets', 'type="button" value="save"') + '</div></div>';
   const box = dlg.querySelector('.sp-rows'), error = dlg.querySelector('.error-text');
   const field = (cap, k, attrs, value) => '<label class="field"><span class="cap">' + cap + '</span>' +
     '<input data-sp="' + k + '" ' + attrs + ' value="' + esc(value == null ? '' : value) + '" placeholder="–"></label>';
@@ -6973,8 +6931,8 @@ function htmlRoutineEditor(){
      empty library it stays, disabled, and its title says why. */
   const hasLibrary = state.exercises.some(e => !e.archived);
   html += '<div class="form-actions form-footer">' +
-    saveIconBtn('Save routine', 'type="submit"') +
     '<button type="button" class="btn" data-action="routine-cancel">Cancel</button>' +
+    saveIconBtn('Save routine', 'type="submit"') +
     '<span class="hint keyboard-only">Shortcut: <kbd>s</kbd> saves</span>' +
     '<button type="button" class="btn routine-add" id="routine-add-open" data-action="ritem-add" ' +
       (hasLibrary ? 'title="Add an exercise from your library at the end of this routine"'
@@ -7134,7 +7092,7 @@ function viewHistoryContent(){
   if (!ws.length){
     const manager = htmlLoadCueManager();
     return head + historyImportSummaryHTML() + '<div id="recent-changes"></div><div class="empty"><h3>No workouts logged yet</h3><p>Finish a session and it will show up here with volume, duration and trends.</p>' +
-      '<div class="form-actions"><button type="button" class="btn btn-primary" data-action="nav" data-view="today">Go to Today</button></div></div>' +
+      '<div class="form-actions"><button type="button" class="btn btn-primary" data-action="nav" data-view="today">Go to Workout</button></div></div>' +
       (manager ? '<details class="panel progression-analysis mt-4" data-progression-analysis' +
         (ui.progressionAnalysisOpen ? ' open' : '') + '><summary>Load suggestions by exercise</summary>' + manager + '</details>' : '');
   }
@@ -7709,7 +7667,7 @@ function htmlLoadCueManager(){
       (a.status.latest ? a.status.latest.date : 0) || a.name.localeCompare(b.name));
   if (!items.length) return '';
   return '<section class="cue-manager" aria-label="Load suggestions by exercise">' +
-    '<p class="muted small">Suggestions appear on Today and in the workout when a routine’s target is met. Stop or resume them per exercise here.</p>' +
+    '<p class="muted small">Suggestions appear on the Workout tab and in the workout when a routine’s target is met. Stop or resume them per exercise here.</p>' +
     '<ul class="cue-manager-list">' + items.map(({id,name,status,pref}) => {
       const last = status.latest;
       const dismissed = !!(last && pref && pref.dismissedExposureKey === last.exposureKey);
@@ -8009,13 +7967,8 @@ function htmlExerciseMergeRow(source){
     '<label class="field mt-3"><span class="cap">Surviving exercise</span><select name="merge-target"' + (compatible.length ? '' : ' disabled') + '>' +
       (compatible.length ? compatible.map(e => '<option value="' + esc(e.id) + '">' + label(e) + '</option>').join('') : '<option>No compatible active exercise</option>') + '</select></label>' +
     (ui.mergeExerciseError ? '<p class="error-text mt-2">' + esc(ui.mergeExerciseError) + '</p>' : '') +
-    '<div class="form-actions mt-3"><button class="btn btn-primary btn-sm" type="submit"' + (compatible.length ? '' : ' disabled') + '>Merge exercises</button>' +
-      '<button class="btn btn-sm" type="button" data-action="ex-merge-cancel">Cancel</button></div></form></li>';
-}
-/* the muscle-group values already in the library, offered as autocomplete */
-function categoryDatalist(id){
-  const cats = Array.from(new Set(state.exercises.map(e => e.category).filter(Boolean)));
-  return '<datalist id="' + esc(id) + '">' + cats.map(c => '<option value="' + esc(c) + '">').join('') + '</datalist>';
+    '<div class="form-actions mt-3"><button class="btn btn-sm" type="button" data-action="ex-merge-cancel">Cancel</button>' +
+      '<button class="btn btn-primary btn-sm" type="submit"' + (compatible.length ? '' : ' disabled') + '>Merge exercises</button></div></form></li>';
 }
 /* The exercise fields, one per row and in one order for a new exercise and an
    edit. `bind({ form, field })` gives the attributes that tie a control to the
@@ -8056,8 +8009,8 @@ function htmlExerciseForm(){
         equipmentKey:'', restSeconds:'', straightSetsOnly:false, unilateral:false, notes:'', instructions:'', url:'' }, { families:'ex-families', straight:'ex-new-straight', unilateral:'ex-new-unilateral', instructions:'ex-new-instructions', isNew:true }) +
       (ui.exerciseFormError ? '<p class="error-text mt-2" role="alert">' + esc(ui.exerciseFormError) + '</p>' : '') +
       '<div class="form-actions mt-3">' +
-        '<button type="submit" class="btn btn-primary">Add exercise</button>' +
         '<button type="button" class="btn" data-action="ex-form-close">Cancel</button>' +
+        '<button type="submit" class="btn btn-primary">Add exercise</button>' +
       '</div>' +
     '</form></div></section>';
 }
@@ -8124,7 +8077,7 @@ function settingsContext(){
 }
 function viewSettings(){return LiftlogSettings.render(settingsContext());}
 
-/* One shortcut list renders both here and in the help dialog. */
+/* The help dialog's table of SHORTCUTS. */
 function shortcutTable(){
   return '<table class="shortcuts"><tbody>' +
     SHORTCUTS.map(sc => '<tr><td>' + sc.keys.map(k => '<kbd>' + esc(k) + '</kbd>').join(' ') +
@@ -8183,7 +8136,6 @@ const actions = {
   'go-history'(){ navigate('history'); },
   'routine-start'(d){ startRoutine(d.id); },
   'start-empty'(){ startEmpty(); },
-  'add-workout-exercise'(d){ addExerciseToWorkout(d.id); },
   'add-exercise-open'(){ openAddExerciseDialog(); },
 
   'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
@@ -8192,7 +8144,6 @@ const actions = {
   'pick-type'(d){ typePickerValue(d.id, d.field); },
   'toggle-warmup'(d, el){ toggleWarmup(d.id, el && el.id); },
   'add-set'(){ addSet(); },
-  'swap-exercise'(){ openSwapDialog(); },
   'exercise-menu'(){ openExerciseMenu(); },
   /* the one-tap answer to a same-group conflict; reversible below it */
   'exclude-suggested'(d){
@@ -8217,7 +8168,6 @@ const actions = {
     setExclusion(w.exercises, null); save(); render(); toast('Every exercise counts in progression again');
   },
   'add-warmups'(){ addWarmups(); },
-  'delete-set'(d){ deleteSet(d.id); },
   'edit-set'(d){ openSetEditor(d.id); },
   'next-exercise'(){ advanceExercise(false); },
   'prev-exercise'(){ goToPreviousExercise(); },
@@ -8406,20 +8356,10 @@ const actions = {
   'hset-menu'(d){
     const ex = findHEx(d), set = ex && ex.sets.find(s => s.id === d.sid); if (!set) return;
     const n = ex.sets.indexOf(set) + 1;
-    const dlg = document.createElement('dialog'); dlg.className = 'numeric-editor'; dlg.setAttribute('aria-label', 'Set ' + n);
-    dlg.innerHTML = '<h2>Set ' + n + '</h2><div class="editor-actions">' +
-      '<button type="button" class="btn" value="warmup">' + (isWarmup(set) ? 'Mark as working set' : 'Mark as warm-up') + '</button>' +
-      '<button type="button" class="btn btn-danger" value="delete">Delete set ' + n + '…</button>' +
-      '<button type="button" class="btn" value="cancel">Cancel</button></div>';
-    let chosen = null;
-    dlg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => { chosen = b.value; dlg.close(); }));
-    dlg.addEventListener('close', () => {
-      dlg.remove();
-      if (chosen === 'warmup'){ ui.focus = 'hmore-' + d.sid; actions['hset-warmup'](d); }
-      else if (chosen === 'delete') actions['hset-del'](d);
-      else { const back = document.getElementById('hmore-' + d.sid); if (back) back.focus(); }
-    }, { once:true });
-    document.body.append(dlg); dlg.showModal();
+    /* Delete asks nothing: the editor's Cancel brings the set back. */
+    actionMenu('Set ' + n, 'hmore-' + d.sid, [
+      { label:isWarmup(set) ? 'Mark as working set' : 'Mark as warm-up', run:() => actions['hset-warmup'](d) },
+      { label:'Delete set ' + n, cls:'btn-danger', run:() => actions['hset-del'](d) }]);
   },
   'hset-del'(d){
     const ex = findHEx(d); if (!ex) return;
@@ -8820,7 +8760,7 @@ document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  if(workoutHandoff.held()&&['toggle-set','pick-value','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','delete-set','remove-workout-exercise','toggle-warmup','add-workout-exercise','swap-exercise','add-warmups','exercise-menu'].includes(el.dataset.action)){toast('Workout held for handoff');return;}
+  if(['toggle-set','pick-value','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','toggle-warmup','add-warmups','exercise-menu'].includes(el.dataset.action)&&handoffBlocked())return;
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset, el, e);
 });
@@ -8828,12 +8768,19 @@ document.addEventListener('click', e => {
 /* Live field binding — writes straight to state so the field keeps focus and
    the view is not rebuilt on every keystroke. Keyed by data-bind. */
 const binders = {
+  /* Live set edits in a workout are each a Recent change. The session
+     editor's are not: its Save records the whole edit as one. */
   set(t){
-    if(workoutHandoff.held())return;
-    const ex = currentExercise(); if (!ex) return;
-    const s = ex.sets.find(x => x.id === t.dataset.id); if (!s) return;
-    s[t.dataset.field] = normalizeSetNumber(t.dataset.field, inputLoad(t));
-    save({changed:['activeWorkout']});
+    const write = () => {
+      if(workoutHandoff.held())return;
+      const ex = currentExercise(); if (!ex) return;
+      const s = ex.sets.find(x => x.id === t.dataset.id); if (!s) return;
+      s[t.dataset.field] = normalizeSetNumber(t.dataset.field, inputLoad(t));
+      save({changed:['activeWorkout']});
+    };
+    const w=state.activeWorkout;if(!w)return write();
+    const ex=currentExercise(),set=ex?.sets.find(s=>s.id===t.dataset.id);
+    return trackChange(set?setUndoTarget(w,ex,set):{kind:'workout',id:w.id},set?'Edited set':'Edited session',write,true);
   },
   wnotes(t){
     if (state.activeWorkout){ state.activeWorkout.notes = t.value; save(); }
@@ -8863,16 +8810,6 @@ const binders = {
   'history-search'(t){ ui.historyQuery = t.value; ui.focus = 'history-search'; render(); },
   'history-link-filter'(t){ ui.historyLinkFilter = t.value; ui.focus = 'history-link-filter'; render(); }
 };
-/* Live set edits in a workout are each a Recent change. The session
-   editor's are not: its Save records the whole edit as one. */
-{
-  const original=binders.set;
-  binders.set=t=>{
-    const w=state.activeWorkout;if(!w)return original(t);
-    const ex=currentExercise(),set=ex?.sets.find(s=>s.id===t.dataset.id);
-    return trackChange(set?setUndoTarget(w,ex,set):{kind:'workout',id:w.id},set?'Edited set':'Edited session',()=>original(t),true);
-  };
-}
 document.addEventListener('input', e => {
   const t = e.target;
   const fn = t.dataset && binders[t.dataset.bind];
@@ -9141,9 +9078,6 @@ document.addEventListener('keydown', e => {
    INIT
    ============================================================ */
 function init(){
-  /* Existing undated backups cannot safely be ordered; reconciliation asks
-     the user to choose. A fresh install can adopt a dated remote snapshot. */
-  /* Undated existing data requires explicit conflict resolution, never invented age. */
   createStoragePanel();
   appShell = WorkoutUI.createShell({name:'Liftlog',items:[{id:'today',label:'Workout',icon:'workout'},{id:'history',label:'History',icon:'history'},{id:'exercises',label:'Exercises',icon:'exercises'},{id:'settings',label:'Settings',icon:'settings'}],onNavigate:view=>navigate(view)});
   applyTheme();

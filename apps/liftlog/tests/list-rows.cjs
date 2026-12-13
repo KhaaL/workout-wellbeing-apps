@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:360, height:900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, openDetail, get ui(){return ui}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, openDetail, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(() => {

@@ -76,5 +76,5 @@ const LiftlogStorage = (() => {
       describe:workout=>`${workout.routineName}: ${workout.exercises.length} exercises. Rest timer is paused. The original workout date is retained.`,
       confirm:options.confirm,onChange:options.onChange,notify:options.notify});
   }
-  return {createLocal,createRemote,createHandoff,revision,dataKey};
+  return {createLocal,createRemote,createHandoff,revision,dataKey,limits};
 })();

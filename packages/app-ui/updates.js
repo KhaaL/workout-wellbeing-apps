@@ -47,7 +47,7 @@ globalThis.WorkoutUpdates = (() => {
        workout is still running, since the apps do not report its end. */
     let banner=null,dismissed=false;
     function syncBanner(){
-      if(options.banner===false||typeof document.createElement!=='function'||!document.body)return;
+      if(typeof document.createElement!=='function'||!document.body)return;
       const state=api.state(),show=state.waiting&&!state.active&&!dismissed;
       if(!show){if(banner)banner.hidden=true;return;}
       if(!banner){
@@ -72,7 +72,7 @@ globalThis.WorkoutUpdates = (() => {
     window.addEventListener('online',()=>check({automatic:true}));
     service.addEventListener('message',message);
     service.addEventListener('controllerchange',()=>{
-      if(applyRequested){if(!active()&&flush())(options.reload||(()=>location.reload()))();else{applyRequested=false;busy=false;error='Update installed. Finish your workout and reopen the app when saved.';unlock();}}
+      if(applyRequested){if(!active()&&flush())location.reload();else{applyRequested=false;busy=false;error='Update installed. Finish your workout and reopen the app when saved.';unlock();}}
       else unlock();
     });
     service.register(options.workerUrl,{updateViaCache:'none'}).then(reg=>{
@@ -100,11 +100,12 @@ globalThis.WorkoutUpdates = (() => {
     }).catch(()=>{status='Offline installation is unavailable here.';notify();});
     return api;
   }
-  function render(container,controller,state=controller.state(),layout='liftlog'){
-    if(!container)return;container.replaceChildren();
-    const paragraph=document.createElement('p');paragraph.className=layout==='bike'?'small':'desc';paragraph.textContent=`Loaded app version: ${state.version}. ${state.error||state.status}${state.waiting&&state.active?' Update deferred until the saved workout is finished or ended.':''}`;paragraph.setAttribute('role','status');container.append(paragraph);
-    const actions=document.createElement('div');actions.className=layout==='bike'?'stack':'form-actions';
-    for(const [id,label,run,disabled]of [['checkAppUpdate','Check for app update',()=>controller.check(),state.busy],['applyAppUpdate','Apply update & reopen',()=>controller.apply(),state.busy||state.active||!state.waiting]]){const button=document.createElement('button');button.type='button';button.id=id;button.textContent=label;button.className=layout==='bike'?'secondary':'btn';button.disabled=disabled;button.addEventListener('click',run);actions.append(button);}container.append(actions);
+  /* Every app gets the same classes; components.css styles them under .app-updates. */
+  function render(container,controller,state=controller.state()){
+    if(!container)return;container.replaceChildren();container.classList.add('app-updates');
+    const paragraph=document.createElement('p');paragraph.className='desc';paragraph.textContent=`Loaded app version: ${state.version}. ${state.error||state.status}${state.waiting&&state.active?' Update deferred until the saved workout is finished or ended.':''}`;paragraph.setAttribute('role','status');container.append(paragraph);
+    const actions=document.createElement('div');actions.className='form-actions';
+    for(const [id,label,run,disabled]of [['checkAppUpdate','Check for app update',()=>controller.check(),state.busy],['applyAppUpdate','Apply update & reopen',()=>controller.apply(),state.busy||state.active||!state.waiting]]){const button=document.createElement('button');button.type='button';button.id=id;button.textContent=label;button.className='btn';button.disabled=disabled;button.addEventListener('click',run);actions.append(button);}container.append(actions);
   }
   return {create,render};
 })();

@@ -1,5 +1,5 @@
 // One cloud connection across the site, in a real browser on one origin: save it in Tabata, see it in
-// Foodlog, Bike and Liftlog, back up to separate paths, follow a change made in another open app,
+// Check-in, Bike and Liftlog, back up to separate paths, follow a change made in another open app,
 // switch an app off its own connection, and forget the shared connection everywhere.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
@@ -43,21 +43,21 @@ const SHARED='wellbeing.connection.v1';
     assert.match(await scope(tabata),/This app backs up to tabata-backup\.json\.$/);
     console.log('PASS a connection saved in Tabata becomes the shared connection');
 
-    const foodlog=await open('foodlog');await foodlog.click('text=Backups & cloud storage');
-    assert.equal(await scope(foodlog),'Shared connection: apps on storage.test. Every app on this site uses it, so saving it here changes it for all of them. This app backs up to foodlog-backup.json.');
-    assert.equal(await foodlog.inputValue('#cloudEndpoint'),'https://storage.test');assert.equal(await foodlog.inputValue('#cloudObject'),'foodlog-backup.json');
-    assert.equal(await foodlog.isVisible('#cloudBackup'),true,'Foodlog can back up without entering anything');
-    await foodlog.click('#cloudBackup');
+    const checkin=await open('checkin');await checkin.click('text=Backups & cloud storage');
+    assert.equal(await scope(checkin),'Shared connection: apps on storage.test. Every app on this site uses it, so saving it here changes it for all of them. This app backs up to checkin-backup.json.');
+    assert.equal(await checkin.inputValue('#cloudEndpoint'),'https://storage.test');assert.equal(await checkin.inputValue('#cloudObject'),'checkin-backup.json');
+    assert.equal(await checkin.isVisible('#cloudBackup'),true,'Check-in can back up without entering anything');
+    await checkin.click('#cloudBackup');
     await tabata.click('#cloudBackup');
-    const deadline=Date.now()+10000;while(Date.now()<deadline&&!(puts.some(k=>k.startsWith('apps/foodlog-backup.json.snapshots/'))&&puts.some(k=>k.startsWith('apps/tabata-backup.json.snapshots/'))))await new Promise(r=>setTimeout(r,100));
-    assert.ok(puts.some(k=>k.startsWith('apps/foodlog-backup.json.snapshots/')),'Foodlog backs up to its own path: '+puts.join(', '));
+    const deadline=Date.now()+10000;while(Date.now()<deadline&&!(puts.some(k=>k.startsWith('apps/checkin-backup.json.snapshots/'))&&puts.some(k=>k.startsWith('apps/tabata-backup.json.snapshots/'))))await new Promise(r=>setTimeout(r,100));
+    assert.ok(puts.some(k=>k.startsWith('apps/checkin-backup.json.snapshots/')),'Check-in backs up to its own path: '+puts.join(', '));
     assert.ok(puts.some(k=>k.startsWith('apps/tabata-backup.json.snapshots/')),'Tabata backs up to its own path');
-    console.log('PASS Foodlog uses the shared connection, and each app backs up to its own path');
+    console.log('PASS Check-in uses the shared connection, and each app backs up to its own path');
 
     // A saved connection folds away under Connection.
     await tabata.locator('#cloudConnection > summary').click();await tabata.fill('#cloudBucket','apps-two');await tabata.fill('#cloudSecret','');await tabata.click('#saveCloud');
-    await foodlog.waitForFunction(()=>document.getElementById('cloudBucket').value==='apps-two'&&/^Shared connection: apps-two on/.test(document.querySelector('#connectionScope p').textContent),null,{timeout:10000});
-    assert.equal((await shared(foodlog)).secretAccessKey,'synthetic','a blank secret keeps the saved one');
+    await checkin.waitForFunction(()=>document.getElementById('cloudBucket').value==='apps-two'&&/^Shared connection: apps-two on/.test(document.querySelector('#connectionScope p').textContent),null,{timeout:10000});
+    assert.equal((await shared(checkin)).secretAccessKey,'synthetic','a blank secret keeps the saved one');
     console.log('PASS an open app follows a connection change made in another app');
 
     const bike=await open('bike-cardio');
@@ -66,19 +66,19 @@ const SHARED='wellbeing.connection.v1';
     await liftlog.waitForFunction(()=>/^Shared connection: apps-two on storage\.test\..*This app backs up to liftlog-backup\.json\.$/.test(document.querySelector('#connectionScope p')?.textContent||''));
     console.log('PASS Bike and Liftlog show the shared connection and their own paths');
 
-    await foodlog.evaluate(()=>localStorage.setItem('foodlog.v1.remote',JSON.stringify({endpoint:'https://storage.test',region:'test',bucket:'food-only',accessKeyId:'other',secretAccessKey:'other',pathStyle:true,syncMode:'immutable',objectKey:'foodlog-backup.json'})));
-    await foodlog.reload();await foodlog.locator('.nav-btn[data-view="settings"]').first().click();await foodlog.click('text=Backups & cloud storage');
-    await foodlog.locator('#cloudConnection > summary').click();
-    assert.match(await scope(foodlog),/still uses its own connection.*food-only on storage\.test\. The other apps use apps-two on storage\.test\./);
-    await confirmAction(foodlog,()=>foodlog.getByRole('button',{name:'Use the shared connection…'}).click());
-    await foodlog.waitForFunction(()=>/^Shared connection: apps-two/.test(document.querySelector('#connectionScope p').textContent));
-    assert.equal(await foodlog.inputValue('#cloudBucket'),'apps-two');
+    await checkin.evaluate(()=>localStorage.setItem('checkin.v1.remote',JSON.stringify({endpoint:'https://storage.test',region:'test',bucket:'checkin-only',accessKeyId:'other',secretAccessKey:'other',pathStyle:true,syncMode:'immutable',objectKey:'checkin-backup.json'})));
+    await checkin.reload();await checkin.locator('.nav-btn[data-view="settings"]').first().click();await checkin.click('text=Backups & cloud storage');
+    await checkin.locator('#cloudConnection > summary').click();
+    assert.match(await scope(checkin),/still uses its own connection.*checkin-only on storage\.test\. The other apps use apps-two on storage\.test\./);
+    await confirmAction(checkin,()=>checkin.getByRole('button',{name:'Use the shared connection…'}).click());
+    await checkin.waitForFunction(()=>/^Shared connection: apps-two/.test(document.querySelector('#connectionScope p').textContent));
+    assert.equal(await checkin.inputValue('#cloudBucket'),'apps-two');
     console.log('PASS an app with its own connection switches to the shared one');
 
-    await foodlog.click('#cloudForget');
-    assert.equal(await foodlog.textContent('#dlg-title'),'Forget the shared connection?');
-    await foodlog.locator('#dlg-actions button').last().click();await foodlog.locator('#dlg').waitFor({state:'hidden'});
-    assert.equal(await foodlog.evaluate(key=>localStorage.getItem(key),SHARED),null);
+    await checkin.click('#cloudForget');
+    assert.equal(await checkin.textContent('#dlg-title'),'Forget the shared connection?');
+    await checkin.locator('#dlg-actions button').last().click();await checkin.locator('#dlg').waitFor({state:'hidden'});
+    assert.equal(await checkin.evaluate(key=>localStorage.getItem(key),SHARED),null);
     await tabata.waitForFunction(()=>document.getElementById('cloudActions').hidden&&/^No connection yet/.test(document.querySelector('#connectionScope p').textContent),null,{timeout:10000});
     assert.equal(JSON.parse(await tabata.evaluate(()=>localStorage.getItem('tabata.v1.remote'))).objectKey,'tabata-backup.json','other apps keep their backup path');
     console.log('PASS forgetting the shared connection ends cloud backups in every app');

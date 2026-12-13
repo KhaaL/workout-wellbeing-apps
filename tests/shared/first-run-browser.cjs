@@ -5,7 +5,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const site=require('./site-server.cjs');
 const {confirmAction}=require('./confirm-dialog.cjs');
-const SHARED='wellbeing.connection.v1',APPS=['liftlog','bike-cardio','tabata','foodlog','checkin'];
+const SHARED='wellbeing.connection.v1',APPS=['liftlog','bike-cardio','tabata','checkin'];
 const connection=syncMode=>({endpoint:'https://storage.test',region:'test',bucket:'apps',accessKeyId:'fake',secretAccessKey:'synthetic',pathStyle:true,syncMode});
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 (async()=>{
@@ -82,9 +82,9 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     console.log('PASS Restore latest restores, keeps a recovery copy and resumes backups');
 
     // Dismissing leaves the device untouched and asks again on the next load.
-    await pages.foodlog.keyboard.press('Escape');await pages.foodlog.locator('#dlg').waitFor({state:'hidden'});
-    await pages.foodlog.reload();await dialogTitle(pages.foodlog).waitFor({timeout:10000});
-    assert.ok(!fresh.puts.some(k=>k.startsWith('apps/foodlog')),'Foodlog uploaded nothing');
+    await pages.checkin.keyboard.press('Escape');await pages.checkin.locator('#dlg').waitFor({state:'hidden'});
+    await pages.checkin.reload();await dialogTitle(pages.checkin).waitFor({timeout:10000});
+    assert.ok(!fresh.puts.some(k=>k.startsWith('apps/checkin')),'Check-in uploaded nothing');
     console.log('PASS dismissing asks again on the next load');
     assert.deepEqual(fresh.errors,[]);
     await fresh.context.close();

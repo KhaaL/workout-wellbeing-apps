@@ -165,18 +165,12 @@ globalThis.BikeStorage = (() => {
       if(!remote.commitSnapshot(candidate))throw new Error('Restore could not be saved. Previous data retained.');
       remote.scheduleRemoteBackup();return true;
     }
-    function fileBackupAt(){try{return Number(localStorage.getItem(namespace+'.last-file-backup'))||null;}catch(error){return null;}}
     function backupInfo(){
-      const file=fileBackupAt()||0;
+      const file=WorkoutStorage.fileBackupAt(namespace)||0;
       const cloud=Number(remote.loadRemoteConfig()?.lastBackupAt)||0,at=Math.max(file,cloud);
       const rides=state.history.filter(ride=>(ride.editedAt||ride.endedAt||ride.startedAt)>at).length;
       return {fileAt:file||null,at:at||null,where:at?(cloud>=file?'cloud storage':'a downloaded file'):null,rides,
         stale:at?rides>=3||Date.now()-at>=14*86400000:state.history.length>0};
-    }
-    function recordFileBackup(){
-      // Device-only metadata must never change the workout revision or enter sync.
-      try{localStorage.setItem(namespace+'.last-file-backup',String(Date.now()));return true;}
-      catch(error){return false;}
     }
     const historyPayload=()=>({app:'bike-cardio',kind:'history',version:BikeHistorySchema.version,exportedAt:new Date().toISOString(),history:copy(state.history)});
     async function mergeHistory(raw){
@@ -230,12 +224,6 @@ globalThis.BikeStorage = (() => {
       }
       return result;
     }
-    async function discardRecovery(kind){
-      const saved=recoveryCopies().find(item=>item.kind===kind);if(!saved?.key)fail('This recovery copy cannot be discarded here.');
-      if(!await options.confirm('Discard recovery copy?','Only this saved recovery copy is removed. Download it first if you want to keep it.'))return false;
-      if(localStorage.getItem(saved.key)!==saved.raw)fail('Recovery copy changed during review. Nothing discarded.');
-      localStorage.removeItem(saved.key);return true;
-    }
     const handoff=WorkoutStorage.createHandoff({namespace,app:'bike-cardio',activeKey:'active',getState:()=>state,remote,local,backup,prepare,
       pause:options.pauseForHandoff||(()=>{state.active=C.restore(state.active,Date.now());local.save({immediate:true,changed:['active'],remote:false});}),
       isPaused:workout=>workout.status==='paused',
@@ -243,13 +231,8 @@ globalThis.BikeStorage = (() => {
       setRevision:candidate=>{candidate.updatedAt=Math.max(Date.now(),state.updatedAt+1);},
       describe:workout=>`${workout.config.plan?.name||(workout.config.mode==='zone2'?'Zone 2':'Sprint')} workout: ${Math.round(workout.activeMs/60000)} active minutes, paused at ${C.phase(workout).title}.`,
       confirm:options.confirm,onChange:options.onHandoffChange,onReceived:options.onHandoffReceived,notify:options.toast});
-    return {get,write,local,remote,handoff,prepare,backup,restore,backupInfo,fileBackupAt,recordFileBackup,
-      historyPayload,mergeHistory,clearHistory,recoveryCopies,discardRecovery,get state(){return state;},
-      recovery:()=>{try{
-        const saved=localStorage.getItem(namespace+'.unreadable')||localStorage.getItem(namespace+'.before-remote-restore');if(saved)return saved;
-        if(local.blocked){const entries=Object.fromEntries(Object.keys(fields).map(name=>[name,localStorage.getItem(name)]).filter(([,raw])=>raw!=null));if(Object.keys(entries).length)return JSON.stringify({app:'bike-cardio',kind:'legacy-recovery',entries});}
-        return null;
-      }catch(error){return null;}}};
+    return {get,write,local,remote,handoff,prepare,backup,restore,backupInfo,
+      historyPayload,mergeHistory,clearHistory,recoveryCopies,get state(){return state;}};
   }
   return {create};
 })();

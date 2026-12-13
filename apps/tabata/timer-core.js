@@ -93,5 +93,5 @@ const TabataTimer = (() => {
     if(raw.status==='running')integer(raw.anchorAt,'Timer timestamp',1,8640000000000000);
     return {id:raw.id,config:c,startedAt:raw.startedAt,elapsedMs:raw.elapsedMs,anchorAt:raw.status==='running'?raw.anchorAt:null,status:raw.status};
   }
-  return {defaults,pyramidDefault,settings,config,parseLadder,intervals,duration,elapsed,snapshot,start,pause,resume,restart,checkpoint,validateSession};
+  return {pyramidDefault,settings,config,parseLadder,intervals,duration,elapsed,snapshot,start,pause,resume,restart,checkpoint,validateSession};
 })();

@@ -75,6 +75,9 @@ jobs:
       - name: Offline update and multiple-tab safety suite
         if: ${{ !cancelled() }}
         run: npm run test:updates-browser
+      - name: App update banner in every app
+        if: ${{ !cancelled() }}
+        run: npm run test:update-banner-browser
       - name: Shared mobile navigation and controls suite
         if: ${{ !cancelled() }}
         run: npm run test:app-ui-browser
@@ -84,9 +87,6 @@ jobs:
       - name: Tabata timer browser suite
         if: ${{ !cancelled() }}
         run: npm run test:tabata-browser
-      - name: Foodlog browser suite
-        if: ${{ !cancelled() }}
-        run: npm run test:foodlog-browser
       - name: Check-in browser suite
         if: ${{ !cancelled() }}
         run: npm run test:checkin-browser

@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {createHash}=require('node:crypto');
 const dist=path.resolve(__dirname,'../../dist');
-const apps={liftlog:'sw.js','bike-cardio':'service-worker.js',tabata:'service-worker.js',foodlog:'service-worker.js',checkin:'service-worker.js'};
+const apps={liftlog:'sw.js','bike-cardio':'service-worker.js',tabata:'service-worker.js',checkin:'service-worker.js'};
 const read=file=>fs.readFileSync(path.join(dist,file),'utf8');
 const rules=read('_headers').split(/\n\n+/).filter(Boolean).map(block=>{const [pattern,...lines]=block.trim().split('\n');return {pattern,headers:lines.map(line=>line.trim())};});
 // The host applies every matching rule; `*` matches anything, including nothing.
@@ -58,9 +58,8 @@ test('every app ships the same system-bar colour hints',()=>{
   assert.deepEqual(hints[0],['#0d1824','#0d1824','#fbfbf9']);
 });
 test('the home page links the featured apps and installs nothing itself',()=>{
-  const home=read('index.html'),homeApps=['liftlog','bike-cardio','tabata','checkin'];
-  for(const app of homeApps)assert.match(home,new RegExp('href="'+app+'/"'),app+' link');
-  assert.doesNotMatch(home,/href="foodlog\/"/,'Foodlog is not featured on the home page');
+  const home=read('index.html');
+  for(const app of Object.keys(apps))assert.match(home,new RegExp('href="'+app+'/"'),app+' link');
   for(const src of home.match(/src="[^"]+"/g))assert.ok(fs.existsSync(path.join(dist,src.slice(5,-1))),src);
   assert.doesNotMatch(home,/rel="manifest"|serviceWorker|<script/);
   assert.match(read('404.html'),/Content-Security-Policy" content="default-src 'none'/);

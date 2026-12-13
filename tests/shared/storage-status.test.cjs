@@ -20,7 +20,6 @@ test('storage summary requires matching saved and cloud revisions, not a success
   assert.equal(summary(verified).id,'backed-up');
   assert.equal(summary({...verified,fileAt:200}).cloudAt,100);
   assert.equal(summary({}).configured,false);assert.equal(summary(verified).configured,true);
-  assert.equal(summary({}).detailsLabel,'Backup settings');assert.equal(summary({detailsLabel:'Cloud backup settings'}).detailsLabel,'Cloud backup settings');
 });
 test('cloud buttons follow the backup mode and pause state with one vocabulary',()=>{
   const labels=(mode,paused)=>[...context.WorkoutStorage.cloudActions(mode,paused).map(item=>item.label)];

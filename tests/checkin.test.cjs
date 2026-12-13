@@ -151,7 +151,7 @@ test('storage prepare refuses newer versions, other apps and broken rows',()=>{
   assert.equal(Store.prepare(backup({version:3})).version,4,'version 3 data loads as version 4');
   assert.throws(()=>Store.prepare(backup({version:2})),/Not a valid Check-in backup/,'earlier versions are refused');
   assert.equal(Store.prepare(backup({entries:[{id:'a',at:1,day:'2026-01-20',values:{headache:0}}]})).entries[0].values.headache,0,'gone is a recorded value');
-  assert.throws(()=>Store.prepare(backup({app:'foodlog'})),/Not a valid Check-in backup/);
+  assert.throws(()=>Store.prepare(backup({app:'tabata'})),/Not a valid Check-in backup/);
   const bad=[
     [{entries:[{id:'a',at:1,day:'2026-01-20',values:{ghost:1}}]},/unknown item/],
     [{entries:[{id:'a',at:1,day:'2026-01-20',values:{mood:9}}]},/Invalid value for Mood/],

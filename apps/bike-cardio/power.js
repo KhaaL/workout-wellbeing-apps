@@ -5,7 +5,6 @@
    from the change between two packets. Readings are kept like heart rate:
    adjacent readings at most 5 seconds apart fill 5-second bins of active time. */
 const PowerCore = (() => {
-  const FITNESS_MACHINE = 0x1826, INDOOR_BIKE_DATA = 0x2AD2, CYCLING_POWER = 0x1818, CYCLING_POWER_MEASUREMENT = 0x2A63;
   const FRESH_MS = 5000, MAX_GAP_MS = 5000, MAX_WATTS = 2500, MAX_RPM = 250, CRANK_STALE_MS = 3000;
   const watts = n => Number.isFinite(n) && n >= 0 && n <= MAX_WATTS ? n : null;
   const rpm = n => Number.isFinite(n) && n >= 0 && n <= MAX_RPM ? Math.round(n * 10) / 10 : null;
@@ -128,5 +127,5 @@ const PowerCore = (() => {
     const round = n => n === null ? null : Math.round(n);
     return {watts5s:round(centre), peakWatts:round(w.best), peakCadence:round(c.best), flag};
   }
-  return {FITNESS_MACHINE, INDOOR_BIKE_DATA, CYCLING_POWER, CYCLING_POWER_MEASUREMENT, FRESH_MS, parseIndoorBike, parseCyclingPower, fresh, createStats, breakSeries, sample, restoreStats, analyze, effortReadings};
+  return {parseIndoorBike, parseCyclingPower, fresh, createStats, breakSeries, sample, restoreStats, analyze, effortReadings};
 })();

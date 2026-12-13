@@ -60,5 +60,5 @@ const BikeHistory = (() => {
     const context=ride=>{if(ride.config.mode==='external')return 'Externally recorded · app plan unknown';const c=WorkoutCore.config(ride.config);return (c.plan?'Plan '+c.plan.name+(ride.baseline?' (baseline)':'')+' · ':'')+({fresh:'Fresh legs','post-lifting':'After lifting',unknown:'Unknown context'}[ride.config.context]||'Unknown context')+' · Zone 2 '+c.targets.zoneMin+'–'+c.targets.zoneMax+' bpm · comparison HR '+c.targets.comparisonHR+' bpm';};
     return {before,after,rows,warnings,details:['Earlier: '+context(before),'Later: '+context(after)]};
   }
-  return {metrics,machineKey,seriesKey,filter,value,series,compare,meanRecovery};
+  return {metrics,machineKey,seriesKey,filter,series,compare,meanRecovery};
 })();

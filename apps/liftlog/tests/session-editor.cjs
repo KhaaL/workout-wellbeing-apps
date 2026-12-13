@@ -10,7 +10,7 @@ const DAY = 86400000;
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, finishWorkout, openDetail, recentChanges,
+    const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, finishWorkout, openDetail, recentChanges,
       get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
@@ -86,7 +86,7 @@ const DAY = 86400000;
     /* 6. Deleting a set and moving the start time wait for Save; a start before the older session reorders History then. */
     await openEditor();
     await editor.locator('.hset-more').first().click();
-    await page.getByRole('button', { name:'Delete set 1…' }).click();
+    await page.getByRole('button', { name:'Delete set 1', exact:true }).click();
     const started = editor.getByLabel('Started');
     await started.fill('2020-01-01T08:00');
     await started.press('Tab');

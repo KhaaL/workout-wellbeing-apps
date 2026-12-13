@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ startEmpty:()=>workoutController().startEmpty(), loadTimer, startTimer, addThirty, timerLeft, get timer(){return timer}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ startEmpty:()=>workoutController().startEmpty(), loadTimer, startTimer, addThirty, timerLeft, get timer(){return timer} }`);
     await page.clock.install({ time:new Date('2026-01-20T09:00:00Z') });
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');

@@ -44,5 +44,5 @@ const BikeTrace = (() => {
     const values = text === '' ? [] : text.split(',').map(value => value === '' ? null : Number(value));
     return values.length <= MAX_BINS && values.every(value => value === null || (value >= min && value <= max)) ? values : null;
   }
-  return {BIN_MS, MAX_BINS, create, restore, add, range, encode, decode};
+  return {BIN_MS, create, restore, add, range, encode, decode};
 })();

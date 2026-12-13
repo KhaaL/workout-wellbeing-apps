@@ -1,7 +1,7 @@
 // Security and recovery suite: `npm test`, or node tests/security.cjs. See tests/README.md.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
-const html = appWithTestAPI(`{ prepareBackup, validateBackup, backupPayload, applyFullBackup, importData, importHistory, readJSONFile, remoteRestore, navigate, render, save, get state(){return state}, get ui(){return ui} }`);
+const html = appWithTestAPI(`{ prepareBackup, backupPayload, applyFullBackup, importData, importHistory, readJSONFile, remoteRestore, navigate, render, save, get state(){return state}, get ui(){return ui} }`);
 const origin = 'https://liftlog.test/';
 const fixture = () => ({
   app:'liftlog', kind:'backup', version:11,
@@ -165,7 +165,7 @@ const fixture = () => ({
     malicious.activeWorkout.finishedAt=null;
     malicious.activeWorkout.exercises.forEach(ex=>ex.sets.forEach(set=>set.completed=false));
     await page.evaluate(s => {window.testAPI.importData(new File([JSON.stringify(s)],'hostile-ids.json'));},malicious);
-    await page.getByRole('button',{name:'Import & replace',exact:true}).click();
+    await page.getByRole('button',{name:'Restore backup',exact:true}).click();
     const assertInert = async () => {
       assert.equal(await page.locator('[data-injected]').count(),0);
       assert.equal(await page.evaluate(() => !!window.__injected),false);
@@ -290,7 +290,7 @@ const fixture = () => ({
       assert.equal(await recovery.locator('#save-banner').isVisible(),true);
       if(options.rescue) assert.equal(await recovery.evaluate(()=>localStorage.getItem('liftlog.v1.unreadable')),options.rescue);
       await recovery.evaluate(s=>{window.testAPI.applyFullBackup(s);},good);
-      await recovery.getByRole('button',{name:'Import & replace',exact:true}).click();
+      await recovery.getByRole('button',{name:'Restore backup',exact:true}).click();
       assert.equal(await recovery.evaluate(()=>JSON.parse(localStorage.getItem('liftlog.v1')).routines[0].id),'routine');
       await recovery.context().close();
     }

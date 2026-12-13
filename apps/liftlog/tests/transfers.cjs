@@ -5,7 +5,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 (async () => {
   const browser = await launchBrowser();
   try {
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, currentExercise, backupPayload, applyFullBackup, importRoutines, importHistory,
+    const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentExercise, backupPayload, applyFullBackup, importRoutines, importHistory,
       seedState, workoutHandoff, flushSave, get state(){return state} }`);
     const ctx = await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } });
     await ctx.route('**/*', route => route.request().url().startsWith('https://liftlog.test/')
@@ -22,7 +22,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.evaluate(() => { const t = window.testAPI; t.startRoutine(t.state.routines[0].id); t.toggleSet(t.currentExercise().sets[0].id, false); t.flushSave(); });
     await page.evaluate(b => { window.testAPI.applyFullBackup(b); }, old);
     assert.match(await dlg.textContent(), /The workout in progress \(.+ · 1 set logged\) moves to Recently deleted/, 'the dialog names it');
-    await dlg.getByRole('button', { name:'Import & replace' }).click();
+    await dlg.getByRole('button', { name:'Restore backup' }).click();
     await page.waitForFunction(() => !window.testAPI.state.activeWorkout);
     await page.locator('#toast-region button', { hasText:'Restore workout' }).click();
     assert.equal(await loggedNow(), 1, 'the set-aside workout comes back with its set');
@@ -34,8 +34,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const newer = { app:'liftlog', kind:'routines', schemaVersion:'1.99.0', version:99, exercises:[{ id:'fx', name:'Future Lift', unit:'kg' }],
       routines:[{ id:'fr', name:'Future routine', items:[{ id:'fi', exerciseId:'fx', sets:1, repsMin:5, repsMax:5 }] }] };
     await page.evaluate(f => window.testAPI.importRoutines(new File([JSON.stringify(f)], 'f.json')), newer);
-    await page.waitForFunction(() => /newer Lift Log/.test(document.querySelector('#toast-region').textContent));
-    assert.match(await toastText(), /That file is from a newer Lift Log \(1\.99\.0\)\. Update this app, then import it\./);
+    await page.waitForFunction(() => /newer Liftlog/.test(document.querySelector('#toast-region').textContent));
+    assert.match(await toastText(), /That file is from a newer Liftlog \(1\.99\.0\)\. Update this app, then import it\./);
     assert.equal(await routines(), before, 'no routine imported');
     await page.evaluate(() => window.testAPI.importHistory(new File([JSON.stringify({ app:'liftlog', kind:'history', schemaVersion:'2.0.0', workouts:[] })], 'h.json')));
     await page.waitForFunction(() => /2\.0\.0/.test(document.querySelector('#toast-region').textContent));

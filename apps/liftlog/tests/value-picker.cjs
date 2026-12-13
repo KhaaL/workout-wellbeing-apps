@@ -14,7 +14,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, get state(){return state}, get ui(){return ui} }`);
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const begin = (items, effort = 'rir') => page.evaluate(({ lib, items, effort }) => {

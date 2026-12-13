@@ -56,6 +56,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* 3. The routine editor saves with the floppy disk and adds through the picker dialog. */
     await page.evaluate(() => { window.testAPI.navigate('today'); window.testAPI.openDetail('routine', 'r'); });
+    assert.equal(await page.locator('#detail-edit').getAttribute('aria-label'), 'Edit Push');
+    assert.equal(await iconOnly(page.locator('#detail-edit')), true, 'the routine sheet\u2019s Edit is the pencil alone');
     await page.locator('#detail-edit').click();
     assert.equal(await isSave(page.getByRole('button', { name:'Save routine', exact:true })), true);
     assert.equal(await page.locator('#routine-form select#routine-add-select').count(), 0, 'no inline picker');

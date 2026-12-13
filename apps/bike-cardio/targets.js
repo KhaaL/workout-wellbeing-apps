@@ -14,7 +14,6 @@ const BikeTargets = (() => {
      add-below point and comparison HR keep the proportions of the 105 to 122
      default, so that default comes back from a zone 2 of 105 to 122.
      Percentages stay whole numbers so a half-beat boundary rounds up exactly. */
-  const methods={max:'Maximum HR',reserve:'Heart-rate reserve',threshold:'Threshold HR'};
   function fromProfile(profile={}){
     const whole=(value,label,min,max)=>{const n=Number(value);if(!Number.isInteger(n)||n<min||n>max)throw new Error(`${label} must be a whole number from ${min} to ${max}.`);return n;};
     let bpm,bands;
@@ -40,5 +39,5 @@ const BikeTargets = (() => {
     if(max<t.zoneMin+5)throw new Error(`The zone 2 ceiling must be at least 5 above the zone minimum (${t.zoneMin}).`);
     return zone2(t.zoneMin,max);
   }
-  return {defaults,normalize,methods,fromProfile,withCeiling};
+  return {defaults,normalize,fromProfile,withCeiling};
 })();

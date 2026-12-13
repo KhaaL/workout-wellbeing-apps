@@ -5,7 +5,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 (async () => {
   const browser = await launchBrowser();
   try {
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, currentExercise, recentChanges, flushSave,
+    const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentExercise, recentChanges, flushSave,
       deleteExercise:(...a) => exercisesController().deleteExercise(...a), discardWorkout, get state(){return state} }`);
     const ctx = await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } });
     await ctx.route('**/*', route => route.request().url().startsWith('https://liftlog.test/')

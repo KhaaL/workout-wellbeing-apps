@@ -29,9 +29,10 @@ const CheckinStorage = (() => {
       toast:options.toast,confirm:options.confirm,onStatus:options.onRemoteStatus,onBusy:options.onBusy,onRefresh:options.onRefresh,onRestore:options.onRestore});
     async function restore(raw){
       const expected=JSON.stringify(state),candidate=prepare(raw);
+      // Pause before the confirmation opens, so no sync runs during review.
+      remote.pauseRemoteSync('Local restore in progress',{code:'import'});
       if(!await options.confirm('Restore Check-in backup?','Replace this device’s check-ins, tracked items and settings? A recovery copy will be kept and cloud sync paused.','Restore backup',true))return false;
       if(expected!==JSON.stringify(state))throw new Error('Data changed during review. Restore cancelled.');
-      remote.pauseRemoteSync('Local backup restored',{code:'import'});
       candidate.updatedAt=Math.max(Date.now(),state.updatedAt+1,candidate.updatedAt+1);
       return remote.commitSnapshot(candidate);
     }

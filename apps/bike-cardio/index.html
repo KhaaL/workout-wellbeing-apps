@@ -16,10 +16,10 @@
 <style>
 
 *{box-sizing:border-box}body{margin:0;min-height:100dvh}button{cursor:pointer}button:disabled{opacity:.45;cursor:default}
-main{max-width:580px;margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 26px)}h1{margin:14px 0}h2{margin:0 0 12px}p{margin:10px 0}.muted,.small{color:var(--muted)}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:var(--accent);font-weight:750}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.wrap{flex-wrap:wrap}.card{padding:18px;margin:18px 0}.stack{display:grid;gap:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:7px;color:var(--muted)}input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;padding:11px}input[type=file]{min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--ink)}textarea{resize:vertical}.check{display:flex;align-items:center;gap:12px;min-height:48px}.check input{width:24px;height:24px;accent-color:var(--accent);flex-shrink:0}fieldset{border:0;margin:0;padding:0}legend{font-size:14px;color:var(--muted);margin-bottom:8px}.segments{display:flex;gap:8px}.segments label{flex:1;position:relative}.segments input{position:absolute;opacity:0}.segments span{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 8px;text-align:center;font-weight:650}.segments input:focus-visible+span{outline:3px solid var(--warm);outline-offset:3px}
+main{max-width:580px;margin:auto;padding:calc(env(safe-area-inset-top) + 22px) 20px calc(env(safe-area-inset-bottom) + 26px)}h1{margin:14px 0}h2{margin:0 0 12px}p{margin:10px 0}.muted,.small{color:var(--muted)}.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.15em;color:var(--accent);font-weight:750}.row{display:flex;justify-content:space-between;align-items:center;gap:12px}.card{padding:18px;margin:18px 0}.stack{display:grid;gap:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:7px;color:var(--muted)}input:not([type=checkbox]):not([type=radio]),select,textarea{width:100%;padding:11px}input[type=file]{min-height:48px;background:var(--bg);border:1px solid var(--line);border-radius:10px;color:var(--ink)}textarea{resize:vertical}.check{display:flex;align-items:center;gap:12px;min-height:48px}.check input{width:24px;height:24px;accent-color:var(--accent);flex-shrink:0}fieldset{border:0;margin:0;padding:0}legend{font-size:14px;color:var(--muted);margin-bottom:8px}.segments{display:flex;gap:8px}.segments label{flex:1;position:relative}.segments input{position:absolute;opacity:0}.segments span{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 8px;text-align:center;font-weight:650}.segments input:focus-visible+span{outline:3px solid var(--warm);outline-offset:3px}
 button{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 16px}.primary{font-size:19px;width:100%;padding:17px}.secondary{width:100%}.text-button{background:none;border:0;padding:8px 12px;color:var(--muted)}.plan{list-style:none;padding:0;margin:12px 0}.plan li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.plan b{font-weight:650}.plan time{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--accent)}.notice{padding:12px 14px;border:1px solid var(--warm);border-radius:12px;color:var(--warm);margin:14px 0;font-size:14px}.status{font-size:12px;color:var(--muted)}#storageNotice{margin:0;border-radius:0;text-align:center}.toast{position:fixed;z-index:5;bottom:calc(env(safe-area-inset-bottom) + 18px);left:16px;right:16px;max-width:540px;margin:auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--ink);color:var(--bg)}.toast:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px}.toast-action{flex:none;min-height:44px;margin:-10px -6px;padding:0 12px;border:0;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
-#run{padding-top:calc(env(safe-area-inset-top) + 14px)}.phase-title{font-size:clamp(23px,6.6vw,34px);line-height:1.1;margin:5px 0}.controls{display:flex;gap:6px;flex-shrink:0}.icon{width:48px;padding:0;display:grid;place-items:center}.icon svg{width:22px;height:22px;fill:currentColor}.clock{text-align:center;padding:24px 0 18px}#timer{font-size:clamp(76px,26vw,144px);font-weight:750;line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}#timerNote{margin-top:8px;color:var(--muted)}.machine-note{border-color:var(--accent)}.machine-note h2{margin:4px 0}#machineNoteText{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.load-card{padding:10px 12px}.load-row{display:grid;grid-template-columns:1fr 56px minmax(72px,auto) 56px;align-items:center;gap:8px;margin:6px 0}#run .load-row button{min-height:52px;font-size:30px;line-height:1;padding:0}.load-row output{text-align:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.load-name{color:var(--muted)}.load-list{padding-left:20px}.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}.run-top{display:flex;align-items:center;justify-content:space-between;gap:12px}#run .run-top .clock{text-align:left;padding:10px 0 8px;min-width:0}#run .run-top .live-heart{flex-direction:column;align-items:flex-end;gap:2px;text-align:right;border-bottom:0;padding:0;margin:0}#run .run-top .heart-detail{flex:none}#run .run-top .heart-detail button{min-height:34px}#run .targets{border-top:1px solid var(--line);padding-top:12px}#hrState{display:flex;gap:10px}#hrState span{opacity:.3;filter:grayscale(1);transition:opacity .2s,transform .2s}#hrState[data-state=low] [data-s=low],#hrState[data-state=hold] [data-s=hold],#hrState[data-state=high] [data-s=high]{opacity:1;filter:none;transform:scale(1.2)}.live-heart[data-alert=high] .sensor-number{color:var(--red)}.live-heart[data-alert=low] .sensor-number{color:var(--warm)}.progress{width:100%;height:7px;background:var(--line);border-radius:10px;overflow:hidden}.progress span{display:block;height:100%;background:var(--phase,var(--accent));width:0}.targets{margin:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:16px}.targets div:last-child{grid-column:1/-1}.targets dt{font-size:13px;color:var(--muted)}.targets dd{margin:3px 0 0;font-size:clamp(24px,7vw,32px);line-height:1.15;font-weight:700}.targets dd small{font-size:15px;font-weight:400;color:var(--muted)}#cue{font-size:16px}#gateArea .check{align-items:flex-start}#gateArea{margin:18px 0}.run-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stats dt{font-size:12px;color:var(--muted)}.stats dd{font-size:27px;font-weight:700;margin:3px 0}.history-item{display:block;width:100%;text-align:left;margin:12px 0}.history-item strong{display:block;font-size:17px}.history-item span{display:block;font-size:14px;color:var(--muted);margin-top:5px}dialog{position:fixed;width:min(92vw,460px);padding:26px}dialog h2{font-size:30px}dialog button{margin-top:12px}.dialog-actions{display:grid;gap:8px}.save-status{color:var(--accent);font-size:14px;min-height:21px}details summary{cursor:pointer;min-height:48px;padding-top:12px;color:var(--muted)}body[data-kind=main]{--phase:var(--success)}body[data-kind=warmup]{--phase:var(--accent)}body[data-kind=cooldown]{--phase:var(--either)}body[data-kind=effort]{--phase:var(--danger)}body[data-kind=ready],body[data-kind=primer]{--phase:var(--warning)}
-.sensor-actions{display:flex;align-items:center;gap:8px}.sensor-actions button:first-child{flex:1}.sensor-number{font-size:34px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}.sensor-number small{font-size:14px;color:var(--muted);font-weight:400}.live-heart{display:flex;gap:14px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0;margin-top:6px}.live-heart .sensor-number{font-size:42px}.heart-detail{flex:1;text-align:right;min-width:0}.heart-detail p{margin:3px 0}.heart-detail .small{font-size:12px}.heart-detail button{min-height:38px;padding:6px;font-size:13px}.live-heart[data-alert=high] #liveAdvice{color:var(--red)}.live-heart[data-alert=low] #liveAdvice{color:var(--warm)}
+#run{padding-top:calc(env(safe-area-inset-top) + 14px)}.phase-title{font-size:clamp(23px,6.6vw,34px);line-height:1.1;margin:5px 0}.icon{width:48px;padding:0;display:grid;place-items:center}.icon svg{width:22px;height:22px;fill:currentColor}.clock{text-align:center;padding:24px 0 18px}#timer{font-size:clamp(76px,26vw,144px);font-weight:750;line-height:1;letter-spacing:-.055em;font-variant-numeric:tabular-nums}#timerNote{margin-top:8px;color:var(--muted)}.machine-note{border-color:var(--accent)}.machine-note h2{margin:4px 0}#machineNoteText{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}.load-card{padding:10px 12px}.load-row{display:grid;grid-template-columns:1fr 56px minmax(72px,auto) 56px;align-items:center;gap:8px;margin:6px 0}#run .load-row button{min-height:52px;font-size:30px;line-height:1;padding:0}.load-row output{text-align:center;font-size:28px;font-weight:700;font-variant-numeric:tabular-nums}.load-name{color:var(--muted)}.load-list{padding-left:20px}.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}.run-top{display:flex;align-items:center;justify-content:space-between;gap:12px}#run .run-top .clock{text-align:left;padding:10px 0 8px;min-width:0}#run .run-top .live-heart{flex-direction:column;align-items:flex-end;gap:2px;text-align:right;border-bottom:0;padding:0;margin:0}#run .run-top .heart-detail{flex:none}#run .run-top .heart-detail button{min-height:34px}#run .targets{border-top:1px solid var(--line);padding-top:12px}#hrState{display:flex;gap:10px}#hrState span{opacity:.3;filter:grayscale(1);transition:opacity .2s,transform .2s}#hrState[data-state=low] [data-s=low],#hrState[data-state=hold] [data-s=hold],#hrState[data-state=high] [data-s=high]{opacity:1;filter:none;transform:scale(1.2)}.live-heart[data-alert=high] .sensor-number{color:var(--red)}.live-heart[data-alert=low] .sensor-number{color:var(--warm)}.progress{width:100%;height:7px;background:var(--line);border-radius:10px;overflow:hidden}.progress span{display:block;height:100%;background:var(--phase,var(--accent));width:0}.targets{margin:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:16px}.targets div:last-child{grid-column:1/-1}.targets dt{font-size:13px;color:var(--muted)}.targets dd{margin:3px 0 0;font-size:clamp(24px,7vw,32px);line-height:1.15;font-weight:700}.targets dd small{font-size:15px;font-weight:400;color:var(--muted)}#cue{font-size:16px}#gateArea .check{align-items:flex-start}#gateArea{margin:18px 0}.run-foot{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0}.stats dt{font-size:12px;color:var(--muted)}.stats dd{font-size:27px;font-weight:700;margin:3px 0}.history-item{display:block;width:100%;text-align:left;margin:12px 0}.history-item strong{display:block;font-size:17px}.history-item span{display:block;font-size:14px;color:var(--muted);margin-top:5px}dialog{position:fixed;width:min(92vw,460px);padding:26px}dialog h2{font-size:30px}dialog button{margin-top:12px}.dialog-actions{display:grid;gap:8px}.save-status{color:var(--accent);font-size:14px;min-height:21px}details summary{cursor:pointer;min-height:48px;padding-top:12px;color:var(--muted)}body[data-kind=main]{--phase:var(--success)}body[data-kind=warmup]{--phase:var(--accent)}body[data-kind=cooldown]{--phase:var(--either)}body[data-kind=effort]{--phase:var(--danger)}body[data-kind=ready],body[data-kind=primer]{--phase:var(--warning)}
+.sensor-actions{display:flex;align-items:center;gap:8px}.sensor-actions button:first-child{flex:1}.sensor-number{font-size:34px;font-weight:750;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}.sensor-number small{font-size:14px;color:var(--muted);font-weight:400}.live-heart{display:flex;gap:14px;align-items:center;border-bottom:1px solid var(--line);padding:12px 0;margin-top:6px}.live-heart .sensor-number{font-size:42px}.heart-detail{flex:1;text-align:right;min-width:0}.heart-detail p{margin:3px 0}.heart-detail .small{font-size:12px}.heart-detail button{min-height:38px;padding:6px;font-size:13px}
 #sensors h2{margin-bottom:4px}.sensor-row{display:grid;grid-template-columns:1fr auto;gap:6px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.sensor-row h3{margin:0;font-size:17px}.sensor-row .small{margin:2px 0 0}.sensor-row .sensor-number{font-size:28px}.sensor-row .sensor-actions{grid-column:1/-1}.sensor-actions[hidden]{display:none}
 fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compact span{padding:11px 6px}.effort-log-title{font-weight:700;margin:0 0 8px}#effortTable h3{margin:4px 0 8px}#logForm>*{min-width:0}#effortTable input{width:4.5em;padding:8px}.conditions{margin:4px 0 8px}#effortLog{border-color:var(--accent);margin:12px 0}#stepCheck{border-color:var(--accent);margin:12px 0}#stepCheckOptions button{flex:1;min-height:48px;font-weight:650}#stepCheckOptions button[aria-pressed=true]{background:var(--accent-strong);color:var(--on-accent);border-color:var(--accent-strong)}.ceiling-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}#effortLog .segments label[hidden]{display:none}
 .live-heart{flex-wrap:wrap}.hr-bar{position:relative;flex-basis:100%;height:14px;margin:4px 0 16px;border-radius:7px;background:var(--line)}.hr-zone,.hr-target{position:absolute;top:0;bottom:0;border-radius:7px}.hr-zone{background:var(--success-soft)}.hr-target{background:var(--success);opacity:.6}.hr-marker{position:absolute;top:-4px;bottom:-4px;width:4px;margin-left:-2px;border-radius:2px;background:var(--ink)}.hr-bar[data-alert=high] .hr-marker{background:var(--danger)}.hr-bar[data-alert=low] .hr-marker{background:var(--warning)}.hr-tick{position:absolute;top:16px;font-size:11px;line-height:1;color:var(--muted);transform:translateX(-50%)}
@@ -60,6 +60,39 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
 #progressChart .chart-grid{stroke:var(--border)}#progressChart .chart-axis{fill:var(--muted)}
 #progressChart .series-0{color:var(--accent)}#progressChart .series-1{color:var(--success)}#progressChart .series-2{color:var(--warning)}#progressChart .series-3{color:var(--either)}#progressChart .series-4{color:var(--danger)}
 @media(prefers-reduced-motion:no-preference){button{transition:background .15s}}
+/* Bike's layout on top of the shared components.css, and the short token names its own rules use. */
+:root{--panel:var(--surface);--line:var(--border);--ink:var(--text);--warm:var(--warning);--red:var(--danger)}
+.bike-app button{min-height:var(--control-h);border-radius:var(--radius);font-size:var(--fs-sm);font-weight:600}
+.bike-app .primary{background:var(--accent-strong);border-color:var(--accent-strong);color:var(--on-accent)}
+.bike-app .danger{color:var(--danger)}
+.bike-app .card{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-sm)}
+.bike-app h1{font-size:var(--fs-xl);line-height:1.2;letter-spacing:-.022em}
+.bike-app h2{font-size:var(--fs-lg)}
+.bike-app .small,.bike-app .field,.bike-app .text-button{font-size:var(--fs-sm)}
+.bike-app .segments input:checked+span{background:var(--accent-strong);color:var(--on-accent);border-color:var(--accent-strong)}
+.bike-app .view-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.bike-app .view-actions{display:flex;align-items:center;gap:8px}
+.bike-app main{padding-top:20px}
+.bike-app .run-header{align-items:center}
+.bike-app .run-foot button{min-height:48px}
+.bike-app #gate{margin-bottom:12px}
+.bike-app .workout-actions .primary{font-size:var(--fs-md);padding:12px 16px}
+.bike-app .field{gap:8px}
+.bike-app .targets dd{color:var(--text)}
+.bike-app #run .phase-title{color:var(--phase,var(--text))}
+.bike-app .grid>.field{min-width:0}.bike-app .grid>.field>input,.bike-app .grid>.field>select{min-width:0;max-width:100%}
+.bike-app .storage-panel .sp-file{border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:12px 16px;border-radius:var(--radius);min-height:48px;font-size:var(--fs-sm);font-weight:600;width:100%}
+.bike-app .storage-panel .sp-actions{flex-direction:column}
+/* Shared Settings components (storage panel, earlier backups, troubleshooting, app updates) use the standard classes; here they keep Bike's full-width stacked buttons and plain cards. */
+.bike-app .storage-panel .btn,.bike-app .app-updates .btn{width:100%}
+.bike-app .storage-panel .btn-primary{background:var(--surface);border-color:var(--border);color:var(--text)}
+.bike-app .storage-panel .form-actions,.bike-app .app-updates .form-actions{display:grid;gap:14px}
+.bike-app .storage-panel .hint{color:var(--muted);font-size:var(--fs-sm)}
+.bike-app .storage-panel .remote-tools .setting-block{padding:18px;margin:18px 0;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);box-shadow:var(--shadow-sm)}
+@media(max-width:700px),(pointer:coarse){.bike-app button{min-height:48px}}
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){.bike-app .toast{bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 12px)}}
+@media(max-width:600px){.bike-app .grid:has(.numeric-stepper){grid-template-columns:1fr}}
+@media(min-width:900px){.bike-app main:not(#run){max-width:900px}.bike-app #setup>.card,.bike-app #setup>fieldset{margin-top:14px}.bike-app #summary .stats{gap:24px}}
 </style>
 <style id="app-ui-styles">
 /* app-ui-styles:start */
@@ -200,7 +233,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     <label class="field">Outcome<select id="editOutcome"><option value="complete">Complete</option><option value="partial">Partial</option></select></label>
     <p class="small">These edits update the session log. Recorded phase timings and strap measurements stay as originally captured.</p>
     <p id="editStatus" class="save-status" role="status"></p>
-    <div class="dialog-actions"><button type="submit" class="primary">Save changes</button><button id="cancelEdit" type="button" class="secondary">Cancel</button></div>
+    <div class="dialog-actions"><button id="cancelEdit" type="button" class="secondary">Cancel</button><button type="submit" class="primary">Save changes</button></div>
   </form>
 </dialog>
 
@@ -251,7 +284,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   'use strict';
 /* bike-cardio-storage-controller:start */
 /* bike-cardio-storage-controller:end */
-let storageControllerInstance;
+  let storageControllerInstance;
   const $=id=>document.getElementById(id), C=WorkoutCore, H=HeartRateCore, KEYS={active:'bike-cardio.active.v1',history:'bike-cardio.history.v1',settings:'bike-cardio.settings.v1'};
   const fields=['averageHR','mainAverageHR','zoneMinutes','resistance','cadence','averageWatts','fixedHRWatts','perceivedEffort','notes'];
   let session=null,records=[],selected=null,historyReturn='setup',audio=null,wake=null,muted=false,storageOK=true,lastSaved=0,lastCloudCheckpoint=0,phaseKey='',interval=null,toastTimer=null,gateMode='',highSince=null,lastHighAt=null,lastHighWarning=-60000;
@@ -319,36 +352,25 @@ let storageControllerInstance;
   }
   function renderStorageStatus(){
     if(currentView!=='settings')return;
-    const remote=storage.remote,cfg=remote.loadRemoteConfig();
-    WorkoutStorage.renderStorageSummary($('storage-summary'),{
-      failed:storage.local.failed,blocked:storage.local.blocked,localPending:storage.local.pending,
-      configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),held:!!storage.handoff.held(),online:navigator.onLine,
-      status:remoteStatus,errorCategory:remote.diagnosticsPayload().lastError?.category,
-      busy:cloudBusy||storageController().panel.saving,pending:!!remote.readRemoteWork()?.pending,revision:storage.state.updatedAt,
-      cloudAt:cfg?.lastBackupAt,cloudRevision:cfg?.lastUploadedModifiedAt,fileAt:storage.fileBackupAt(),
-      active:!!storage.state.active,mode:remote.syncMode(cfg)
-    },{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
+    const remote=storage.remote;
+    WorkoutStorage.renderStorageSummary($('storage-summary'),WorkoutStorage.summaryInput({local:storage.local,remote,status:remoteStatus,busy:cloudBusy||storageController().panel.saving,
+      revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active,held:storage.handoff.held()}),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
       backup:()=>remote.remoteBackup(),retry:()=>remote.remoteBackup(),review:()=>openStorageOptions('review'),resume:async()=>{await remote.remotePublishLocal();renderBackupControls();},
       handoff:()=>{$('handoffTools').scrollIntoView({block:'nearest'});$('handoffTools').querySelector('button')?.focus();},error:error=>toast(error.message)});
   }
-  function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();downloadJSON(storage.backup(),`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(!storage.recordFileBackup())toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
-function storageController(){
-  return storageControllerInstance ||= BikeStorageController.create({
-    get $(){return $;},
-    get backupReminded(){return backupReminded;}, set backupReminded(value){backupReminded=value;},
-    get currentView(){return currentView;},
-    get dateLabel(){return dateLabel;},
-    get downloadJSON(){return downloadJSON;},
-    get exportFullBackup(){return exportFullBackup;},
-    get renderStorageStatus(){return renderStorageStatus;},
-    get storage(){return storage;},
-    get toast(){return toast;}
-  });
-}
-function renderBackupControls(...args){return storageController().renderBackupControls(...args);}
-function readJSONUpload(...args){return storageController().readJSONUpload(...args);}
-function requestPersistence(...args){return storageController().requestPersistence(...args);}
-function maybeRemindBackup(...args){return storageController().maybeRemindBackup(...args);}
+  function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();downloadJSON(storage.backup(),`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(!WorkoutStorage.recordFileBackup('bike-cardio.v1'))toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
+  function storageController(){
+    return storageControllerInstance ||= BikeStorageController.create({
+      get backupReminded(){return backupReminded;}, set backupReminded(value){backupReminded=value;},
+      get currentView(){return currentView;},
+      get downloadJSON(){return downloadJSON;},
+      get exportFullBackup(){return exportFullBackup;},
+      get renderStorageStatus(){return renderStorageStatus;},
+      get storage(){return storage;},
+      get toast(){return toast;}
+    });
+  }
+  function renderBackupControls(){storageController().renderBackupControls();}
 
   function setBikeCue(value){document.querySelector(`input[name=bike][value=${value==='feel'?'feel':'levels'}]`).checked=true;}
   function applySavedSettings(config){const c=C.config(config||read(KEYS.settings,{}));if(config){selectedPlan=c.plan||null;planUI?.render();}document.querySelector(`input[name=mode][value=${c.mode}]`).checked=true;setBikeCue(c.bike);$('bikeId').value=c.bikeId;$('context').value=c.context;$('cooldown').value=c.cooldown;$('efforts').value=c.n;$('effortLength').value=c.eff;$('voice').checked=c.voice;$('beeps').checked=c.beeps;$('startResistance').value=c.startResistance??'';$('startIncline').value=c.startIncline??'';for(const name of targetFields)$(name).value=c.targets[name];for(const name of durationFields)$(name).value=c[name];renderPlan();}
@@ -499,7 +521,7 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
     if(C.phase(session).kind==='main'&&reading.bpm>session.config.targets.zoneMax){
       if(lastHighAt===null||now-lastHighAt>H.MAX_GAP_MS)highSince=now;
       lastHighAt=now;
-      if(now-highSince>=5000 && !session.settleEndMs && session.activeMs-lastHighWarning>=60000){lastHighWarning=session.activeMs;beep(880);say(`Heart rate ${reading.bpm}. Reduce resistance one level. Keep cadence steady.`);}
+      if(now-highSince>=5000 && session.activeMs-lastHighWarning>=60000){lastHighWarning=session.activeMs;beep(880);say(`Heart rate ${reading.bpm}. Reduce resistance one level. Keep cadence steady.`);}
     }else if(C.phase(session).hrMax!=null&&reading.bpm>C.phase(session).hrMax){
       // A step's hard cap: a spoken warning after 5 s above it, at most once a minute.
       if(lastHighAt===null||now-lastHighAt>H.MAX_GAP_MS)highSince=now;
@@ -571,13 +593,10 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
   function handle(events){if(!session)return;if(session.status==='finished'){finish();return;}if(session.status==='paused'){H.breakSeries(session.hr);save(true);render();openPause();return;}
     const newPhase=events.some(e=>e.type==='phase');if(newPhase){$('gateConfirm').checked=false;phaseAnnounce();}
     for(const e of events){
-      if(e.type==='check'||e.type==='settled'){
+      if(e.type==='check'){
         const advice=H.advice(h10.reading,Date.now(),currentTargets());beep();
-        session.steering=advice?`Check HR · strap ${h10.reading.bpm} bpm. ${advice.text}. Tap the matching control after changing resistance.`:'Check HR on your watch. Keep cadence steady; adjust resistance only.';
-        if(session.mainMs>=600000)session.steering+=' Drift is normal; lower resistance as needed and drink water.';
-        say((e.type==='settled'?'One minute has passed. ':'')+(advice?`Heart rate ${h10.reading.bpm}. ${advice.text}.`:'Check your heart rate.')+' Keep cadence steady.');
+        say((advice?`Heart rate ${h10.reading.bpm}. ${advice.text}.`:'Check your heart rate.')+' Keep cadence steady.');
       }
-      if(e.type==='adjust')say(session.steering+' Wait one minute before judging.');
       if(e.type==='checkDue'){const p=C.build(session.config)[e.id];beep(740);say(p.check.prompt+'.');}
     }
     render();save(newPhase||events.length>0);
@@ -611,7 +630,7 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
   }
   function tick(){if(storage.handoff.held())return;if(session?.status==='running')handle(C.advance(session,Date.now(),{visible:!document.hidden}));else renderSensors();}
   function openPause(){if(!session||session.status!=='paused')return;release();cancelVoice();$('pauseTitle').textContent=session.hadInterruption&&session.pauseReason.startsWith('A phase')?'Review next phase':'Paused';$('pauseMessage').textContent=session.pauseReason;$('resume').textContent=session.pending?`Continue to ${C.build(session.config)[session.index+1]?.title.toLowerCase()||'summary'}`:'Resume';if(!$('pauseDialog').open)$('pauseDialog').showModal();}
-  function finish(){if(!session||session.status!=='finished')return;clearInterval(interval);interval=null;release();cancelVoice();$('pauseDialog').close();$('skipDialog').close();const r=C.record(session);const existing=records.find(x=>x.id===r.id);if(!existing)records.unshift(r);const stored=write(KEYS.history,records);if(stored)remove(KEYS.active);selected=existing||r;session=null;phaseKey='';beep();say('Session finished. Stop any watch recording when you finish spinning.');showSummary(selected);updateRestore();renderBackupControls();maybeRemindBackup();planUI.render();}
+  function finish(){if(!session||session.status!=='finished')return;clearInterval(interval);interval=null;release();cancelVoice();$('pauseDialog').close();$('skipDialog').close();const r=C.record(session);const existing=records.find(x=>x.id===r.id);if(!existing)records.unshift(r);const stored=write(KEYS.history,records);if(stored)remove(KEYS.active);selected=existing||r;session=null;phaseKey='';beep();say('Session finished. Stop any watch recording when you finish spinning.');showSummary(selected);updateRestore();renderBackupControls();storageController().maybeRemindBackup();planUI.render();}
   function showSummary(r){selected=r;show('summary');const t=C.config(r.config).targets;$('sensorZoneLabel').textContent=`Time at ${t.zoneMin}–${t.zoneMax}`;$('polarZoneLabel').textContent=`Watch time at ${t.zoneMin}–${t.zoneMax} · minutes`;$('comparisonLabel').textContent=`Watts near ${t.comparisonHR} bpm`;$('comparisonNote').textContent=r.config.mode==='external'?'Externally recorded workout. App plan targets are placeholders; progress differences are withheld. Imported readings keep their original source.':`Compare the same machine, context and targets. This ride used ${t.zoneMin}–${t.zoneMax} bpm and a comparison HR of ${t.comparisonHR}. Missing readings remain unknown.`;$('summaryTitle').textContent=r.outcome==='complete'?'Session finished':'Session ended early';$('summaryContext').textContent=`${dateLabel(r.startedAt)} · ${BikeHistorySchema.modeLabel(r.config.mode)} · ${bikeName(r.config)} · ${contextName(r.config)}`;$('summaryTime').textContent=fmt(r.activeMs);$('summaryWorkLabel').textContent=r.config.mode==='sprint'?'Full efforts':'Main block';$('summaryWork').textContent=r.config.mode!=='sprint'?(r.config.mode==='external'&&r.mainMs===0?'Not recorded':fmt(r.mainMs)):`${r.effortsCompleted} / ${r.config.n}`;$('summaryOutcome').textContent=r.outcome==='complete'?'Complete':'Partial';$('summaryCaution').hidden=!r.hadInterruption;renderLoadSummary(r);$('summaryCaution').textContent='This session was interrupted. Review timing against your watch before comparing it with other sessions. Unconfirmed time beyond a phase boundary was not counted.';$('sensorSummary').hidden=!(r.hr&&(r.hr.samples||r.hr.measuredMs||r.hr.averageHR!=null));
     renderExternalReadings(r);$('sensorSummaryTitle').textContent=r.hr?.source?'Measured heart rate · '+r.hr.source:'Measured heart rate';
     if(r.hr&&(r.hr.samples||r.hr.measuredMs||r.hr.averageHR!=null)){$('sensorAverage').textContent=r.hr.averageHR===null?'—':`${r.hr.averageHR} bpm`;$('sensorZone').textContent=r.hr.measuredMs?fmt(r.hr.zoneMs):'—';$('sensorCoverage').textContent=`${fmt(r.hr.measuredMs)} measured · ${r.hr.coverage}% of active riding covered. ${r.hr.measuredMs?'HR averages use measured time only.':'Not enough consecutive readings to calculate an average.'}`;}
@@ -785,7 +804,7 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
   }
   function updateRestore(){const saved=read(KEYS.active,null);$('restoreCard').hidden=!saved||!['running','paused'].includes(saved.status);$('start').disabled=!targetsValid||!$('restoreCard').hidden;$('start').hidden=!$('restoreCard').hidden;$('resumeSaved').hidden=$('restoreCard').hidden;updateShell();if(!$('restoreCard').hidden){const restored=C.restore(saved,Date.now());if(restored)$('restoreText').textContent=`${restored.config.mode==='zone2'?'Zone 2':'Sprint intervals'} · ${C.phase(restored).title} · ${fmt(restored.activeMs)} active time. Review the saved session before starting another.`;else{$('restoreText').textContent='Saved session could not be recovered. End it to start a new one.';}}
   }
-  $('start').addEventListener('click',async()=>{if(session||!targetsValid||appUpdates&&!appUpdates.canStart())return;const c=settings(),conditions=(c.plan?.conditions||[]).map(x=>x.value?`${x.label}: ${x.value}`:x.label);if(conditions.length&&!await WorkoutUI.confirm('Before you start',conditions.join('. ')+'.','Start ride'))return;await unlockAudio();if(session||read(KEYS.active,null)||appUpdates&&!appUpdates.canStart())return;requestPersistence();session=C.create(c,Date.now(),window.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`);session.confirmed=conditions;highSince=null;lastHighAt=null;lastHighWarning=-60000;muted=false;$('mute').setAttribute('aria-pressed','false');$('mute').setAttribute('aria-label','Mute sound');phaseKey='';show('run');render();save(true);appUpdates?.refresh();phaseAnnounce();lock();clearInterval(interval);interval=setInterval(tick,250);});
+  $('start').addEventListener('click',async()=>{if(session||!targetsValid||appUpdates&&!appUpdates.canStart())return;const c=settings(),conditions=(c.plan?.conditions||[]).map(x=>x.value?`${x.label}: ${x.value}`:x.label);if(conditions.length&&!await WorkoutUI.confirm('Before you start',conditions.join('. ')+'.','Start ride'))return;await unlockAudio();if(session||read(KEYS.active,null)||appUpdates&&!appUpdates.canStart())return;storageController().requestPersistence();session=C.create(c,Date.now(),window.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`);session.confirmed=conditions;highSince=null;lastHighAt=null;lastHighWarning=-60000;muted=false;$('mute').setAttribute('aria-pressed','false');$('mute').setAttribute('aria-label','Mute sound');phaseKey='';show('run');render();save(true);appUpdates?.refresh();phaseAnnounce();lock();clearInterval(interval);interval=setInterval(tick,250);});
   $('clearPlan').addEventListener('click',()=>usePlan(null));
   $('effortResistance').addEventListener('input',()=>{const value=$('effortResistance').value;logEffortInput({resistance:value===''?null:Number(value)});});
   for(const input of document.querySelectorAll('input[name=cadenceFlag]'))input.addEventListener('change',()=>logEffortInput({cadenceFlag:input.value}));
@@ -820,7 +839,7 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
   $('exportHistoryJSON').addEventListener('click',()=>downloadJSON(storage.historyPayload(),`bike-cardio-history-${new Date().toISOString().slice(0,10)}.json`));
   $('importHistory').addEventListener('change',async event=>{
     const file=event.target.files[0];event.target.value='';if(!file)return;
-    try{const result=await storage.mergeHistory(await readJSONUpload(file));if(!result){$('historyImportStatus').textContent='History import cancelled.';return;}
+    try{const result=await storage.mergeHistory(await storageController().readJSONUpload(file));if(!result){$('historyImportStatus').textContent='History import cancelled.';return;}
       records=storage.state.history;showHistory();renderBackupControls();
       $('historyImportStatus').textContent=`${result.added} added · ${result.already} already present · ${result.invalid} invalid · ${result.conflicts} conflicts (local copies kept).`;
     }catch(error){$('historyImportStatus').textContent=error.message;}
@@ -841,7 +860,7 @@ function maybeRemindBackup(...args){return storageController().maybeRemindBackup
   configureAppearance();WorkoutUI.attachSteppers($('setup'));WorkoutUI.attachSteppers($('effortLog'));buildDefaultFields();
   window.addEventListener('pagehide',()=>{save(true);storage.local.flush();});
   records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderHandoff();renderSensors();storageController().mount($('storagePanel'));renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
-  appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state,'bike');},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
+  appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state);},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
   appUpdates.refresh();updateShell();
 
 })();

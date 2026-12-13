@@ -1,9 +1,9 @@
 /* The app update banner in every app: a waiting service-worker update shows "A new version is ready" with Later and Update,
-   Later hides it until the app opens again, Update reopens the new version, and Lift Log hides it during a workout.
+   Later hides it until the app opens again, Update reopens the new version, and Liftlog hides it during a workout.
    Serves dist/ with a release number swapped in, as updates-browser.cjs does. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
-const root=path.resolve(__dirname,'../..'),apps=['liftlog','bike-cardio','tabata','foodlog','checkin'],releases=new Map(apps.map(app=>[app,1]));
+const root=path.resolve(__dirname,'../..'),apps=['liftlog','bike-cardio','tabata','checkin'],releases=new Map(apps.map(app=>[app,1]));
 const server=http.createServer((req,res)=>{
   const parts=new URL(req.url,'http://localhost').pathname.split('/').filter(Boolean),app=parts.shift();
   if(!releases.has(app)){res.writeHead(404).end();return;}
@@ -30,7 +30,7 @@ const server=http.createServer((req,res)=>{
       assert.equal(await banner.isVisible(),false,app+': no banner without an update');
       const version=()=>page.locator('meta[name="app-version"]').getAttribute('content');
 
-      /* Lift Log: an update found during a workout waits for it to end. */
+      /* Liftlog: an update found during a workout waits for it to end. */
       if(app==='liftlog'){
         await page.locator('[data-action="start-empty"]').click();
         await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('liftlog.v1')).activeWorkout);

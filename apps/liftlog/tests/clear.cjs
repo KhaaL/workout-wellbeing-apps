@@ -22,24 +22,24 @@ test('clearing history persists the candidate and full recovery copy, retains ot
   await reloaded.api.remoteStartupSync();assert.equal(reloaded.api.state.workouts.length,0);
 });
 test('an active or resumable workout blocks clearing before confirmation',async()=>{
-  const d=setup();d.api.state.activeWorkout={id:'active'};d.api.dialog=()=>assert.fail('Asked to clear an active workout');
+  const d=setup();d.api.state.activeWorkout={id:'active'};d.api.confirm=()=>assert.fail('Asked to clear an active workout');
   const before=JSON.stringify(d.api.state);
   assert.equal(await d.api.clearWorkoutData(),false);assert.equal(JSON.stringify(d.api.state),before);assert.equal(d.api.remoteSyncPaused(),false);
 });
 test('cancelling clear changes neither data nor upload pause',async()=>{
-  const d=setup(),before=d.storage.get('liftlog.v1');d.api.dialog=async()=>false;
+  const d=setup(),before=d.storage.get('liftlog.v1');d.api.confirm=async()=>false;
   assert.equal(await d.api.clearWorkoutData(),false);assert.equal(d.storage.get('liftlog.v1'),before);assert.equal(d.api.rescue,null);assert.equal(d.api.remoteSyncPaused(),false);
 });
 test('local edits or a workout starting during review cancel clearing',async()=>{
   for(const change of [d=>{d.api.state.workouts[0].notes='new edit';},d=>{d.api.state.activeWorkout={id:'started-during-review'};}]){
-    const d=setup();d.api.dialog=async()=>{change(d);return true;};
+    const d=setup();d.api.confirm=async()=>{change(d);return true;};
     assert.equal(await d.api.clearWorkoutData(),false);assert.equal(d.api.state.workouts.length,1);assert.equal(d.api.rescue,null);assert.equal(d.api.remoteSyncPaused(),false);
     assert.match(d.messages.at(-1),/changed during confirmation/);
   }
 });
 test('a different tab saving during review prevents stale history replacement',async()=>{
   const d=setup(),other=copy(d.api.state);other.workouts[0].notes='other tab';other.settings.lastModifiedAt++;
-  d.api.dialog=async()=>{d.storage.set('liftlog.v1',JSON.stringify(other));return true;};
+  d.api.confirm=async()=>{d.storage.set('liftlog.v1',JSON.stringify(other));return true;};
   assert.equal(await d.api.clearWorkoutData(),false);assert.equal(d.api.state.workouts.length,1);assert.equal(d.storage.get('liftlog.v1'),JSON.stringify(other));assert.equal(d.api.remoteSyncPaused(),true);
 });
 test('failed pause, recovery or main writes never clear the live or durable history',async()=>{

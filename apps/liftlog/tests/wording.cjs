@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:900 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, openDetail, get ui(){return ui}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, startRoutine, openDetail, get ui(){return ui}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     await page.evaluate(() => {
@@ -22,9 +22,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     const visible = loc => loc.evaluate(el => el.innerText.trim());
 
-    /* 1. Header buttons: New routine, Import and New exercise are all outlined, none filled. */
+    /* 1. Header buttons: New routine and New exercise are outlined, not filled. */
     assert.equal(await page.locator('.view-head [data-action="routine-new"]').evaluate(b => b.classList.contains('btn-primary')), false);
-    assert.equal(await page.locator('.view-head .file-btn.is-quiet').count(), 0, 'Import is a full button');
     await page.evaluate(() => window.testAPI.navigate('exercises'));
     assert.equal(await page.locator('.view-head [data-action="ex-form-toggle"]').evaluate(b => b.classList.contains('btn-primary')), false);
 

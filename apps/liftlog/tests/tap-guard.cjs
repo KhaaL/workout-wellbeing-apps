@@ -13,7 +13,7 @@ const warm = { type:'warmup', weight:20, reps:8 }, work = { type:'working', weig
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, toggleSet, currentMemberIndex, set setTapGap(v){ setTapGap = v; },
+    const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentMemberIndex, set setTapGap(v){ setTapGap = v; },
       get timer(){return timer}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');

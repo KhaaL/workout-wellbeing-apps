@@ -8,13 +8,13 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, sampleRoutinesFile, planRoutineImport, applyRoutineImport, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, sampleRoutinesFile, planRoutineImport, applyRoutineImport, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const sample = await page.evaluate(() => {
       const t = window.testAPI;
       t.state.exercises = []; t.state.routines = []; t.state.workouts = [];
-      t.navigate('routines');
+      t.navigate('today');
       return JSON.stringify(t.sampleRoutinesFile());
     });
     const file = { name:'routines.json', mimeType:'application/json', buffer:Buffer.from(sample) };

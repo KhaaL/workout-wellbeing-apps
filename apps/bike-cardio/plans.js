@@ -6,7 +6,6 @@
 const BikePlans = (() => {
   const KINDS = ['warmup', 'primer', 'settle', 'main', 'effort', 'recovery', 'cooldown'];
   const LABELS = {warmup:'Warm-up', primer:'Primer', settle:'Easy', main:'Steady block', effort:'Effort', recovery:'Recovery', cooldown:'Cool-down'};
-  const RECORD = ['effortResistance', 'effortWatts5s', 'recovery60', 'timeOfDay', 'hoursSinceLifting', 'fed', 'note'];
   /* What a plan can work out from its own ride. zone2Ceiling: the steps with
      an hrRange and a check that names passing answers form a talk test, and
      the highest passed step proposes the zone 2 maximum (ceilingFrom). */
@@ -167,8 +166,6 @@ const BikePlans = (() => {
       const label = text(c.label, 40, `Condition ${i + 1} label`); if (!label) fail(`Condition ${i + 1} needs a label.`);
       return {label, value:text(c.value, 60, `Condition ${i + 1} value`)};
     });
-    if (raw.record != null && (!Array.isArray(raw.record) || raw.record.some(key => !RECORD.includes(key)))) fail(`record may list only ${RECORD.join(', ')}.`);
-    plan.record = raw.record == null ? RECORD.slice() : RECORD.filter(key => raw.record.includes(key));
     const notes = text(raw.notes, 1000, 'Plan notes'); if (notes) plan.notes = notes;
     // Shown in the summary's conditions note field, for what the plan wants written down after the ride.
     const noteHint = text(raw.noteHint, 80, 'Plan noteHint'); if (noteHint) plan.noteHint = noteHint;
@@ -247,5 +244,5 @@ every later step by that many bpm when the answer is not one of "pass"; repeated
 answer, before the first failed one, proposes the zone 2 maximum after the ride (a talk test).
 "noteHint": "Sleep last night" is shown in the summary's conditions note field.
 scheduledFor, order, conditions, notes, noteHint, adjust, hrRange, hrMax, check, onFail and result are optional.`;
-  return {KINDS, RECORD, RESULTS, RANGE_KINDS, CHECK_LEAD_MS, READY_MS, ceilingFrom, firstFailure, bandText, normalize, expand, hash, mode, effortCount, minimumMs, parse, format, FORMAT};
+  return {CHECK_LEAD_MS, ceilingFrom, firstFailure, bandText, normalize, expand, hash, mode, effortCount, minimumMs, parse, FORMAT};
 })();

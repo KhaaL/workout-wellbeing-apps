@@ -42,7 +42,7 @@ WorkoutStorage.createPersistence = function({askedKey, onChange}) {
 
 WorkoutStorage.createStoragePanel = function(options) {
   const {remote,persistence,backup,namespace,download}=options,name=options.appName,prefix=namespace.split('.')[0];
-  const bike=options.layout==='bike',css={button:bike?'secondary':'btn',primary:bike?'secondary':'btn btn-primary',danger:bike?'secondary danger':'btn btn-danger'};
+  const css={button:'btn',primary:'btn btn-primary',danger:'btn btn-danger'};
   const confirm=options.confirm,toast=options.toast,changed=()=>options.onChange?.();
   const ui={draft:null,saving:false,remoteBusy:false,message:'',error:false,connectionOpen:null};
   const CLOUD_IDS={backup:'cloudBackup',pause:'cloudPause','publish-local':'cloudKeepLocal',resume:'cloudResume',restore:'cloudUseRemote'};
@@ -239,7 +239,7 @@ WorkoutStorage.createStoragePanel = function(options) {
     WorkoutStorage.applyCloudActions(buttons,remote.syncMode(cfg),remote.remoteSyncPaused());
     for(const [id,node] of Object.entries(buttons)){node.disabled=id!=='pause'&&busy;node.className=shown.find(item=>item.id===id)?.primary?css.primary:css.button;}
     // Without a connection these clear their containers.
-    if(crypto)WorkoutStorage.renderRemoteTools(snapshots,remote,download,bike?'bike':'liftlog',['snapshots']);
+    if(crypto)WorkoutStorage.renderRemoteTools(snapshots,remote,download,['snapshots']);
     connection.hidden=!crypto;troubleshooting.hidden=!cfg||!crypto;
     connectionSummary.textContent=cfg?'Endpoint, bucket, keys and config file':'Required before the first backup';
     connection.open=ui.connectionOpen==null?!cfg:ui.connectionOpen;
@@ -252,7 +252,7 @@ WorkoutStorage.createStoragePanel = function(options) {
     exportButton.hidden=!cfg;connectionTools.hidden=!cfg;testButton.disabled=busy;forgetButton.disabled=ui.saving;
     configHint.replaceChildren(cfg?'A config file sets up another device without retyping, with or without the secret key.':'Have a config file from another device? Load config file fills this form.');
     toolsSummary.textContent=remote.diagnosticsPayload().lastError?'Last connection failed; details inside':'Provider check and diagnostics';
-    if(crypto)WorkoutStorage.renderRemoteTools(tools,remote,download,bike?'bike':'liftlog',['checks']);
+    if(crypto)WorkoutStorage.renderRemoteTools(tools,remote,download,['checks']);
   }
   return {
     root,refresh,

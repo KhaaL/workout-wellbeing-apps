@@ -277,7 +277,8 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     assert.equal(recovery.entries.length,2,'a recovery copy holds the deleted check-ins');
     console.log('PASS Delete all check-ins confirms, keeps items and saves a recovery copy');
 
-    await confirmAction(page,()=>page.setInputFiles('#importBackup',backupPath));
+    await confirmAction(page,async()=>{await page.setInputFiles('#importBackup',backupPath);await page.locator('#dlg[open]').waitFor();
+      assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('checkin.v1.remote-paused')||'null')?.reason),'Local restore in progress','cloud sync pauses before the restore confirmation opens');});
     await page.waitForFunction(()=>/Backup restored/.test(document.getElementById('toast').textContent));
     await page.reload();
     assert.equal((await saved()).entries.length,2);assert.equal(await mood(4).getAttribute('aria-pressed'),'true','check-ins survive a reload');

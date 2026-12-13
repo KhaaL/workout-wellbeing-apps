@@ -73,10 +73,10 @@ function buildWorkoutExercise(item){
   return ex;
 }
 function beginWorkout(workout){
-  if(context.workoutHandoff.held()){context.toast('Cancel the handoff before starting another workout');return;}
+  if(context.handoffBlocked())return;
   if(context.appUpdates&&!context.appUpdates.canStart()){context.toast('App update in progress — wait before starting a workout');return;}
   context.state.activeWorkout = workout;
-  /* a suggestion menu opened on Today must not open on the workout card */
+  /* a suggestion menu opened on the Workout tab must not open on the workout card */
   context.ui.cueMenuId = null;
   context.save();
   context.requestPersistence(false);   /* a user gesture, and the point data starts mattering */
@@ -93,7 +93,7 @@ function beginWorkout(workout){
 /* startRoutine and startEmpty differ only in the workout they build and the
    wording of the "you already have one running" prompt. */
 function startSession(build, replaceBody, started){
-  if(context.workoutHandoff.held()){context.toast('Cancel the handoff in Settings before starting another workout');return;}
+  if(context.handoffBlocked())return;
   const go = () => { beginWorkout(build()); context.toast(started); };
   if (!context.state.activeWorkout){ go(); return; }
   context.confirmDlg('Replace current workout?', replaceBody, 'Discard & start', true)
@@ -349,7 +349,7 @@ function toggleSet(setId, checked){
      exercise's rest. The set stays open on this exercise (no superset
      handover) until the second tap logs the other side and the set. Figures
      are checked on that second tap, once both sides are done. */
-  if (!s.completed && !s.firstSideAt && context.oneSideAtATime(ex, s)){
+  if (!s.completed && !s.firstSideAt && context.isUnilateral(ex)){
     s.firstSideAt = Date.now(); s.firstSide = context.state.settings.unilateralStart;
     context.save({changed:['activeWorkout']});
     context.announce('Set ' + (i+1) + ': ' + s.firstSide + ' side done. ' + context.otherSide(s.firstSide) + ' side next.');
@@ -499,13 +499,12 @@ function openSetEditor(setId){
   const button=(text,css,action,into=actions)=>{const b=document.createElement('button');b.type='button';b.className='btn '+css;b.textContent=text;b.addEventListener('click',action);into.append(b);return b;};
   const pair=document.createElement('div');pair.className='editor-pair';actions.append(pair);
   button('Cancel','',()=>dialog.close(),pair);
-  /* the save button every editor uses: a floppy disk, named for screen readers */
-  const save=button('Save changes','btn-primary btn-save',async()=>{if(inputs.some(({input})=>!input.reportValidity()))return;
+  const save=document.createRange().createContextualFragment(context.saveIconBtn('Save changes','type="button"')).firstElementChild;pair.append(save);
+  save.addEventListener('click',async()=>{if(inputs.some(({input})=>!input.reportValidity()))return;
     /* a logged set's new figures get the same typo check as logging it */
     const draft={...set};for(const {input,field}of inputs)draft[field]=context.normalizeSetNumber(field,context.inputLoad(input));
     if(set.completed&&!(await confirmSetFigures(ex,draft,number,'Save changes')))return;
-    context.trackChange(context.setUndoTarget(context.state.activeWorkout,ex,set),'Edited set',()=>{for(const {input,field}of inputs)set[field]=context.normalizeSetNumber(field,context.inputLoad(input));context.save();});dialog.close();context.ui.focus='sd-'+setId;context.render();},pair);
-  save.innerHTML=context.IC.save+'<span class="sr-only">Save changes</span>';save.setAttribute('aria-label','Save changes');save.title='Save changes';
+    context.trackChange(context.setUndoTarget(context.state.activeWorkout,ex,set),'Edited set',()=>{for(const {input,field}of inputs)set[field]=context.normalizeSetNumber(field,context.inputLoad(input));context.save();});dialog.close();context.ui.focus='sd-'+setId;context.render();});
   actions.append(document.createElement('hr'));
   if(!set.completed&&set.firstSideAt)button('Undo '+set.firstSide+' side','',()=>{dialog.close();undoFirstSide(setId);});
   button(context.isWarmup(set)?'Mark as working set':'Mark as warm-up','',()=>{dialog.close();toggleWarmup(setId);});
@@ -565,13 +564,7 @@ function swapExercise(idx, newId){
 function openExerciseMenu(){
   if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
-  const opener = document.querySelector('[data-action="exercise-menu"]');
-  const dialog = document.createElement('dialog'); dialog.className = 'numeric-editor'; dialog.setAttribute('aria-label', 'More for ' + ex.name);
-  const heading = document.createElement('h2'); heading.textContent = ex.name; dialog.append(heading);
-  const actions = document.createElement('div'); actions.className = 'editor-actions'; dialog.append(actions);
-  let next = null;
-  const button = (text, css, action) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + css; b.textContent = text;
-    b.addEventListener('click', () => { next = action; dialog.close(); }); actions.append(b); };
+  const items = [], button = (label, cls, run) => items.push({ label, cls, run });
   /* the library entry itself (name, setup notes, rest, how-to), edited in a sheet over the session */
   if (context.exerciseById(context.canonicalExerciseId(ex.exerciseId))) button('Edit exercise…', '', () => context.openExerciseEditSheet(ex));
   if (canSwap(ex)) button('Swap for another exercise…', '', openSwapDialog);
@@ -582,10 +575,8 @@ function openExerciseMenu(){
   else button('Exclude from progression…', '', () => context.askExclusion('Exclude ' + ex.name + ' from progression?', 'other')
     .then(value => { if (value){ context.setExclusion([ex], value); context.save(); context.render(); } }));
   button('Remove exercise…', 'btn-danger', () => confirmExerciseRemoval(w, ex));
-  button('Cancel', '', null);
   /* the follow-up runs after focus has gone back, so its own dialog or render owns focus */
-  dialog.addEventListener('close', () => { dialog.remove(); if (opener?.isConnected) opener.focus(); if (next) next(); }, { once:true });
-  document.body.append(dialog); dialog.showModal();
+  context.actionMenu(ex.name, document.querySelector('[data-action="exercise-menu"]'), items, 'More for ' + ex.name);
 }
 function openSwapDialog(){
   if(context.workoutHandoff.held())return;
@@ -885,7 +876,7 @@ function unpairSessionExercises(key){
   return true;
 }
 function finishWorkout(){
-  if(context.workoutHandoff.held()){context.toast('Workout held for handoff');return;}
+  if(context.handoffBlocked())return;
   const w = context.state.activeWorkout; if (!w) return;
   const done = context.workoutSets(w);
   const commit = discard => {
@@ -938,32 +929,27 @@ function finishWorkout(){
    out, since dropping them loses nothing that was planned as work. */
 function openWorkSets(w){
   const open = ex => ex.skipped ? 0 : ex.sets.filter(s => !s.completed && !context.isWarmup(s)).length;
-  return context.routineGroups(w.exercises).reduce((n, group) =>
-    n + (group[0].supersetOf ? group.reduce((a, ex) => a + open(ex), 0) : Math.max(...group.map(open))), 0);
+  return context.routineGroups(w.exercises).reduce((n, group) => n + context.groupPlannedSets(group, open), 0);
 }
 /* The Finish button asks first when planned work is left, because finishing
    drops the unlogged rows and the button sits beside every exercise title.
    A workout with nothing logged gets finishWorkout's own question instead. */
 function confirmFinishWorkout(){
-  if(context.workoutHandoff.held()){context.toast('Workout held for handoff');return;}
+  if(context.handoffBlocked())return;
   const w = context.state.activeWorkout; if (!w) return;
   const open = openWorkSets(w);
   if (!open || context.workoutSets(w) === 0){ finishWorkout(); return; }
-  context.dialog({ title:'Finish workout?',
-    body:context.plural(open, 'planned set') + (open === 1 ? ' is' : ' are') + ' not logged. Finishing removes ' +
-      (open === 1 ? 'it' : 'them') + ' from this workout.',
-    buttons:[
-      { label:'Cancel', value:'cancel', cls:'', autofocus:true },
-      { label:'Finish workout', value:'finish', cls:'btn-primary' }
-    ]}).then(v => { if (v === 'finish') finishWorkout(); });
+  context.confirmDlg('Finish workout?', context.plural(open, 'planned set') + (open === 1 ? ' is' : ' are') + ' not logged. Finishing removes ' +
+    (open === 1 ? 'it' : 'them') + ' from this workout.', 'Finish workout')
+    .then(ok => { if (ok) finishWorkout(); });
 }
 function discardWorkout(){
-  if(context.workoutHandoff.held()){context.toast('Cancel the handoff in Settings before discarding the workout');return;}
+  if(context.handoffBlocked())return;
   /* The session goes to Recently deleted: the toast offers Undo, and Recent
      changes in History can restore it for 30 days. */
   context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
     .then(ok => { if (ok) context.discardRecoverableWorkout(); });
 }
-    return {newSetFrom,buildWorkoutExercise,beginWorkout,startSession,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,enterAt,settleSupersets,supersetTurn,currentExercise,allSetsDone,fillSetDefaults,toggleWarmup,toggleSet,switchSupersetMember,cascadeSetField,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openSwapDialog,openExerciseMenu,warmupPlan,addWarmups,deleteSet,confirmExerciseRemoval,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
+    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
   }
 };
