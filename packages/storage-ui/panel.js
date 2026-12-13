@@ -76,7 +76,7 @@ WorkoutStorage.createStoragePanel = function(options) {
       let obj=null;try{obj=JSON.parse(previous);}catch(e){}
       const at=Date.parse(obj?.exportedAt),held=obj&&options.recovery?.describe?.(obj);
       items.push({kind:'before-remote-restore',raw:previous,obj,title:'Previous local copy',
-        detail:'Saved automatically'+(Number.isFinite(at)?' on '+date(at):'')+', just before a restore, clear or received handoff replaced this device’s data.'+(held?' '+held:'')+' The next replacement overwrites this copy.'});
+        detail:'Saved automatically'+(Number.isFinite(at)?' on '+date(at):'')+', just before a restore or clear replaced this device’s data.'+(held?' '+held:'')+' The next replacement overwrites this copy.'});
     }
     for(const extra of options.recovery?.extra?.()||[])items.push(extra);
     const signature=JSON.stringify(items.map(item=>[item.kind,item.raw.length,item.detail]));
@@ -102,7 +102,7 @@ WorkoutStorage.createStoragePanel = function(options) {
   const fileDescription=hint(''),backupAge=hint('',{id:'backupAge'});
   const fileBlock=block('Backup file',fileDescription,backupAge,actions(
     button('exportBackup','Download full backup',css.button,()=>{backup.download();refresh();}),
-    fileButton('importBackup','Restore from file','.json,application/json',async file=>{if(await backup.restore(await readJSON(file,8*1024*1024)))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
+    fileButton('importBackup','Restore from file','.json,application/json',async file=>{const raw=await readJSON(file,8*1024*1024);WorkoutStorage.rejectRetiredHandoff(raw);if(await backup.restore(raw))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
   function backupInfo(){
     if(backup.info)return backup.info();
     const file=Number(backup.fileAt?.())||0,cloud=Number(remote.loadRemoteConfig()?.lastBackupAt)||0,at=Math.max(file,cloud);

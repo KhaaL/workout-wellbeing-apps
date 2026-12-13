@@ -100,6 +100,31 @@ globalThis.WorkoutStorage = (() => {
     return {load, save, flush, commit, rescue, get failed(){return failed;}, get blocked(){return blocked;}, get conflict(){return conflict;},
       get pending(){return pending;}, get warning(){return warning;}, get existing(){return existing;}, set existing(value){existing = value;}};
   }
+  /* Upgrade cleanup. Earlier versions could hold a paused workout for
+     a "Move workout to another device" handoff. That feature is gone. A device
+     upgraded mid-handoff drops the hold and its receipts, and the cloud pause
+     the handoff set is cleared, so startup sync runs as usual: separate files
+     upload a new copy, conditional sync compares copies and pauses on a
+     conflict. Other pauses stay. Returns whether anything was removed. */
+  function clearRetiredHandoff(namespace, storage = globalThis.localStorage) {
+    let changed = false;
+    try {
+      for (const key of [namespace + '.handoff-source', namespace + '.handoff-receipts'])
+        if (storage.getItem(key) != null) { storage.removeItem(key); changed = true; }
+      const pauseKey = namespace + '.remote-paused', raw = storage.getItem(pauseKey);
+      let code = null;
+      try { code = JSON.parse(raw)?.code; } catch (error) {}
+      if (raw != null && typeof code === 'string' && /^handoff(-received|-cancelled)?$/.test(code)) { storage.removeItem(pauseKey); changed = true; }
+    } catch (error) {}
+    return changed;
+  }
+  /* An old handoff file nests a paused workout under `backup`, with finished
+     history emptied. Restoring it would replace this device's history, so
+     Restore from file refuses it. */
+  function rejectRetiredHandoff(raw) {
+    if (raw?.kind === 'workout-handoff')
+      throw new Error('This file moved a paused workout between devices, which this version no longer does. Restore a full backup file instead.');
+  }
   // One cloud connection for every app on the site; see remote.js.
-  return {SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, enforceLimits, createLocal};
+  return {SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, enforceLimits, createLocal, clearRetiredHandoff, rejectRetiredHandoff};
 })();

@@ -67,7 +67,6 @@ dialog::backdrop{background:rgb(15 17 20 / .6)}
 @media(min-width:701px){.shell-menu-button{display:none}.workout-actions{position:sticky;bottom:0;margin-top:24px;border-radius:var(--radius)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
-.handoff-tools{display:grid;gap:12px}.handoff-tools p{margin:0}.handoff-tools input{width:100%}
 .comparison-panel{padding:16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin:16px 0}
 .comparison-selectors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.comparison-selectors select{width:100%}
 .comparison-scroll{overflow-x:auto}.comparison-table{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}.comparison-table th,.comparison-table td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--border)}

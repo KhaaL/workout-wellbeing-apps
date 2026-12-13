@@ -3051,7 +3051,6 @@ function timerRecord(t){
     running:t.running, endsAt:t.endsAt, done:t.done };
 }
 function persistTimer(){
-  if(workoutHandoff.held())return;
   if (state.activeWorkout){
     state.activeWorkout.timer = timerRecord(timer);
     state.activeWorkout.restTimers = [...restTimers.values()].map(timerRecord);
@@ -3119,7 +3118,7 @@ function currentRestKey(){
    in the session are dropped once stopped. Returns whether the bar switched. */
 function syncRestTimer(own){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held()) return false;
+  if (!w) return false;
   const cur = currentRestKey();
   const label = cur ? restLabel(w, currentMemberIndex(w)) : '';
   const keys = new Set(w.exercises.map((ex, i) => restKey(w, i)));
@@ -3168,7 +3167,7 @@ function memberResting(w, i){
 }
 function focusReadyMember(){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held()) return false;
+  if (!w) return false;
   const run = supersetRun(w, w.currentExerciseIndex), cur = currentMemberIndex(w);
   if (run.length < 2 || !memberResting(w, cur) || halfDoneSet(w.exercises[cur])) return false;
   const ready = run.find(i => i !== cur && workoutController().takesTurn(w.exercises[i]) && !memberResting(w, i));
@@ -3181,7 +3180,6 @@ function focusReadyMember(){
 /* Reloads a full, stopped rest — for the exercise on screen, unless `keep`
    says to reload whichever clock the bar is showing. */
 function loadTimer(sec, keep){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout){ cancelRestBeep(); restTimers.clear(); timer.key = timer.label = ''; }
   else { if (!keep) syncRestTimer(true); cancelRestBeep(timer.key); }
   timer.seconds = sec || state.settings.defaultRest;
@@ -3194,11 +3192,10 @@ function loadTimer(sec, keep){
    clock goes back to a stopped, untouched state. An untouched clock is not
    kept, so the bar moves on to a partner's running rest or the next exercise. */
 function endRest(){
-  if(workoutHandoff.held()||!state.activeWorkout)return;
+  if(!state.activeWorkout)return;
   loadTimer(currentRestSeconds());
 }
 function startTimer(){
-  if(handoffBlocked())return;
   if (timer.remaining <= 0){ timer.remaining = timer.seconds; timer.total = timer.seconds; timer.done = false; }
   timer.endsAt = Date.now() + timer.remaining * 1000;
   timer.running = true;
@@ -3211,21 +3208,10 @@ function pauseTimer(){
   cancelRestBeep(timer.key); timer.beepScheduled = false;
   persistTimer(); drawTimer();
 }
-/* A handoff stops every clock, not just the one on screen. */
-function pauseAllTimers(){
-  restTimers.forEach(t => {
-    if (!t.running) return;
-    t.remaining = Math.max(0, (t.endsAt - Date.now())/1000);
-    t.running = false; t.beepScheduled = false;
-    cancelRestBeep(t.key);
-  });
-  pauseTimer();
-}
 /* Extends the countdown only. `total` grows with it so the drain bar stays a
    fraction of a whole; `seconds` is left alone so the next rest still starts
    from the configured length. */
 function addThirty(){
-  if(workoutHandoff.held())return;
   /* remaining is only updated while paused; a running clock counts from endsAt */
   if (timer.running) timer.remaining = timerLeft(timer);
   timer.remaining += 30;
@@ -3238,7 +3224,6 @@ function addThirty(){
   persistTimer(); drawTimer();
 }
 function toggleTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout) return;
   if (timer.done){ loadTimer(currentRestSeconds()); startTimer(); return; }
   timer.running ? pauseTimer() : startTimer();
@@ -3249,7 +3234,6 @@ function toggleTimer(){
    out. loadTimer() already cancels the scheduled beep, clears `done`, persists
    and repaints, so there is nothing to repeat here. */
 function resetTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout) return;
   const own = timer.key === currentRestKey();
   loadTimer(own ? currentRestSeconds() : timer.seconds, !own);
@@ -3317,7 +3301,7 @@ function restSide(block){
    reset clock stays reset. */
 function startGroupGap(){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held() || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
+  if (!w || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
   const ex = w.exercises[currentMemberIndex(w)];
   if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === timer.key) return;
   const left = groupGapSeconds(ex);
@@ -3637,7 +3621,6 @@ function completeOtherRests(){
 /* Every running clock repaints, the bar's and the ones beside it alike: a
    paused or finished bar clock must not freeze another exercise's countdown. */
 function tickTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout && !timer.running) return;
   if (timer.running && (timer.endsAt - Date.now())/1000 <= 0) completeRest();
   completeOtherRests();
@@ -3919,8 +3902,6 @@ function workoutController(){
     get ui(){return ui;},
     get uid(){return uid;},
     get unitLabel(){return unitLabel;},
-    get workoutHandoff(){return workoutHandoff;},
-    get handoffBlocked(){return handoffBlocked;},
     get saveIconBtn(){return saveIconBtn;},
     get actionMenu(){return actionMenu;},
     get workoutSets(){return workoutSets;},
@@ -4111,8 +4092,7 @@ function exercisesController(){
     get toNum(){return toNum;},
     get toast(){return toast;},
     get ui(){return ui;},
-    get uid(){return uid;},
-    get workoutHandoff(){return workoutHandoff;}
+    get uid(){return uid;}
   });
 }
 function saveNewExercise(...args){return exercisesController().saveNewExercise(...args);}
@@ -4129,7 +4109,6 @@ function deleteExercise(...args){return exercisesController().deleteExercise(...
    ============================================================ */
 function setTheme(v){ state.settings.theme = v; applyTheme(); save(); }
 function setUnit(v){
-  if(handoffBlocked())return;
   const from = state.settings.unit;
   if (v === from) return;
   state.settings.unit = v;
@@ -4333,12 +4312,6 @@ const remoteEngine = LiftlogStorage.createRemote({
 });
 
 
-const workoutHandoff=LiftlogStorage.createHandoff({getState:()=>state,remote:remoteEngine,local:localStore,backup:()=>backupPayload(),prepare:(...args)=>prepareBackup(...args),
-  nameKey:normalizedExerciseName,sameContract:sameProgressionContract,
-  pause:()=>{pauseAllTimers();if(!flushSave())throw new Error('Workout could not be saved.');},
-  confirm:(...args)=>confirmDlg(...args),onChange:()=>render(),notify:text=>toast(text)});
-/* Every action a held workout blocks gives the same reason. */
-function handoffBlocked(){if(!workoutHandoff.held())return false;toast('Workout held for handoff. Cancel the handoff in Settings to continue here.');return true;}
 /* Record recovery is device-local and never replaces unrelated workout data. */
 function undoWorkout(root,id){return root.activeWorkout?.id===id?root.activeWorkout:root.workouts.find(w=>w.id===id);}
 function undoBlock(root,target){
@@ -4355,7 +4328,7 @@ function readUndoTarget(target){
   const ex=undoBlock(state,target);return ex.sets.find(s=>s.id===target.id)||null;
 }
 const recentChanges=WorkoutStorage.createUndo({key:'liftlog.v1.recent-changes',notify:toast,
-  blocked:()=>!!workoutHandoff.held()||localStore.failed,
+  blocked:()=>localStore.failed,
   read:readUndoTarget,
   apply:(target,value)=>{
     if(!flushSave())return false;
@@ -4436,7 +4409,6 @@ async function deleteFinishedWorkout(id){
   scheduleRemoteBackup();ui.detail=null;ui.editWorkoutId=null;ui.workoutDraft=null;render();
 }
 
-function renderHandoffTools(){WorkoutStorage.renderHandoff($('#handoff-tools'),workoutHandoff,(raw,name)=>downloadBlob(new Blob([raw],{type:'application/json'}),name),toast,{heading:false,fileButton:true});}
 /* Backups & cloud storage is the shared panel; Liftlog supplies its data. It
    keeps one root element, so render() moves the same nodes back into place. */
 let storagePanel=null;
@@ -4461,7 +4433,7 @@ function openStorageOptions(target){
 }
 function storageSummaryInput(){
   return WorkoutStorage.summaryInput({local:localStore,remote:remoteEngine,status:ui.remoteStatus,busy:ui.remoteBusy,
-    revision:remoteSnapshotTime(state),fileAt:state.settings.lastFileBackupAt,active:state.activeWorkout,held:workoutHandoff.held()});
+    revision:remoteSnapshotTime(state),fileAt:state.settings.lastFileBackupAt,active:state.activeWorkout});
 }
 /* The Cloud backup section's summary line repeats the banner title, so a
    collapsed section still says whether backups are working. */
@@ -4472,8 +4444,7 @@ function renderStorageStatus(){
   const container=$('#storage-summary');if(!container)return;
   const summary=$('[data-settings-section="storage"] > summary small');if(summary)summary.textContent=cloudSummaryText();
   WorkoutStorage.renderStorageSummary(container,storageSummaryInput(),{download:exportData,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
-    backup:remoteBackup,retry:remoteBackup,review:()=>openStorageOptions('review'),resume:remotePublishLocal,
-    handoff:()=>{ui.settingsSections.handoff=true;const section=$('[data-settings-section="handoff"]');if(section)section.open=true;$('#handoff-tools')?.scrollIntoView({block:'nearest'});$('#handoff-tools button')?.focus();},error:error=>toast(error.message)});
+    backup:remoteBackup,retry:remoteBackup,review:()=>openStorageOptions('review'),resume:remotePublishLocal,error:error=>toast(error.message)});
 }
 function setRemoteStatus(status, text){
   ui.remoteStatus = status; ui.remoteStatusText = text || '';
@@ -5353,8 +5324,6 @@ function render(){
   renderComparisons();
   WorkoutUI.renderRecent($('#recent-changes'),recentChanges,toast);
   appUpdates?.refresh();
-  renderHandoffTools();
-  if(workoutHandoff.held()){ui.overviewOpen=false;if(ui.view==='today'){const notice=document.createElement('p');notice.className='notice';notice.textContent='Workout held for handoff. Open Settings to download it or cancel the handoff on this device.';main.prepend(notice);main.querySelectorAll('button,input,textarea,select').forEach(node=>node.disabled=true);}}
   /* The action bar can only stay put if main reaches the bottom of the
      viewport — see html.session-active in the stylesheet. */
   document.documentElement.classList.toggle('session-active',
@@ -5680,7 +5649,7 @@ function loadCueActionsHTML(cue, name){
 const SHELL_FINISH = '<button type="button" class="btn btn-primary btn-sm" data-action="finish-workout" aria-label="Finish workout">' + IC.flag + '<span>Finish</span></button>';
 function syncShellActions(){
   const slot = appShell && appShell.actions; if (!slot) return;
-  const want = state.activeWorkout && ui.view === 'today' && !workoutHandoff.held() ? SHELL_FINISH : '';
+  const want = state.activeWorkout && ui.view === 'today' ? SHELL_FINISH : '';
   if (slot.dataset.html !== want){ slot.innerHTML = want; slot.dataset.html = want; }
 }
 /* Check-in reminder: during a workout on a day with no check-in, one line links
@@ -6002,7 +5971,6 @@ function openPicker(setId, field){
    rows below it (cascadeWeight). Then the picker moves on to the next
    field, or closes, and Done has the focus. */
 function pickValue(setId, field, value){
-  if (workoutHandoff.held()) return;
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
   const n = 'Set ' + (ex.sets.indexOf(s) + 1) + ': ';
@@ -8084,7 +8052,7 @@ function htmlExerciseEditForm(){
 function settingsContext(){
   return {
     state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
-    cloudSummaryText,storageAttention:hasRescuedData,workoutHandoff,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
+    cloudSummaryText,storageAttention:hasRescuedData,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
     historyImportSummaryHTML
   };
 }
@@ -8773,7 +8741,6 @@ document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  if(['toggle-set','pick-value','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','toggle-warmup','add-warmups','exercise-menu'].includes(el.dataset.action)&&handoffBlocked())return;
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset, el, e);
 });
@@ -8785,7 +8752,6 @@ const binders = {
      editor's are not: its Save records the whole edit as one. */
   set(t){
     const write = () => {
-      if(workoutHandoff.held())return;
       const ex = currentExercise(); if (!ex) return;
       const s = ex.sets.find(x => x.id === t.dataset.id); if (!s) return;
       s[t.dataset.field] = normalizeSetNumber(t.dataset.field, inputLoad(t));
@@ -9122,7 +9088,7 @@ function init(){
     syncWakeLock();
     if (timer.running && (timer.endsAt - Date.now()) / 1000 <= 0) completeRest();
     else drawTimer();
-    if (!workoutHandoff.held()) completeOtherRests();
+    completeOtherRests();
     /* back in the app on a superset: the ready member, unless a field is being edited */
     const editing = document.activeElement && document.activeElement.matches('input,textarea,select');
     if (ui.view === 'today' && !ui.overviewOpen && !document.querySelector('dialog[open]') && !editing && focusReadyMember()) render();

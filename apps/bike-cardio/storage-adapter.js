@@ -5,6 +5,7 @@ globalThis.BikeStorage = (() => {
   const fields={'bike-cardio.settings.v1':'settings','bike-cardio.history.v1':'history','bike-cardio.active.v1':'active','bike-cardio.presets.v1':'presets','bike-cardio.machines.v1':'machines','bike-cardio.plans.v1':'plans'};
   const comparable=value=>WorkoutStorage.stableStringify(value);
   function create(options){
+    WorkoutStorage.clearRetiredHandoff(namespace);
     const C=options.core, copy=WorkoutStorage.copy;
     const fail=message=>{throw new Error(message);};
     const number=(value,label,min=0,max=Number.MAX_SAFE_INTEGER)=>{
@@ -224,14 +225,7 @@ globalThis.BikeStorage = (() => {
       }
       return result;
     }
-    const handoff=WorkoutStorage.createHandoff({namespace,app:'bike-cardio',activeKey:'active',getState:()=>state,remote,local,backup,prepare,
-      pause:options.pauseForHandoff||(()=>{state.active=C.restore(state.active,Date.now());local.save({immediate:true,changed:['active'],remote:false});}),
-      isPaused:workout=>workout.status==='paused',
-      makeCandidate:incoming=>{if(state.history.some(ride=>ride.id===incoming.active.id))fail('This workout is already in the receiving history.');return prepare({...copy(state),active:C.restore(incoming.active,Date.now())});},
-      setRevision:candidate=>{candidate.updatedAt=Math.max(Date.now(),state.updatedAt+1);},
-      describe:workout=>`${workout.config.plan?.name||(workout.config.mode==='zone2'?'Zone 2':'Sprint')} workout: ${Math.round(workout.activeMs/60000)} active minutes, paused at ${C.phase(workout).title}.`,
-      confirm:options.confirm,onChange:options.onHandoffChange,onReceived:options.onHandoffReceived,notify:options.toast});
-    return {get,write,local,remote,handoff,prepare,backup,restore,backupInfo,
+    return {get,write,local,remote,prepare,backup,restore,backupInfo,
       historyPayload,mergeHistory,clearHistory,recoveryCopies,get state(){return state;}};
   }
   return {create};

@@ -28,8 +28,8 @@ All scenarios use synthetic records, isolated storage and mocked cloud requests.
 | `workout-core.test.cjs` | Phase skipping, HR gates, custom targets/durations and comparable history series |
 | `bike-modules.test.cjs` | Canonical HR parsing, Bluetooth reconnects, stale notifications, visibility and manual fallback |
 | `s3-cors.test.py` | Explicit signed headers, per-origin rules, unrelated-origin preservation, rollback and CLI failure paths |
-| `shared/features.test.cjs` | Cached history serialization, unchanged backups, file/cloud handoff, cancellation, stale reviews, receipts, failed writes and comparison semantics |
-| `shared/features-browser.cjs` | Two mobile profiles, held-source reload, paused receipt, comparison layout and selected/OS theme colour matrix |
+| `shared/features.test.cjs` | Cached history serialization, unchanged backups, cleanup of state left by the removed workout handoff, and comparison semantics |
+| `shared/features-browser.cjs` | Comparison layout and selected/OS theme colour matrix on a mobile profile |
 | `shared/storage.test.cjs` | Migration, save failures, restore, configuration transfer, stable comparison, history merge/clear, recovery, conflicts and independent uploads despite ignored write conditions |
 | `shared/bike-plans-browser.cjs` | Bike planned sessions at phone width: the Import plan button, paste and check a plan, use it, confirm conditions, effort prompts and the cadence rule, effort table, conditions, baseline comparison, stale-input protection and plan deletion |
 | `shared/connection.test.cjs` | Shared cloud connection across two apps' engines: per-app paths and history, history tied to its destination, moving older connections, switching, forgetting and storage events |

@@ -50,7 +50,6 @@ const config={endpoint:'https://storage.test',region:'test',bucket:'test',object
         assert.deepEqual(await page.locator('#cloudMode option').evaluateAll(nodes=>nodes.map(node=>node.value)),['immutable','conditional']);
         // Settings text names no storage host; examples use reserved example domains.
         assert.doesNotMatch(await page.locator('section[aria-label="Data"]').textContent(),/[a-z0-9-]+\.(com|net|org|io|dev|cloud)\b/i);
-        assert.equal(await page.locator('[data-settings-section="handoff"]').evaluate(node=>node.open),false,'handoff stays collapsed without a workout');
         assert.equal(await status.getByRole('button',{name:'Backup settings',exact:true}).count(),1);
       }
       await page.evaluate(()=>{testAPI.remote.pauseRemoteSync('review',{code:'import'});testAPI.refresh();});await expectState('paused');

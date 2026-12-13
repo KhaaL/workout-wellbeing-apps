@@ -107,30 +107,6 @@ Conditional sync updates one shared object and requires enforced write
 conditions. Verify provider compatibility before selecting it. Retain downloaded
 backups; snapshots accumulate without automatic retention/deletion.
 
-## Explicit workout handoff
-
-1. On the source, open Settings → Move workout to another device → Prepare.
-   Preparation pauses the workout and uploads. Confirm to hold it here.
-2. Download the handoff file and transfer it, or choose Save handoff to cloud.
-   Cloud codes need the same endpoint, bucket and app object path on both devices.
-3. On the recipient, finish/discard any saved workout first. Receive the file or
-   enter the code; review and confirm. Existing finished history is retained and
-   a recovery copy is saved. Liftlog requires matching weight units and compatible
-   referenced exercises/routines; bodyweight baselines must also agree when used.
-4. Review the paused workout, reconnect any sensor and resume manually. Transfer
-   time does not advance the Bike timer or restart a Liftlog rest timer.
-5. After finishing elsewhere, cancel the source hold and discard its stale paused
-   workout. Do not finish it a second time. Use history import/merge to bring the
-   finished record back if needed. Review cloud backup controls on the recipient
-   and explicitly resume backups; receipt keeps them paused.
-
-Handoff files contain workout data and referenced definitions, never credentials.
-Cloud handoffs use `<object-path>.handoffs/<UUID>.json`, require GET/PUT on that
-prefix, and are read back before upload success is reported. Files accumulate;
-there is no automatic expiration. A hold protects the source browser profile;
-it is not a global lease. Keep the source paused and receive on one device only.
-Cancel does not revoke previously shared files or cloud codes.
-
 ## Troubleshooting
 
 | Symptom | Check |

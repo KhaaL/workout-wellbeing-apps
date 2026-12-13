@@ -1,4 +1,4 @@
-// Moving data in: a restore sets the workout in progress aside, newer files are refused, and a handoff finds exercises by name. node tests/transfers.cjs after npm run build.
+// Moving data in: a restore sets the workout in progress aside, newer files are refused, and an old workout handoff file is refused by Restore from file. node tests/transfers.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -6,7 +6,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
   const browser = await launchBrowser();
   try {
     const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentExercise, backupPayload, applyFullBackup, importRoutines, importHistory,
-      seedState, workoutHandoff, flushSave, get state(){return state} }`);
+      flushSave, get state(){return state} }`);
     const ctx = await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } });
     await ctx.route('**/*', route => route.request().url().startsWith('https://liftlog.test/')
       ? route.fulfill({ contentType:'text/html', body:html }) : route.abort());
@@ -48,29 +48,15 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.waitForFunction(() => /Imported/.test(document.querySelector('#toast-region').textContent));
     assert.match(await toastText(), /skipped 1 planned set of a type this app does not know/);
 
-    /* 4. A handoff from a device with its own sample data uses this device's exercises and routine. */
-    const received = await page.evaluate(async () => {
-      const t = window.testAPI, other = t.seedState(), r = other.routines[0];
-      other.workouts = [];
-      other.activeWorkout = { id:'aw', routineId:r.id, routineName:r.name, startedAt:Date.now() - 60000, finishedAt:null, notes:'', currentExerciseIndex:0, timer:null,
-        exercises:r.items.map((it, k) => { const e = other.exercises.find(x => x.id === it.exerciseId);
-          return { exerciseId:e.id, name:e.name, category:e.category, unit:e.unit, loadMode:e.loadMode, equipmentKey:e.equipmentKey, movementFamily:e.movementFamily,
-            plannedSets:1, targetRepsMin:8, targetRepsMax:10, targetRir:null, notes:'', skipped:false,
-            sets:[{ id:'s' + k, weight:40, reps:8, completed:true, completedAt:Date.now(), unit:'kg' }] }; }) };
-      const counts = () => ({ exercises:t.state.exercises.length, routines:t.state.routines.length });
-      const before = counts();
-      const done = t.workoutHandoff.receive({ app:'liftlog', kind:'workout-handoff', version:1, id:crypto.randomUUID(), createdAt:new Date().toISOString(), workoutId:'aw', backup:other });
-      await new Promise(r => setTimeout(r, 300));
-      [...document.querySelectorAll('dialog[open] button')].find(b => /Receive/.test(b.textContent)).click();
-      await done;
-      const w = t.state.activeWorkout, local = new Set(t.state.exercises.map(e => e.id));
-      return { before, after:counts(), local:w.exercises.every(ex => local.has(ex.exerciseId)), routine:t.state.routines.some(x => x.id === w.routineId) };
-    });
-    assert.deepEqual(received.after, received.before, 'no duplicate exercise or routine');
-    assert.equal(received.local, true, 'the sets land on this device’s exercises');
-    assert.equal(received.routine, true, 'and on its routine');
+    /* 4. Restore from file refuses a file from the removed workout handoff and keeps the data. */
+    const routinesBefore = await routines();
+    await page.locator('#importBackup').setInputFiles({ name:'workout-handoff.json', mimeType:'application/json',
+      buffer:Buffer.from(JSON.stringify({ app:'liftlog', kind:'workout-handoff', version:1, id:'00000000-0000-4000-8000-000000000000', createdAt:new Date().toISOString(), workoutId:'aw', backup:{} })) });
+    await page.waitForFunction(() => /no longer does/.test(document.querySelector('#toast-region').textContent));
+    assert.match(await toastText(), /Restore a full backup file instead\./);
+    assert.equal(await routines(), routinesBefore, 'nothing restored');
 
     assert.deepEqual(errors, []);
-    console.log('transfers: 9 checks passed');
+    console.log('transfers: 8 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

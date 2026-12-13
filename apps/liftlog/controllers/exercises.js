@@ -42,7 +42,7 @@ function saveNewExercise(form){
    kg/lb remain the same weighted measurement kind and are safe to refresh. */
 function syncExerciseDefinitionToActiveWorkout(previous, updated){
   const w = context.state.activeWorkout;
-  if (!w || context.workoutHandoff.held()) return { updated:0, unitDeferred:false, loadDeferred:false };
+  if (!w) return { updated:0, unitDeferred:false, loadDeferred:false };
   const sameMeasure = context.exerciseMeasureKind(previous.unit) === context.exerciseMeasureKind(updated.unit);
   const sameLoadIdentity = context.normalizeLoadMode(previous.loadMode, previous.unit) === context.normalizeLoadMode(updated.loadMode, updated.unit) &&
     String(previous.equipmentKey || '').trim().toLowerCase() === String(updated.equipmentKey || '').trim().toLowerCase();
