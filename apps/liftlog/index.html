@@ -370,7 +370,9 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--surface); white-space:nowrap; }
 /* Inverted: the accent fills the label and the text takes the card's colour. */
 .sets-head .sets-head-per{ background:var(--accent); border-radius:4px; padding:1px 5px; justify-self:start; }
-.set-row{ padding:var(--sp-2) 0; border-top:1px solid var(--border); }
+/* Below 360 px the load column is narrower than "Per hand": it wraps to two lines. */
+@media (max-width:359px){ .sets-head .sets-head-per{ white-space:normal; line-height:1.15; } }
+.set-row{ --row-pad:var(--sp-2); padding:var(--row-pad) 0; border-top:1px solid var(--border); }
 .set-row.is-current{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:var(--radius); border-top-color:transparent; }
 .set-row.is-done input{ color:var(--muted); }
 .set-row.is-done input{ background:var(--surface-2); border-color:var(--border); }
@@ -405,13 +407,22 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
 /* One side at a time: the box carries the side the next tap logs. */
 .set-done-btn.is-half{ border-color:var(--accent); color:var(--accent); }
-/* The value picker under a set: a caption, up to 7 values and "…" for typing. */
-.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center; padding:0 0 var(--sp-2); }
-/* Under the current set it shares the row's tint, so the two read as one set. */
-.set-row.is-current:has(+ .value-picker){ border-bottom-left-radius:0; border-bottom-right-radius:0; }
-.set-row.is-current + .value-picker{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:0 0 var(--radius) var(--radius); }
-.vp-cap{ font-size:var(--fs-xs); color:var(--muted); padding-right:4px; }
-.vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; }
+/* The value picker under a set: a caption, up to 7 values and "…" for typing.
+   It is a tray that hangs from the field it fills: an accent border, and a
+   pointer drawn by that field's label (.is-picking) across the tray's top
+   edge, so the values read as that field's and no other button's. */
+.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center;
+  margin:4px 0 var(--sp-2); padding:6px; border:2px solid var(--accent); border-radius:var(--radius); background:var(--surface); }
+.set-row.is-current + .value-picker{ margin-left:calc(-1 * var(--sp-1)); margin-right:calc(-1 * var(--sp-1)); }
+/* At 320 px eight buttons still get 24 px each. */
+@media (max-width:359px){ .value-picker{ padding:5px 3px; gap:3px; } .vp-cap{ padding:0 2px 0 1px; } }
+.set-row .field.is-picking{ position:relative; }
+.set-row .field.is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+.set-row .field.is-picking::after{ content:''; position:absolute; left:50%; top:calc(100% + var(--row-pad) + 4px + 1px - 5px); width:10px; height:10px; z-index:1;
+  transform:translateX(-50%) rotate(45deg); background:var(--surface); border-left:2px solid var(--accent); border-top:2px solid var(--accent); pointer-events:none; }
+.vp-cap{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); padding:0 4px 0 2px; }
+.vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; border-color:transparent; background:var(--accent-soft); }
+.vp-btn.vp-type{ background:var(--surface); border-color:var(--border); }
 .vp-btn.is-target{ border-color:var(--accent); }
 .vp-btn[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .ex-side{ color:var(--accent); font-weight:650; }
@@ -1229,7 +1240,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
      three lines, and .prev-perf above already lists the whole last session */
   .set-mark .prev{ display:none; }
   .set-mark{ padding-bottom:0; }
-  .set-row{ padding:6px 0; }
+  .set-row{ --row-pad:6px; }
   .set-row input{ min-height:40px; }
   .set-done-btn{ padding-inline:0; }
 }
@@ -1246,7 +1257,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
   /* the head row names the columns; a caption per row costs ~19px per set,
      which is a whole extra row's worth every three sets */
   .set-row .field > .cap{ display:none; }
-  .set-row{ padding:5px 0; }
+  .set-row{ --row-pad:5px; }
   .set-mark .prev{ display:none; }
 }
 /* At 400px and below the set columns come from the shared stylesheet
@@ -5887,7 +5898,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     const weightField = bodyweight ? 'addedWeight' : 'weight';
     const per = bodyweight ? 1 : implementCountOf(ex);
     const weightValue = bodyweight ? s.addedWeight : perImplement(ex, s.weight);
-    html += '<label class="field"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
+    html += '<label class="field' + (isLoadField(opts.picking) ? ' is-picking' : '') + '"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
       '<input id="sw-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(weightField) : 'inputmode="decimal" ') + 'min="0" step="0.5" ' +
       'aria-label="Set ' + n + (bodyweight ? ' added load' : per === 2 ? ' weight per hand' : per > 1 ? ' weight of each of ' + per : ' weight') + ' in ' + esc(wLabel) + '" ' +
       'data-bind="set" data-change="set-weight" data-id="' + esc(s.id) + '" data-field="' + weightField + '" ' +
@@ -5898,7 +5909,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   const midVal = timedField ? setDuration(s) : s.reps;
   const target = setTarget(ex, s), hasTarget = target.targetRepsMin != null;
   const range = repRangeState(ex, s);
-  html += '<label class="field"><span class="cap">' + esc(repsLabel) + '</span>' +
+  html += '<label class="field' + (opts.picking === (timedField ? 'durationSeconds' : 'reps') ? ' is-picking' : '') + '"><span class="cap">' + esc(repsLabel) + '</span>' +
     '<input id="sr-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(timedField ? 'durationSeconds' : 'reps') : 'inputmode="numeric" ') + 'min="0" step="1" ' +
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
@@ -5906,7 +5917,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(hasTarget ? targetRangeLabel(target) : '0') + '"></label>';
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
-    html += '<label class="field"><span class="cap">' + metric.label + '</span>' +
+    html += '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
       '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
       'aria-label="Set ' + n + ' ' + metric.label + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
@@ -6121,7 +6132,7 @@ function htmlCurrentExercise(w, ex){
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
         (setRoleMarkHTML(s) || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
-      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true });
+      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true, picking:s.id === picker.setId ? picker.field : null });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
