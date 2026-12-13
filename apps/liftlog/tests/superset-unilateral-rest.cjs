@@ -6,22 +6,23 @@ const def = (id, name, extra) => ({ id, name, category:'Legs', unit:'kg', loadMo
 const lib = [def('rdl', 'SL RDL', { unilateral:true, restSeconds:75, movementFamily:'hinge' }), def('row', 'Seated Row', { category:'Pull', movementFamily:'horizontal_pull' })];
 const item = (id, exerciseId) => ({ id, exerciseId, sets:2, repsMin:8, repsMax:10, weight:40, supersetOf:'s' });
 
-/* Each step: the exercise on screen, the bar's label, the side clocks and the clock's aria-label, after one tap on Done (40 s apart). */
+/* Each step: the exercise on screen, the bar's "now" line, its label, the side clocks and the clock's aria-label, after one tap on Done (40 s apart).
+   The "now" line shows only while the bar counts a partner's rest and the member on screen can start. */
 const unilateralFirst = [
-  ['SL RDL', 'SL RDL rest', '', 'SL RDL rest length'],
-  ['SL RDL', 'SL RDL set 1 (R) in', '', 'Time until SL RDL set 1, right side'],
-  ['Seated Row', 'SL RDL set 2 (L) in', '', 'Time until SL RDL set 2, left side'],
-  ['SL RDL', 'SL RDL set 2 (L) in', 'Seated Row set 2', 'Time until SL RDL set 2, left side'],
-  ['SL RDL', 'SL RDL set 2 (R) in', 'Seated Row set 2', 'Time until SL RDL set 2, right side'],
-  ['Seated Row', 'Seated Row set 2 in', '', 'Time until Seated Row set 2'],
+  ['SL RDL', '', 'SL RDL rest', '', 'SL RDL rest length'],
+  ['SL RDL', '', 'SL RDL set 1 (R) in', '', 'Time until SL RDL set 1, right side'],
+  ['Seated Row', 'Seated Row set 1 now', 'SL RDL set 2 (L) in', '', 'Time until SL RDL set 2, left side'],
+  ['SL RDL', '', 'SL RDL set 2 (L) in', 'Seated Row set 2', 'Time until SL RDL set 2, left side'],
+  ['SL RDL', '', 'SL RDL set 2 (R) in', 'Seated Row set 2', 'Time until SL RDL set 2, right side'],
+  ['Seated Row', '', 'Seated Row set 2 in', '', 'Time until Seated Row set 2'],
 ];
 const unilateralSecond = [
-  ['Seated Row', 'Seated Row rest', '', 'Seated Row rest length'],
-  ['SL RDL', 'Seated Row set 2 in', '', 'Time until Seated Row set 2'],
-  ['SL RDL', 'SL RDL set 1 (R) in', 'Seated Row set 2', 'Time until SL RDL set 1, right side'],
-  ['Seated Row', 'Seated Row set 2 in', 'SL RDL set 2 (L)', 'Time until Seated Row set 2'],
-  ['SL RDL', 'SL RDL set 2 (L) in', '', 'Time until SL RDL set 2, left side'],
-  ['SL RDL', 'SL RDL set 2 (R) in', '', 'Time until SL RDL set 2, right side'],
+  ['Seated Row', '', 'Seated Row rest', '', 'Seated Row rest length'],
+  ['SL RDL', 'SL RDL set 1 (L) now', 'Seated Row set 2 in', '', 'Time until Seated Row set 2'],
+  ['SL RDL', '', 'SL RDL set 1 (R) in', 'Seated Row set 2', 'Time until SL RDL set 1, right side'],
+  ['Seated Row', '', 'Seated Row set 2 in', 'SL RDL set 2 (L)', 'Time until Seated Row set 2'],
+  ['SL RDL', '', 'SL RDL set 2 (L) in', '', 'Time until SL RDL set 2, left side'],
+  ['SL RDL', '', 'SL RDL set 2 (R) in', '', 'Time until SL RDL set 2, right side'],
 ];
 
 (async () => {
@@ -40,7 +41,8 @@ const unilateralSecond = [
         Object.assign(t.state.settings, { autoRest:true, defaultRest:90, unilateralStart:'left', effortMetric:'none' });
         t.state.routines = [{ id:'r', name:'Legs', items }]; t.startRoutine('r'); t.navigate('today'); }, { lib, items });
       const look = () => page.evaluate(() => { const t = window.testAPI, w = t.state.activeWorkout, others = document.querySelector('#timer-others');
-        return [w.exercises[t.currentMemberIndex(w)].name, document.querySelector('#timer-label').textContent,
+        const now = document.querySelector('#timer-now');
+        return [w.exercises[t.currentMemberIndex(w)].name, now.hidden ? '' : now.textContent, document.querySelector('#timer-label').textContent,
           others.hidden ? '' : [...others.querySelectorAll('.ab-other-name')].map(n => n.textContent).join(' + '),
           document.querySelector('#timer-time').getAttribute('aria-label')]; });
       for (let step = 0; step < want.length; step++) {

@@ -501,6 +501,8 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ab-meta{ font-size:var(--fs-xs); color:var(--muted); margin-bottom:calc(-1 * var(--sp-1)); }
 .ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:var(--fs-sm); color:var(--text); }
 .ab-group{ font-weight:400; color:var(--muted); }
+/* "Seated Row set 1 now": the member on screen can start while the bar counts a partner's rest. */
+.ab-now{ margin:0 0 calc(-1 * var(--sp-1)); font-size:var(--fs-sm); font-weight:700; color:var(--success); }
 .ab-others{ display:flex; gap:var(--sp-1); flex:0 1 auto; min-width:0; overflow:hidden; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
@@ -3570,6 +3572,21 @@ function nextSetLabel(t, opts = {}){
   return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
     aria:'Time until ' + name + ' set ' + (open + 1) + (side ? ', ' + side + ' side' : '') + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
+/* While the bar counts a superset partner's rest, the member on screen may
+   be free to start: its own clock has not started or has finished. Then the
+   bar says so on a line of its own, "Seated Row set 1 now", above the
+   partner's countdown, so the countdown never reads as a wait for the set
+   on screen. '' when the member on screen is resting, done or is the clock's. */
+function startNowText(){
+  const w = state.activeWorkout, cur = currentRestKey();
+  if (!w || !cur || cur === timer.key || restPartner(timer.key) < 0 || !(timer.running || timer.done)) return '';
+  const own = restTimers.get(cur);
+  if (own && !own.done && !pristineTimer(own)) return '';
+  const block = w.exercises[currentMemberIndex(w)], open = block ? block.sets.findIndex(x => !x.completed) : -1;
+  if (open < 0) return '';
+  const side = nextSide(block);
+  return esc(block.name) + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' now';
+}
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
   const timeEl = $('#timer-time');
@@ -3582,6 +3599,8 @@ function drawTimer(){
   const label = $('#timer-label');
   const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
   if (label) label.innerHTML = next.html;
+  const now = $('#timer-now');
+  if (now){ const go = startNowText(); now.innerHTML = go; now.hidden = !go; }
   timeEl.setAttribute('aria-label', next.aria);
   const others = $('#timer-others');
   if (others){
@@ -6348,6 +6367,7 @@ function htmlActionBar(){
   return '<div class="actionbar" id="timer-panel" aria-label="Rest timer">' +
     '<div class="ab-drain" aria-hidden="true"><i id="timer-fill"></i></div>' +
     '<div class="ab-rows">' +
+      '<p id="timer-now" class="ab-now" hidden></p>' +
       '<div class="ab-row ab-meta">' +
         '<span id="timer-label" class="ab-for">Rest</span>' +
         '<span id="timer-others" class="ab-others" aria-label="Other rests" hidden></span>' +
