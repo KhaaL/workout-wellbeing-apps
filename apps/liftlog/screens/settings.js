@@ -4,7 +4,7 @@ const LiftlogSettings = (() => {
   function templates(context){
     const {
       state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
-      cloudSummaryText,storageAttention,workoutHandoff,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
+      cloudSummaryText,storageAttention,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
       historyImportSummaryHTML
     }=context;
     function bodyweightSettingsHTML(){
@@ -167,9 +167,6 @@ const LiftlogSettings = (() => {
           '</div>' +
           historyImportSummaryHTML() +
         '</div>') +
-        settingsDisclosure('handoff', 'Move workout to another device', 'Continue a paused workout elsewhere',
-          '<div id="handoff-tools" class="setting-block handoff-tools"></div>',
-          {defaultOpen:!!state.activeWorkout || !!workoutHandoff.held()}) +
         settingsDisclosure('app-updates', 'App updates', 'Loaded version and safe update controls',
           '<div id="app-update-controls"></div>') +
         settingsDisclosure('danger', 'Advanced & destructive actions', 'Clear workout history',

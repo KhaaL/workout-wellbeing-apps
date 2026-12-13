@@ -135,8 +135,6 @@ The order follows `AGENTS.md`:
 7. Advanced & destructive actions: **Delete all check-ins…**, which confirms
    and keeps a recovery copy
 
-No "Move to another device" section: Check-in has no resumable session.
-
 ## Shared wiring (same change as the app)
 
 The list matches the files the Foodlog commit (`f339907`) touched.

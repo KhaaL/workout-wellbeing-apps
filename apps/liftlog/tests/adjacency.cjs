@@ -146,7 +146,7 @@ const lib = [
     });
     assert.equal(live.current, 1);
     assert.equal(live.note, 'backAfter Seated Cable Row · fewer reps likelyDon’t count', 'one line: the group, what came before, the exclusion');
-    assert.equal(live.bar, 'Rest · back group', 'the bar names the group while its wait runs');
+    assert.equal(live.bar, 'Face Pull set 1 in (back group)', 'the bar counts down to the set on screen and names the group while its wait runs');
     assert.ok(live.running && live.seconds > 170 && live.seconds <= 180, 'the clock runs what is left of 3:00: ' + live.seconds);
     assert.deepEqual(live.targets, [12, 15, 20], 'targets and loads stay as planned');
     assert.equal(await page.locator('#main .ex-tags').count(), 0, 'no rest tag; the bar below shows the clock');

@@ -28,9 +28,9 @@ test('journal is bounded, coalesces typing, and preserves corrupt recovery bytes
  d.map.clear();d.j.record({target:{id:'a'},before:{value:1},after:{value:2},label:'Typing',coalesce:true});d.j.record({target:{id:'a'},before:{value:2},after:{value:3},label:'Typing',coalesce:true});assert.equal(d.j.list().length,1);assert.equal(d.j.list()[0].before.value,1);
  d.map.set('recent','{broken');assert.equal(d.j.record({target:{id:'a'},before:1,after:2,label:'Edit'}),null);assert.equal(d.map.get('recent'),'{broken');assert(d.messages.length);
 });
-test('quota failure does not claim Undo is available; handoff blocks restoration',()=>{
+test('quota failure does not claim Undo is available; a save warning blocks restoration',()=>{
  const d=setup();d.storage.setItem=()=>{throw Error('quota');};assert.equal(d.j.record({target:{id:'a'},before:1,after:2,label:'Edit'}),null);assert.equal(d.j.list().length,0);assert.match(d.messages[0],/Undo could not/);
- d.opts.blocked=()=>true;assert.throws(()=>d.create().undo('any'),/handoff/);
+ d.opts.blocked=()=>true;assert.throws(()=>d.create().undo('any'),/save warning/);
 });
 
 test('deletion stages recovery first and cancels when recovery storage is unavailable',()=>{

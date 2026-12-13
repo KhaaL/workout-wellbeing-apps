@@ -44,6 +44,10 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     let p = await picker();
     assert.deepEqual(p, { set:1, label:'Set 1 reps', cap:'reps', values:['6', '7', '8', '9', '10', '11', '12'], target:['8', '9', '10'], pressed:[] });
     assert.equal(await page.locator('#main .value-picker').count(), 1, 'one picker at a time');
+    /* The tray hangs from the field it fills: only that field's label carries the pointer, and the caption names it. */
+    const tethered = () => page.evaluate(() => [...document.querySelectorAll('#main .field.is-picking input')].map(i => i.id.slice(0, 3)));
+    assert.deepEqual(await tethered(), ['sr-'], 'the pointer sits under the reps field');
+    assert.equal(await page.locator('#main .value-picker .vp-cap').evaluate(c => getComputedStyle(c).textTransform), 'uppercase', 'the caption reads REPS');
     assert.equal(await page.locator('#sr-' + (await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].id))).getAttribute('inputmode'), 'none', 'the count field keeps the keyboard closed');
 
     /* 2. "10, 2, Done": reps fill, the RIR picker follows, RIR closes it, Done logs 10 @ RIR 2. */
@@ -51,6 +55,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.equal((await sets())[0].reps, 10);
     p = await picker();
     assert.deepEqual([p.set, p.cap, p.values], [1, 'RIR', ['0', '1', '2', '3', '4', '5']], 'effort follows the count');
+    assert.deepEqual(await tethered(), ['se-'], 'the pointer moves to the RIR field');
     assert.equal(await page.evaluate(() => document.activeElement.className.includes('set-done-btn')), true, 'Done has the focus');
     await pick('RIR 2');
     assert.equal((await sets())[0].rir, 2);

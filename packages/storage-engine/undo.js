@@ -35,7 +35,7 @@ WorkoutStorage.createUndo = function(options){
     options.onRecord?.(entry);return entry;
   }
   function undo(id){
-    if(options.blocked?.())throw new Error('Finish the handoff or resolve the save warning before restoring changes.');
+    if(options.blocked?.())throw new Error('Resolve the save warning before restoring changes.');
     const entries=list(),entry=entries.find(e=>e.id===id);if(!entry)throw new Error('This change is no longer available.');
     if(!same(options.read(entry.target),entry.after))throw new Error('This record changed since that edit. Newer changes were kept.');
     if(!options.apply(entry.target,copy(entry.before)))throw new Error('Restoring could not be saved. Current data was kept.');

@@ -25,8 +25,8 @@
   `packages/storage-ui/panel.js`. Apps pass data and wording (what a backup
   holds, how to restore, the app name), never markup.
 - Settings order: storage status; app preferences; Appearance; Backups &
-  cloud storage; app data files, if any; Move to another device (apps with
-  resumable sessions); App updates; Advanced & destructive actions.
+  cloud storage; app data files, if any; App updates; Advanced & destructive
+  actions.
 - One vocabulary: "Separate backup files", "Conditional sync", "Back up
   now", "Pause cloud backups" (separate files) or "Pause cloud sync"
   (conditional), "Download full backup", "Restore from file", "Check & save

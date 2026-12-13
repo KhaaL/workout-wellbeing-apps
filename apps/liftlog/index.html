@@ -367,8 +367,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 }
 .sets-head{ padding:0 0 var(--sp-1); }
 .sets-head span{ font-size:10.5px; font-weight:650; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
-.sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--accent); white-space:nowrap; }
-.set-row{ padding:var(--sp-2) 0; border-top:1px solid var(--border); }
+.sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--surface); white-space:nowrap; }
+/* Inverted: the accent fills the label and the text takes the card's colour. */
+.sets-head .sets-head-per{ background:var(--accent); border-radius:4px; padding:1px 5px; justify-self:start; }
+/* Below 360 px the load column is narrower than "Per hand": it wraps to two lines. */
+@media (max-width:359px){ .sets-head .sets-head-per{ white-space:normal; line-height:1.15; } }
+.set-row{ --row-pad:var(--sp-2); padding:var(--row-pad) 0; border-top:1px solid var(--border); }
 .set-row.is-current{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:var(--radius); border-top-color:transparent; }
 .set-row.is-done input{ color:var(--muted); }
 .set-row.is-done input{ background:var(--surface-2); border-color:var(--border); }
@@ -403,13 +407,22 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
 /* One side at a time: the box carries the side the next tap logs. */
 .set-done-btn.is-half{ border-color:var(--accent); color:var(--accent); }
-/* The value picker under a set: a caption, up to 7 values and "…" for typing. */
-.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center; padding:0 0 var(--sp-2); }
-/* Under the current set it shares the row's tint, so the two read as one set. */
-.set-row.is-current:has(+ .value-picker){ border-bottom-left-radius:0; border-bottom-right-radius:0; }
-.set-row.is-current + .value-picker{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:0 0 var(--radius) var(--radius); }
-.vp-cap{ font-size:var(--fs-xs); color:var(--muted); padding-right:4px; }
-.vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; }
+/* The value picker under a set: a caption, up to 7 values and "…" for typing.
+   It is a tray that hangs from the field it fills: an accent border, and a
+   pointer drawn by that field's label (.is-picking) across the tray's top
+   edge, so the values read as that field's and no other button's. */
+.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center;
+  margin:4px 0 var(--sp-2); padding:6px; border:2px solid var(--accent); border-radius:var(--radius); background:var(--surface); }
+.set-row.is-current + .value-picker{ margin-left:calc(-1 * var(--sp-1)); margin-right:calc(-1 * var(--sp-1)); }
+/* At 320 px eight buttons still get 24 px each. */
+@media (max-width:359px){ .value-picker{ padding:5px 3px; gap:3px; } .vp-cap{ padding:0 2px 0 1px; } }
+.set-row .field.is-picking{ position:relative; }
+.set-row .field.is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+.set-row .field.is-picking::after{ content:''; position:absolute; left:50%; top:calc(100% + var(--row-pad) + 4px + 1px - 5px); width:10px; height:10px; z-index:1;
+  transform:translateX(-50%) rotate(45deg); background:var(--surface); border-left:2px solid var(--accent); border-top:2px solid var(--accent); pointer-events:none; }
+.vp-cap{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); padding:0 4px 0 2px; }
+.vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; border-color:transparent; background:var(--accent-soft); }
+.vp-btn.vp-type{ background:var(--surface); border-color:var(--border); }
 .vp-btn.is-target{ border-color:var(--accent); }
 .vp-btn[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:var(--on-accent, #fff); }
 .ex-side{ color:var(--accent); font-weight:650; }
@@ -486,11 +499,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ab-rows{ display:flex; flex-direction:column; gap:var(--sp-2); }
 /* whose rest the clock is, and the other exercises' rests still counting */
 .ab-meta{ font-size:var(--fs-xs); color:var(--muted); margin-bottom:calc(-1 * var(--sp-1)); }
-.ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; }
+.ab-for{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:650; font-size:var(--fs-sm); color:var(--text); }
+.ab-group{ font-weight:400; color:var(--muted); }
 .ab-others{ display:flex; gap:var(--sp-1); flex:0 1 auto; min-width:0; overflow:hidden; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
-.ab-other-name{ max-width:9em; overflow:hidden; text-overflow:ellipsis; }
+.ab-other-name{ max-width:12em; overflow:hidden; text-overflow:ellipsis; }
 /* A superset partner's name is a button on a 12px line. The label and the
    button reach 6px above and below the text, so the tap area is about 30px
    tall while the row keeps its height. */
@@ -1227,7 +1241,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
      three lines, and .prev-perf above already lists the whole last session */
   .set-mark .prev{ display:none; }
   .set-mark{ padding-bottom:0; }
-  .set-row{ padding:6px 0; }
+  .set-row{ --row-pad:6px; }
   .set-row input{ min-height:40px; }
   .set-done-btn{ padding-inline:0; }
 }
@@ -1244,7 +1258,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
   /* the head row names the columns; a caption per row costs ~19px per set,
      which is a whole extra row's worth every three sets */
   .set-row .field > .cap{ display:none; }
-  .set-row{ padding:5px 0; }
+  .set-row{ --row-pad:5px; }
   .set-mark .prev{ display:none; }
 }
 /* At 400px and below the set columns come from the shared stylesheet
@@ -1365,6 +1379,20 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   .set-row input{padding-inline:4px}
   .set-done-btn{min-width:48px}
   .ab-time{font-size:23px;min-width:64px}
+}
+/* Below 360 px the load and count boxes were 46 and 38 px wide, so "22.5"
+   showed as "22" and "8\u201310" as "8-". The workout card and its page give up
+   14 px of side padding each, and Done, Edit and the effort box give up 4 px
+   each (Done and Edit keep the 44 px floor), so the boxes get 62 px each, enough for "102.5" and "10\u201312". */
+@media(max-width:359px){
+  #main:has(.ex-panel){padding-inline:8px}
+  .ex-body{padding-inline:10px}
+  .set-row.is-current{margin-inline:-8px;padding-inline:8px}
+  .sets{--sets-cols:var(--mark-w) minmax(0,1fr) minmax(0,1fr) 40px 44px 44px}
+  .sets.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) minmax(0,1fr) 44px 44px}
+  .sets.no-weight{--sets-cols:var(--mark-w) minmax(0,1fr) 40px 44px 44px}
+  .sets.no-weight.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) 44px 44px}
+  .btn.set-done-btn,.btn.set-edit-btn{min-width:44px}
 }
 </style>
 <style id="app-ui-styles">
@@ -3038,7 +3066,6 @@ function timerRecord(t){
     running:t.running, endsAt:t.endsAt, done:t.done };
 }
 function persistTimer(){
-  if(workoutHandoff.held())return;
   if (state.activeWorkout){
     state.activeWorkout.timer = timerRecord(timer);
     state.activeWorkout.restTimers = [...restTimers.values()].map(timerRecord);
@@ -3106,7 +3133,7 @@ function currentRestKey(){
    in the session are dropped once stopped. Returns whether the bar switched. */
 function syncRestTimer(own){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held()) return false;
+  if (!w) return false;
   const cur = currentRestKey();
   const label = cur ? restLabel(w, currentMemberIndex(w)) : '';
   const keys = new Set(w.exercises.map((ex, i) => restKey(w, i)));
@@ -3155,7 +3182,7 @@ function memberResting(w, i){
 }
 function focusReadyMember(){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held()) return false;
+  if (!w) return false;
   const run = supersetRun(w, w.currentExerciseIndex), cur = currentMemberIndex(w);
   if (run.length < 2 || !memberResting(w, cur) || halfDoneSet(w.exercises[cur])) return false;
   const ready = run.find(i => i !== cur && workoutController().takesTurn(w.exercises[i]) && !memberResting(w, i));
@@ -3168,7 +3195,6 @@ function focusReadyMember(){
 /* Reloads a full, stopped rest — for the exercise on screen, unless `keep`
    says to reload whichever clock the bar is showing. */
 function loadTimer(sec, keep){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout){ cancelRestBeep(); restTimers.clear(); timer.key = timer.label = ''; }
   else { if (!keep) syncRestTimer(true); cancelRestBeep(timer.key); }
   timer.seconds = sec || state.settings.defaultRest;
@@ -3181,11 +3207,10 @@ function loadTimer(sec, keep){
    clock goes back to a stopped, untouched state. An untouched clock is not
    kept, so the bar moves on to a partner's running rest or the next exercise. */
 function endRest(){
-  if(workoutHandoff.held()||!state.activeWorkout)return;
+  if(!state.activeWorkout)return;
   loadTimer(currentRestSeconds());
 }
 function startTimer(){
-  if(handoffBlocked())return;
   if (timer.remaining <= 0){ timer.remaining = timer.seconds; timer.total = timer.seconds; timer.done = false; }
   timer.endsAt = Date.now() + timer.remaining * 1000;
   timer.running = true;
@@ -3198,21 +3223,10 @@ function pauseTimer(){
   cancelRestBeep(timer.key); timer.beepScheduled = false;
   persistTimer(); drawTimer();
 }
-/* A handoff stops every clock, not just the one on screen. */
-function pauseAllTimers(){
-  restTimers.forEach(t => {
-    if (!t.running) return;
-    t.remaining = Math.max(0, (t.endsAt - Date.now())/1000);
-    t.running = false; t.beepScheduled = false;
-    cancelRestBeep(t.key);
-  });
-  pauseTimer();
-}
 /* Extends the countdown only. `total` grows with it so the drain bar stays a
    fraction of a whole; `seconds` is left alone so the next rest still starts
    from the configured length. */
 function addThirty(){
-  if(workoutHandoff.held())return;
   /* remaining is only updated while paused; a running clock counts from endsAt */
   if (timer.running) timer.remaining = timerLeft(timer);
   timer.remaining += 30;
@@ -3225,7 +3239,6 @@ function addThirty(){
   persistTimer(); drawTimer();
 }
 function toggleTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout) return;
   if (timer.done){ loadTimer(currentRestSeconds()); startTimer(); return; }
   timer.running ? pauseTimer() : startTimer();
@@ -3236,7 +3249,6 @@ function toggleTimer(){
    out. loadTimer() already cancels the scheduled beep, clears `done`, persists
    and repaints, so there is nothing to repeat here. */
 function resetTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout) return;
   const own = timer.key === currentRestKey();
   loadTimer(own ? currentRestSeconds() : timer.seconds, !own);
@@ -3284,15 +3296,6 @@ function nextSide(block){
   if (half) return otherSide(half.firstSide);
   return block.sets.some(x => !x.completed) ? state.settings.unilateralStart : '';
 }
-/* The side a unilateral exercise's latest rest follows: the first side of a
-   half-done set, else the second side of the latest set logged. */
-function restSide(block){
-  if (!isUnilateral(block)) return '';
-  const half = halfDoneSet(block);
-  if (half) return half.firstSide;
-  const last = block.sets.filter(x => x.completed).sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0))[0];
-  return last && last.firstSide ? otherSide(last.firstSide) : '';
-}
 /* The rest after a set of `ex`; by default the exercise on screen. A
    warm-up set carries its own rest (Settings → Warm-up sets), which applies
    while it is the latest set logged and work is still open. */
@@ -3304,7 +3307,7 @@ function restSide(block){
    reset clock stays reset. */
 function startGroupGap(){
   const w = state.activeWorkout;
-  if (!w || workoutHandoff.held() || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
+  if (!w || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
   const ex = w.exercises[currentMemberIndex(w)];
   if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === timer.key) return;
   const left = groupGapSeconds(ex);
@@ -3542,11 +3545,27 @@ function partnerLinkHTML(i, name){
   return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
     'aria-label="Superset: switch to ' + esc(name) + '">' + esc(name) + '</button>';
 }
-/* The side a clock's rest follows, for a unilateral exercise's clock. */
-function timerSide(key){
-  const w = state.activeWorkout; if (!w || !key) return '';
-  const ex = w.exercises.find((x, i) => restKey(w, i) === key);
-  return ex ? restSide(ex) : '';
+/* What a clock counts down to: the next set of the exercise it belongs to,
+   so a superset's two clocks never read as each other's. "Bench Press set 2
+   in", then "… set 2 now" at zero; a unilateral exercise adds the side the
+   next tap logs. An exercise with no open set reads "Rest after Bench Press".
+   A same-group wait counts down to the exercise on screen and names the
+   group. Returns the label as HTML (the partner's name is a button that
+   switches to it) and as text for the clock's aria-label. */
+function nextSetLabel(t, opts = {}){
+  const w = state.activeWorkout;
+  const named = w && t.key ? w.exercises.map((x, i) => i).filter(i => restKey(w, i) === t.key) : [];
+  const idx = named.find(i => w.exercises[i].sets.some(x => !x.completed)) ?? named[0];
+  const block = idx != null ? w.exercises[idx] : null, name = block ? block.name : t.label;
+  if (!name) return { html:'Rest', text:'Rest' };
+  const to = opts.partner === false ? -1 : restPartner(t.key);
+  const nameHTML = to >= 0 ? partnerLinkHTML(to, name) : esc(name);
+  const open = block ? block.sets.findIndex(x => !x.completed) : -1;
+  if (open < 0) return { html:'Rest after ' + nameHTML, text:'Rest after ' + name };
+  const side = nextSide(block), when = t.done ? 'now' : 'in';
+  const group = opts.group ? ' <span class="ab-group">(' + esc(opts.group) + ' group)</span>' : '';
+  return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
+    text:name + ' set ' + (open + 1) + (side ? ', ' + side + ' side,' : '') + ' ' + when + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
@@ -3556,21 +3575,16 @@ function drawTimer(){
   const rem = timerRemaining();
   const bar = $('#timer-panel');
   const toggle = $('#timer-toggle');
-  /* the clock names whose rest it is, so a countdown never reads as the wrong exercise's */
+  /* the clock names the set it counts down to, so it never reads as the wrong exercise's */
   const label = $('#timer-label');
-  /* a same-group wait names the group: its clock counts from the group's last set */
-  const named = timer.group && timer.running ? timer.group + ' group' : timer.label;
-  const to = timer.group && timer.running ? -1 : restPartner(timer.key);
-  /* a unilateral exercise's rest names the side it follows: "Rest · SL RDL (L)" */
-  const side = !timer.group && (timer.running || timer.done) ? timerSide(timer.key) : '';
-  if (label) label.innerHTML = (!named ? 'Rest' : 'Rest · ' + (to >= 0 ? partnerLinkHTML(to, named) : esc(named))) +
-    (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '');
-  timeEl.setAttribute('aria-label', 'Rest time remaining' + (named ? ' for ' + named : '') + (side ? ', after the ' + side + ' side' : ''));
+  const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
+  if (label) label.innerHTML = next.html;
+  timeEl.setAttribute('aria-label', next.text === 'Rest' ? 'Rest time remaining' : 'Time until ' + next.text.replace(/ (in|now)(?=,|$)/, ''));
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
       '<span class="ab-other' + (t.running ? ' is-running' : '') + '" data-key="' + esc(t.key) + '">' +
-        '<span class="ab-other-name">' + (restPartner(t.key) >= 0 ? partnerLinkHTML(restPartner(t.key), t.label) : esc(t.label)) + '</span> ' +
+        '<span class="ab-other-name">' + nextSetLabel(t).html.replace(/ (in|now)$/, '') + '</span> ' +
         '<span class="ab-other-time">' + fmtClock(timerLeft(t)) + '</span>' +
         (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>').join('');
     others.hidden = !others.children.length;
@@ -3624,7 +3638,6 @@ function completeOtherRests(){
 /* Every running clock repaints, the bar's and the ones beside it alike: a
    paused or finished bar clock must not freeze another exercise's countdown. */
 function tickTimer(){
-  if(workoutHandoff.held())return;
   if (!state.activeWorkout && !timer.running) return;
   if (timer.running && (timer.endsAt - Date.now())/1000 <= 0) completeRest();
   completeOtherRests();
@@ -3906,8 +3919,6 @@ function workoutController(){
     get ui(){return ui;},
     get uid(){return uid;},
     get unitLabel(){return unitLabel;},
-    get workoutHandoff(){return workoutHandoff;},
-    get handoffBlocked(){return handoffBlocked;},
     get saveIconBtn(){return saveIconBtn;},
     get actionMenu(){return actionMenu;},
     get workoutSets(){return workoutSets;},
@@ -4098,8 +4109,7 @@ function exercisesController(){
     get toNum(){return toNum;},
     get toast(){return toast;},
     get ui(){return ui;},
-    get uid(){return uid;},
-    get workoutHandoff(){return workoutHandoff;}
+    get uid(){return uid;}
   });
 }
 function saveNewExercise(...args){return exercisesController().saveNewExercise(...args);}
@@ -4116,7 +4126,6 @@ function deleteExercise(...args){return exercisesController().deleteExercise(...
    ============================================================ */
 function setTheme(v){ state.settings.theme = v; applyTheme(); save(); }
 function setUnit(v){
-  if(handoffBlocked())return;
   const from = state.settings.unit;
   if (v === from) return;
   state.settings.unit = v;
@@ -4320,12 +4329,6 @@ const remoteEngine = LiftlogStorage.createRemote({
 });
 
 
-const workoutHandoff=LiftlogStorage.createHandoff({getState:()=>state,remote:remoteEngine,local:localStore,backup:()=>backupPayload(),prepare:(...args)=>prepareBackup(...args),
-  nameKey:normalizedExerciseName,sameContract:sameProgressionContract,
-  pause:()=>{pauseAllTimers();if(!flushSave())throw new Error('Workout could not be saved.');},
-  confirm:(...args)=>confirmDlg(...args),onChange:()=>render(),notify:text=>toast(text)});
-/* Every action a held workout blocks gives the same reason. */
-function handoffBlocked(){if(!workoutHandoff.held())return false;toast('Workout held for handoff. Cancel the handoff in Settings to continue here.');return true;}
 /* Record recovery is device-local and never replaces unrelated workout data. */
 function undoWorkout(root,id){return root.activeWorkout?.id===id?root.activeWorkout:root.workouts.find(w=>w.id===id);}
 function undoBlock(root,target){
@@ -4342,7 +4345,7 @@ function readUndoTarget(target){
   const ex=undoBlock(state,target);return ex.sets.find(s=>s.id===target.id)||null;
 }
 const recentChanges=WorkoutStorage.createUndo({key:'liftlog.v1.recent-changes',notify:toast,
-  blocked:()=>!!workoutHandoff.held()||localStore.failed,
+  blocked:()=>localStore.failed,
   read:readUndoTarget,
   apply:(target,value)=>{
     if(!flushSave())return false;
@@ -4423,7 +4426,6 @@ async function deleteFinishedWorkout(id){
   scheduleRemoteBackup();ui.detail=null;ui.editWorkoutId=null;ui.workoutDraft=null;render();
 }
 
-function renderHandoffTools(){WorkoutStorage.renderHandoff($('#handoff-tools'),workoutHandoff,(raw,name)=>downloadBlob(new Blob([raw],{type:'application/json'}),name),toast,{heading:false,fileButton:true});}
 /* Backups & cloud storage is the shared panel; Liftlog supplies its data. It
    keeps one root element, so render() moves the same nodes back into place. */
 let storagePanel=null;
@@ -4448,7 +4450,7 @@ function openStorageOptions(target){
 }
 function storageSummaryInput(){
   return WorkoutStorage.summaryInput({local:localStore,remote:remoteEngine,status:ui.remoteStatus,busy:ui.remoteBusy,
-    revision:remoteSnapshotTime(state),fileAt:state.settings.lastFileBackupAt,active:state.activeWorkout,held:workoutHandoff.held()});
+    revision:remoteSnapshotTime(state),fileAt:state.settings.lastFileBackupAt,active:state.activeWorkout});
 }
 /* The Cloud backup section's summary line repeats the banner title, so a
    collapsed section still says whether backups are working. */
@@ -4459,8 +4461,7 @@ function renderStorageStatus(){
   const container=$('#storage-summary');if(!container)return;
   const summary=$('[data-settings-section="storage"] > summary small');if(summary)summary.textContent=cloudSummaryText();
   WorkoutStorage.renderStorageSummary(container,storageSummaryInput(),{download:exportData,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
-    backup:remoteBackup,retry:remoteBackup,review:()=>openStorageOptions('review'),resume:remotePublishLocal,
-    handoff:()=>{ui.settingsSections.handoff=true;const section=$('[data-settings-section="handoff"]');if(section)section.open=true;$('#handoff-tools')?.scrollIntoView({block:'nearest'});$('#handoff-tools button')?.focus();},error:error=>toast(error.message)});
+    backup:remoteBackup,retry:remoteBackup,review:()=>openStorageOptions('review'),resume:remotePublishLocal,error:error=>toast(error.message)});
 }
 function setRemoteStatus(status, text){
   ui.remoteStatus = status; ui.remoteStatusText = text || '';
@@ -5340,8 +5341,6 @@ function render(){
   renderComparisons();
   WorkoutUI.renderRecent($('#recent-changes'),recentChanges,toast);
   appUpdates?.refresh();
-  renderHandoffTools();
-  if(workoutHandoff.held()){ui.overviewOpen=false;if(ui.view==='today'){const notice=document.createElement('p');notice.className='notice';notice.textContent='Workout held for handoff. Open Settings to download it or cancel the handoff on this device.';main.prepend(notice);main.querySelectorAll('button,input,textarea,select').forEach(node=>node.disabled=true);}}
   /* The action bar can only stay put if main reaches the bottom of the
      viewport — see html.session-active in the stylesheet. */
   document.documentElement.classList.toggle('session-active',
@@ -5667,7 +5666,7 @@ function loadCueActionsHTML(cue, name){
 const SHELL_FINISH = '<button type="button" class="btn btn-primary btn-sm" data-action="finish-workout" aria-label="Finish workout">' + IC.flag + '<span>Finish</span></button>';
 function syncShellActions(){
   const slot = appShell && appShell.actions; if (!slot) return;
-  const want = state.activeWorkout && ui.view === 'today' && !workoutHandoff.held() ? SHELL_FINISH : '';
+  const want = state.activeWorkout && ui.view === 'today' ? SHELL_FINISH : '';
   if (slot.dataset.html !== want){ slot.innerHTML = want; slot.dataset.html = want; }
 }
 /* Check-in reminder: during a workout on a day with no check-in, one line links
@@ -5836,8 +5835,8 @@ function perImplement(ex, total){
   return load == null ? null : Math.round(load / n * 100) / 100;
 }
 /* The load column's head when the boxes hold one implement's weight. It is
-   the one place that says so, so it uses the accent colour where the other
-   heads are muted. Two implements are one per hand; more are "each". */
+   the one place that says so, so it is inverted (accent fill, card-coloured
+   text) where the other heads are muted. Two implements are one per hand; more are "each". */
 function implementHeadHTML(ex, wLabel){
   const n = implementCountOf(ex);
   return '<span class="sets-head-per">' + (n === 2 ? 'Per hand' : 'Each of ' + n) +
@@ -5885,7 +5884,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     const weightField = bodyweight ? 'addedWeight' : 'weight';
     const per = bodyweight ? 1 : implementCountOf(ex);
     const weightValue = bodyweight ? s.addedWeight : perImplement(ex, s.weight);
-    html += '<label class="field"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
+    html += '<label class="field' + (isLoadField(opts.picking) ? ' is-picking' : '') + '"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
       '<input id="sw-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(weightField) : 'inputmode="decimal" ') + 'min="0" step="0.5" ' +
       'aria-label="Set ' + n + (bodyweight ? ' added load' : per === 2 ? ' weight per hand' : per > 1 ? ' weight of each of ' + per : ' weight') + ' in ' + esc(wLabel) + '" ' +
       'data-bind="set" data-change="set-weight" data-id="' + esc(s.id) + '" data-field="' + weightField + '" ' +
@@ -5896,7 +5895,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   const midVal = timedField ? setDuration(s) : s.reps;
   const target = setTarget(ex, s), hasTarget = target.targetRepsMin != null;
   const range = repRangeState(ex, s);
-  html += '<label class="field"><span class="cap">' + esc(repsLabel) + '</span>' +
+  html += '<label class="field' + (opts.picking === (timedField ? 'durationSeconds' : 'reps') ? ' is-picking' : '') + '"><span class="cap">' + esc(repsLabel) + '</span>' +
     '<input id="sr-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(timedField ? 'durationSeconds' : 'reps') : 'inputmode="numeric" ') + 'min="0" step="1" ' +
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
@@ -5904,7 +5903,7 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(hasTarget ? targetRangeLabel(target) : '0') + '"></label>';
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
-    html += '<label class="field"><span class="cap">' + metric.label + '</span>' +
+    html += '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
       '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
       'aria-label="Set ' + n + ' ' + metric.label + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
@@ -5989,7 +5988,6 @@ function openPicker(setId, field){
    rows below it (cascadeWeight). Then the picker moves on to the next
    field, or closes, and Done has the focus. */
 function pickValue(setId, field, value){
-  if (workoutHandoff.held()) return;
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
   const n = 'Set ' + (ex.sets.indexOf(s) + 1) + ': ';
@@ -6119,7 +6117,7 @@ function htmlCurrentExercise(w, ex){
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
         (setRoleMarkHTML(s) || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
-      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true });
+      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true, picking:s.id === picker.setId ? picker.field : null });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
@@ -8071,7 +8069,7 @@ function htmlExerciseEditForm(){
 function settingsContext(){
   return {
     state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
-    cloudSummaryText,storageAttention:hasRescuedData,workoutHandoff,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
+    cloudSummaryText,storageAttention:hasRescuedData,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
     historyImportSummaryHTML
   };
 }
@@ -8760,7 +8758,6 @@ document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }
   const el = e.target.closest('[data-action]');
   if (!el) return;
-  if(['toggle-set','pick-value','edit-set','finish-workout','discard-workout','timer-toggle','timer-reset','timer-add30','add-set','toggle-warmup','add-warmups','exercise-menu'].includes(el.dataset.action)&&handoffBlocked())return;
   const fn = actions[el.dataset.action];
   if (fn) fn(el.dataset, el, e);
 });
@@ -8772,7 +8769,6 @@ const binders = {
      editor's are not: its Save records the whole edit as one. */
   set(t){
     const write = () => {
-      if(workoutHandoff.held())return;
       const ex = currentExercise(); if (!ex) return;
       const s = ex.sets.find(x => x.id === t.dataset.id); if (!s) return;
       s[t.dataset.field] = normalizeSetNumber(t.dataset.field, inputLoad(t));
@@ -9109,7 +9105,7 @@ function init(){
     syncWakeLock();
     if (timer.running && (timer.endsAt - Date.now()) / 1000 <= 0) completeRest();
     else drawTimer();
-    if (!workoutHandoff.held()) completeOtherRests();
+    completeOtherRests();
     /* back in the app on a superset: the ready member, unless a field is being edited */
     const editing = document.activeElement && document.activeElement.matches('input,textarea,select');
     if (ui.view === 'today' && !ui.overviewOpen && !document.querySelector('dialog[open]') && !editing && focusReadyMember()) render();

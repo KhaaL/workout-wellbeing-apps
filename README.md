@@ -162,13 +162,7 @@ controls, timing, wake-lock lifecycle, recovery, cloud/file backups and offline 
 - Both apps use the same confirmation layout, with Cancel focused first and
   explicit action buttons; keyboard Escape cancels.
 
-## Workouts across devices
-
-Settings → Move workout to another device prepares an explicit paused handoff.
-Download its file, or save it to cloud and enter its code in the other device’s
-same app. Receive and review before resuming. The source stays held; completed
-histories and credentials remain on their devices. See [STORAGE.md](STORAGE.md)
-for permissions and how to finish a handoff.
+## Comparing workouts
 
 History → Compare two workouts shows earlier/later measurements and differences.
 Bike comparisons distinguish machines, context, targets, plans and interrupted
@@ -229,9 +223,8 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `apps/bike-cardio/heart-rate.js`, `bluetooth.js` | HR packet interpretation, measured coverage and H10 connection lifecycle |
 | `apps/bike-cardio/storage-adapter.js` | Bike schema, legacy migration and engine adapter |
 | `packages/storage-engine/local.js` | Saving, failure reporting, recovery and durable replacement |
-| `packages/storage-engine/handoff.js` | Paused transfer validation, source holds, reviewed receipt and recovery |
 | `packages/storage-engine/remote.js` | S3 signing, separate-file backups, conditional sync, retries and recovery |
-| `packages/storage-ui/` | Shared storage summary, Backups & cloud storage panel, provider checks, backup browser and handoff presentation |
+| `packages/storage-ui/` | Shared storage summary, Backups & cloud storage panel, provider checks and backup browser |
 | `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates and read-only activity across apps (`activity.js`) |
 | `apps/bike-cardio/history.js`, `apps/liftlog/comparisons.js` | Comparable workout interpretation |
 | `scripts/build.mjs` | Site build: home page, app folders, per-folder security headers, redirects and offline cache versions |
@@ -478,8 +471,7 @@ and names this app's backup path.
 
 A config file from any app loads into the form for review; only a file from the
 same app sets this app's backup path. Loading never saves: **Check & save
-connection** applies it after a read check. **Move workout to another device**
-is collapsed unless a workout is active or held.
+connection** applies it after a read check.
 
 Every app applies saved appearance in the document head before the main app starts.
 The page canvas and body use the same explicit theme background, and the body

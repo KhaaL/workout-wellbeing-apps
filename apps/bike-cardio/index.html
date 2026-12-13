@@ -158,7 +158,6 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   <div class="card stack"><label class="check"><input type="checkbox" id="voice" checked>Voice cues</label><label class="check"><input type="checkbox" id="beeps" checked>Beeps</label><button id="testSound" class="secondary">Test sound</button><p class="small">If a watch records your rides too, start its indoor cycling recording before riding. Mount your phone where it is easy to read.</p></div>
   <section class="card"><h2>Appearance</h2><label class="field">Theme<select id="themeChoice"></select></label></section>
   <details id="storage-options" class="card"><summary>Backups &amp; cloud storage</summary><div id="storagePanel"></div></details>
-  <div id="handoffTools" class="card handoff-tools"></div>
   <details><summary>App updates</summary><p class="small">When opened from an HTTPS website, use Chrome’s menu → Add to home screen / Install app. Open once online before using it offline. A downloaded HTML file also works for manual HR without a network. Strap support needs an HTTPS page in Android Chrome.</p><p id="offlineStatus" class="status"></p><div id="appUpdateControls"></div></details>
 </section>
 <section id="run" hidden>
@@ -303,12 +302,10 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     onRemoteStatus:status=>{remoteStatus=status;renderBackupControls();},
     onBusy:busy=>{cloudBusy=busy;storageController().panel.setBusy(busy);renderStorageStatus();},
     toast,confirm:WorkoutUI.confirm,onRefresh:renderBackupControls,onBrowse:()=>{navigate('settings');openStorageOptions('snapshots');},
-    pauseForHandoff:()=>{let paused=session?session:C.restore(read(KEYS.active,null),Date.now());if(!paused)throw new Error('No recoverable workout.');C.pause(paused,Date.now(),'Paused for handoff. Review on the receiving device.');if(paused.status!=='paused')throw new Error('Workout has ended; save it before transferring.');H.breakSeries(paused.hr);write(KEYS.active,paused,{remote:false});if(session)session=paused;release();cancelVoice();},
-    onHandoffChange:()=>{renderHandoff();updateRestore();},onHandoffReceived:()=>h10.disconnect(),
     onRestore:()=>{records=storage.state.history;selected=null;session=null;phaseKey='';applySavedSettings();presetUI.render();planUI?.render();show(currentView==='settings'?'settings':'setup');updateRestore();buildDefaultFields();renderBackupControls();}
   });
   const journal=WorkoutStorage.createUndo({key:'bike-cardio.v1.recent-changes',notify:toast,
-    blocked:()=>!!storage.handoff.held()||storage.local.failed,
+    blocked:()=>storage.local.failed,
     read:target=>storage.state.history.find(r=>r.id===target.id)||null,
     apply:(target,value)=>{if(storage.state.active?.id===target.id)return false;const next=storage.state.history.filter(r=>r.id!==target.id);if(value)next.push(value);next.sort((a,b)=>b.startedAt-a.startedAt);const validated=storage.prepare({...storage.backup(),history:next}).history;return write(KEYS.history,validated,{atomic:true});},
     /* Edits go to History → Recent changes without a prompt. A deletion offers Undo in the toast for 6 seconds. */
@@ -338,12 +335,11 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     records=next;selected=null;showHistory();
   }
   $('deleteSession').addEventListener('click',deleteSelected);
-  function renderHandoff(){renderStorageStatus();WorkoutStorage.renderHandoff($('handoffTools'),storage.handoff,downloadJSON,toast);const held=!!storage.handoff.held();$('restoreSession').disabled=held;$('resumeSaved').disabled=held;$('endSaved').disabled=held;for(const id of ['resume','pause','end','skip','gate','gateConfirm','cancelSkip','confirmSkip'])$(id).disabled=held;}
   function storageWarning(message){storageOK=false;$('storageNotice').textContent=message;$('storageNotice').hidden=false;}
   function read(key,fallback){return storage.get(key,fallback);}
   function write(key,value,options){const result=storage.write(key,value,options);renderStorageStatus();return result;}
   function remove(key){return storage.write(key,null);}
-  function save(force=false){if(!session||storage.handoff.held()||session.status==='finished')return;const now=Date.now();if(force||now-lastSaved>=5000){const remote=force||now-lastCloudCheckpoint>=60000;write(KEYS.active,session,{remote});lastSaved=now;if(remote)lastCloudCheckpoint=now;if(force&&storage.remote.loadRemoteConfig()?.lastUploadedModifiedAt!==storage.state.updatedAt&&!storage.remote.readRemoteWork()?.pending)storage.remote.scheduleRemoteBackup();}}
+  function save(force=false){if(!session||session.status==='finished')return;const now=Date.now();if(force||now-lastSaved>=5000){const remote=force||now-lastCloudCheckpoint>=60000;write(KEYS.active,session,{remote});lastSaved=now;if(remote)lastCloudCheckpoint=now;if(force&&storage.remote.loadRemoteConfig()?.lastUploadedModifiedAt!==storage.state.updatedAt&&!storage.remote.readRemoteWork()?.pending)storage.remote.scheduleRemoteBackup();}}
   function toast(text,action){const el=$('toast');el.textContent=text;if(action){const button=document.createElement('button');button.type='button';button.className='toast-action';button.textContent=action.label;button.addEventListener('click',()=>{clearTimeout(toastTimer);el.hidden=true;action.run();});el.append(button);}el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,action?6000:4500);}
   function downloadJSON(payload,name){const raw=typeof payload==='string'?payload:JSON.stringify(payload,null,2),url=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function openStorageOptions(target){
@@ -354,9 +350,8 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     if(currentView!=='settings')return;
     const remote=storage.remote;
     WorkoutStorage.renderStorageSummary($('storage-summary'),WorkoutStorage.summaryInput({local:storage.local,remote,status:remoteStatus,busy:cloudBusy||storageController().panel.saving,
-      revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active,held:storage.handoff.held()}),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
-      backup:()=>remote.remoteBackup(),retry:()=>remote.remoteBackup(),review:()=>openStorageOptions('review'),resume:async()=>{await remote.remotePublishLocal();renderBackupControls();},
-      handoff:()=>{$('handoffTools').scrollIntoView({block:'nearest'});$('handoffTools').querySelector('button')?.focus();},error:error=>toast(error.message)});
+      revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active}),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
+      backup:()=>remote.remoteBackup(),retry:()=>remote.remoteBackup(),review:()=>openStorageOptions('review'),resume:async()=>{await remote.remotePublishLocal();renderBackupControls();},error:error=>toast(error.message)});
   }
   function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();downloadJSON(storage.backup(),`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(!WorkoutStorage.recordFileBackup('bike-cardio.v1'))toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
   function storageController(){
@@ -381,7 +376,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   function show(id){
     const changed=currentView!==id;currentView=id;appUpdates?.refresh();
     for(const name of ['setup','run','summary','history','settings'])$(name).hidden=name!==id;
-    updateShell();if(id==='settings') {renderBackupControls();renderHandoff();}if(changed){window.scrollTo(0,0);$('main').focus({preventScroll:true});}
+    updateShell();if(id==='settings') renderBackupControls();if(changed){window.scrollTo(0,0);$('main').focus({preventScroll:true});}
     if(id!=='run')document.body.dataset.kind='setup';else if(session)document.body.dataset.kind=C.phase(session)?.kind||'setup';
   }
   function navigate(id){
@@ -585,11 +580,11 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
       stepCheckId=p.id;box.dataset.answer=String(answer);
       $('stepCheckTitle').textContent=`${p.title}${p.hrRange?` · ${BikePlans.bandText(p.hrRange,p.hrMax)}`:''}: ${p.check.prompt}`;
       $('stepCheckOptions').replaceChildren(...p.check.options.map(option=>{const b=document.createElement('button');b.type='button';b.textContent=option;b.setAttribute('aria-pressed',String(option===answer));
-        b.addEventListener('click',()=>{if(!session||storage.handoff.held())return;const chosen=option===C.checkAnswer(session,p.id)?null:option;C.answerCheck(session,p.id,chosen);const rule=p.check.onFail;if(rule&&chosen!=null&&!p.check.pass.includes(chosen))say(`Noted. Later steps are ${-rule.shiftBpm} bpm lower.`);save(true);renderStepCheck();});return b;}));
+        b.addEventListener('click',()=>{if(!session)return;const chosen=option===C.checkAnswer(session,p.id)?null:option;C.answerCheck(session,p.id,chosen);const rule=p.check.onFail;if(rule&&chosen!=null&&!p.check.pass.includes(chosen))say(`Noted. Later steps are ${-rule.shiftBpm} bpm lower.`);save(true);renderStepCheck();});return b;}));
       $('stepCheckNote').textContent=answer!=null?`Saved: ${answer}. Tap it again to clear.`:'Answer at the end of the step. You can still answer during the next step.';
     }
   }
-  function logEffortInput(entry){if(!session||!effortLogK||storage.handoff.held())return;C.logEffort(session,effortLogK,entry);save(true);renderEffortLog();}
+  function logEffortInput(entry){if(!session||!effortLogK)return;C.logEffort(session,effortLogK,entry);save(true);renderEffortLog();}
   function handle(events){if(!session)return;if(session.status==='finished'){finish();return;}if(session.status==='paused'){H.breakSeries(session.hr);save(true);render();openPause();return;}
     const newPhase=events.some(e=>e.type==='phase');if(newPhase){$('gateConfirm').checked=false;phaseAnnounce();}
     for(const e of events){
@@ -604,7 +599,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   /* Resistance and incline buttons: only for what was filled in at setup. */
   function renderLoad(){const load=session.load||{};$('loadCard').hidden=load.resistance==null&&load.incline==null;
     for(const [name,Name]of [['resistance','Resistance'],['incline','Incline']]){const on=load[name]!=null,f=C.LOAD_FIELDS[name];$('loadRow'+Name).hidden=!on;if(!on)continue;
-      const locked=session.status!=='running'||storage.handoff.held();$(name+'Value').textContent=String(load[name]);$(name+'Down').disabled=locked||load[name]<=f.min;$(name+'Up').disabled=locked||load[name]>=f.max;}}
+      const locked=session.status!=='running';$(name+'Value').textContent=String(load[name]);$(name+'Down').disabled=locked||load[name]<=f.min;$(name+'Up').disabled=locked||load[name]>=f.max;}}
   function renderLoadSummary(r){const changes=r.load?.changes||[];$('loadSummary').hidden=!changes.length;
     $('loadList').replaceChildren(...changes.map(e=>{const li=document.createElement('li'),parts=[fmt(e.ms)];if(e.resistance!=null)parts.push('Resistance '+e.resistance);if(e.incline!=null)parts.push('Incline '+e.incline+'%');
       parts.push(e.averageHR!=null?'HR '+Math.round(e.averageHR)+' bpm':'No HR');li.textContent=parts.join(' · ')+(e.ms===0?' (start)':'');return li;}));}
@@ -628,7 +623,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     }
     renderEffortLog();renderStepCheck();$('elapsed').textContent=`Active ${fmt(session.activeMs)}`;const mainTotal=C.build(session.config).reduce((sum,x)=>sum+(x.kind==='main'?x.duration??0:0),0);$('mainElapsed').textContent=session.config.mode==='zone2'&&mainTotal?`Main ${fmt(session.mainMs)} / ${fmt(mainTotal)}`:'';const next=C.build(session.config)[session.index+1];$('next').textContent=next?`Next: ${next.title.toLowerCase()}`:'Next: save your session readings';
   }
-  function tick(){if(storage.handoff.held())return;if(session?.status==='running')handle(C.advance(session,Date.now(),{visible:!document.hidden}));else renderSensors();}
+  function tick(){if(session?.status==='running')handle(C.advance(session,Date.now(),{visible:!document.hidden}));else renderSensors();}
   function openPause(){if(!session||session.status!=='paused')return;release();cancelVoice();$('pauseTitle').textContent=session.hadInterruption&&session.pauseReason.startsWith('A phase')?'Review next phase':'Paused';$('pauseMessage').textContent=session.pauseReason;$('resume').textContent=session.pending?`Continue to ${C.build(session.config)[session.index+1]?.title.toLowerCase()||'summary'}`:'Resume';if(!$('pauseDialog').open)$('pauseDialog').showModal();}
   function finish(){if(!session||session.status!=='finished')return;clearInterval(interval);interval=null;release();cancelVoice();$('pauseDialog').close();$('skipDialog').close();const r=C.record(session);const existing=records.find(x=>x.id===r.id);if(!existing)records.unshift(r);const stored=write(KEYS.history,records);if(stored)remove(KEYS.active);selected=existing||r;session=null;phaseKey='';beep();say('Session finished. Stop any watch recording when you finish spinning.');showSummary(selected);updateRestore();renderBackupControls();storageController().maybeRemindBackup();planUI.render();}
   function showSummary(r){selected=r;show('summary');const t=C.config(r.config).targets;$('sensorZoneLabel').textContent=`Time at ${t.zoneMin}–${t.zoneMax}`;$('polarZoneLabel').textContent=`Watch time at ${t.zoneMin}–${t.zoneMax} · minutes`;$('comparisonLabel').textContent=`Watts near ${t.comparisonHR} bpm`;$('comparisonNote').textContent=r.config.mode==='external'?'Externally recorded workout. App plan targets are placeholders; progress differences are withheld. Imported readings keep their original source.':`Compare the same machine, context and targets. This ride used ${t.zoneMin}–${t.zoneMax} bpm and a comparison HR of ${t.comparisonHR}. Missing readings remain unknown.`;$('summaryTitle').textContent=r.outcome==='complete'?'Session finished':'Session ended early';$('summaryContext').textContent=`${dateLabel(r.startedAt)} · ${BikeHistorySchema.modeLabel(r.config.mode)} · ${bikeName(r.config)} · ${contextName(r.config)}`;$('summaryTime').textContent=fmt(r.activeMs);$('summaryWorkLabel').textContent=r.config.mode==='sprint'?'Full efforts':'Main block';$('summaryWork').textContent=r.config.mode!=='sprint'?(r.config.mode==='external'&&r.mainMs===0?'Not recorded':fmt(r.mainMs)):`${r.effortsCompleted} / ${r.config.n}`;$('summaryOutcome').textContent=r.outcome==='complete'?'Complete':'Partial';$('summaryCaution').hidden=!r.hadInterruption;renderLoadSummary(r);$('summaryCaution').textContent='This session was interrupted. Review timing against your watch before comparing it with other sessions. Unconfirmed time beyond a phase boundary was not counted.';$('sensorSummary').hidden=!(r.hr&&(r.hr.samples||r.hr.measuredMs||r.hr.averageHR!=null));
@@ -808,23 +803,23 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   $('clearPlan').addEventListener('click',()=>usePlan(null));
   $('effortResistance').addEventListener('input',()=>{const value=$('effortResistance').value;logEffortInput({resistance:value===''?null:Number(value)});});
   for(const input of document.querySelectorAll('input[name=cadenceFlag]'))input.addEventListener('change',()=>logEffortInput({cadenceFlag:input.value}));
-  $('pause').addEventListener('click',()=>{if(!session||storage.handoff.held())return;const events=C.pause(session,Date.now());handle(events);});
-  $('resume').addEventListener('click',async()=>{if(storage.handoff.held())return;await unlockAudio();$('pauseDialog').close();$('gateConfirm').checked=false;H.breakSeries(session?.hr);const events=C.resume(session,Date.now());handle(events);if(session){lock();if(!events.length)say(`Resume ${C.phase(session).title}.`);save(true);}});
+  $('pause').addEventListener('click',()=>{if(!session)return;const events=C.pause(session,Date.now());handle(events);});
+  $('resume').addEventListener('click',async()=>{await unlockAudio();$('pauseDialog').close();$('gateConfirm').checked=false;H.breakSeries(session?.hr);const events=C.resume(session,Date.now());handle(events);if(session){lock();if(!events.length)say(`Resume ${C.phase(session).title}.`);save(true);}});
   $('pauseDialog').addEventListener('cancel',e=>{e.preventDefault();});
-  $('end').addEventListener('click',()=>{if(session&&!storage.handoff.held()){C.end(session,Date.now());finish();}});
-  for(const name of ['resistance','incline'])for(const [suffix,steps]of [['Down',-1],['Up',1]])$(name+suffix).addEventListener('click',()=>{if(session&&!storage.handoff.held())handle(C.adjustLoad(session,Date.now(),name,steps));});
+  $('end').addEventListener('click',()=>{if(session){C.end(session,Date.now());finish();}});
+  for(const name of ['resistance','incline'])for(const [suffix,steps]of [['Down',-1],['Up',1]])$(name+suffix).addEventListener('click',()=>{if(session)handle(C.adjustLoad(session,Date.now(),name,steps));});
   $('bikeId').addEventListener('input',renderMachineNote);
-  $('gateConfirm').addEventListener('change',render);$('gate').addEventListener('click',()=>{if(!session||storage.handoff.held())return;const now=Date.now(),p=C.phase(session),live=H.fresh(h10.reading,now),confirmed=live?(p.gate==='cool'?h10.reading.bpm<p.gateBpm:h10.reading.bpm<=p.gateBpm):$('gateConfirm').checked;handle(C.gate(session,now,confirmed));});
-  $('skip').addEventListener('click',()=>{if(!session||storage.handoff.held()||session.status!=='running')return;handle(C.pause(session,Date.now(),'Choose whether to skip this phase.'));if(!session||session.status!=='paused'||session.pending)return;$('pauseDialog').close();$('skipTitle').textContent=`Skip ${C.phase(session).title.toLowerCase()}?`;$('skipDialog').showModal();});
-  function cancelSkip(){if(!session||storage.handoff.held())return;$('skipDialog').close();handle(C.resume(session,Date.now()));lock();save(true);}
+  $('gateConfirm').addEventListener('change',render);$('gate').addEventListener('click',()=>{if(!session)return;const now=Date.now(),p=C.phase(session),live=H.fresh(h10.reading,now),confirmed=live?(p.gate==='cool'?h10.reading.bpm<p.gateBpm:h10.reading.bpm<=p.gateBpm):$('gateConfirm').checked;handle(C.gate(session,now,confirmed));});
+  $('skip').addEventListener('click',()=>{if(!session||session.status!=='running')return;handle(C.pause(session,Date.now(),'Choose whether to skip this phase.'));if(!session||session.status!=='paused'||session.pending)return;$('pauseDialog').close();$('skipTitle').textContent=`Skip ${C.phase(session).title.toLowerCase()}?`;$('skipDialog').showModal();});
+  function cancelSkip(){if(!session)return;$('skipDialog').close();handle(C.resume(session,Date.now()));lock();save(true);}
   $('cancelSkip').addEventListener('click',cancelSkip);$('skipDialog').addEventListener('cancel',e=>{e.preventDefault();cancelSkip();});
-  $('confirmSkip').addEventListener('click',()=>{if(!session||storage.handoff.held())return;$('skipDialog').close();const events=C.resume(session,Date.now());if(session.status==='running')events.push(...C.skip(session,Date.now()));handle(events);lock();save(true);});
+  $('confirmSkip').addEventListener('click',()=>{if(!session)return;$('skipDialog').close();const events=C.resume(session,Date.now());if(session.status==='running')events.push(...C.skip(session,Date.now()));handle(events);lock();save(true);});
   $('mute').addEventListener('click',()=>{muted=!muted;$('mute').setAttribute('aria-pressed',String(muted));$('mute').setAttribute('aria-label',muted?'Unmute sound':'Mute sound');if(muted)cancelVoice();});
   $('testSound').addEventListener('click',async()=>{await unlockAudio();muted=false;beep();say('Sound check. Keep your cadence steady.');toast('Check your phone volume and sound settings if you heard no cue.');});
   document.querySelectorAll('input[name=mode],input[name=bike],#bikeId,#context,#startResistance,#startIncline,#cooldown,#efforts,#effortLength,#voice,#beeps,#targetSettings input').forEach(el=>el.addEventListener('change',renderPlan));
   $('resumeSaved').addEventListener('click',()=>$('restoreSession').click());
-  $('restoreSession').addEventListener('click',()=>{if(storage.handoff.held())return;session=C.restore(read(KEYS.active,null),Date.now());if(!session){toast('This saved session could not be recovered.');return;}phaseKey='';show('run');render();save(true);clearInterval(interval);interval=setInterval(tick,250);openPause();});
-  $('endSaved').addEventListener('click',()=>{if(storage.handoff.held())return;const saved=C.restore(read(KEYS.active,null),Date.now());if(!saved){remove(KEYS.active);updateRestore();return;}session=saved;C.end(session,Date.now());finish();});
+  $('restoreSession').addEventListener('click',()=>{session=C.restore(read(KEYS.active,null),Date.now());if(!session){toast('This saved session could not be recovered.');return;}phaseKey='';show('run');render();save(true);clearInterval(interval);interval=setInterval(tick,250);openPause();});
+  $('endSaved').addEventListener('click',()=>{const saved=C.restore(read(KEYS.active,null),Date.now());if(!saved){remove(KEYS.active);updateRestore();return;}session=saved;C.end(session,Date.now());finish();});
   $('applyCeiling').addEventListener('click',applyCeiling);
   $('logForm').addEventListener('submit',e=>e.preventDefault());$('plannedReadings').addEventListener('input',()=>saveMetrics());for(const id of fields)$(id).addEventListener('input',()=>saveMetrics());
   $('notesPreview').addEventListener('click',()=>WorkoutMarkdown.togglePreview($('notesPreview'),$('notes'),$('notes-preview'),{links:true}));
@@ -854,12 +849,12 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     else if(!event.key||event.key.startsWith('bike-cardio.'))renderStorageStatus();
   });
   document.addEventListener('visibilitychange',()=>{if(document.hidden)save(true);storage.local.flush();if(document.hidden)storage.remote.flushScheduled();else storage.remote.remoteStartupSync();});
-  document.addEventListener('visibilitychange',()=>{h10.visibilityChanged();H.breakSeries(session?.hr);power.visibilityChanged();PowerCore.breakSeries(session?.power);highSince=null;lastHighAt=null;if(!session||storage.handoff.held())return;if(document.hidden){handle(C.advance(session,Date.now(),{visible:false}));if(session&&session.config.mode==='sprint'&&session.status==='running'){C.pause(session,Date.now(),'Sprint cues need this app visible. Timing paused when you switched away.');save(true);}cancelVoice();release();}else{cancelVoice();tick();if(session?.status==='paused')openPause();else if(session){audio?.resume().catch(()=>{});lock();render();}}});
+  document.addEventListener('visibilitychange',()=>{h10.visibilityChanged();H.breakSeries(session?.hr);power.visibilityChanged();PowerCore.breakSeries(session?.power);highSince=null;lastHighAt=null;if(!session)return;if(document.hidden){handle(C.advance(session,Date.now(),{visible:false}));if(session&&session.config.mode==='sprint'&&session.status==='running'){C.pause(session,Date.now(),'Sprint cues need this app visible. Timing paused when you switched away.');save(true);}cancelVoice();release();}else{cancelVoice();tick();if(session?.status==='paused')openPause();else if(session){audio?.resume().catch(()=>{});lock();render();}}});
   window.addEventListener('pagehide',()=>{h10.disconnect();H.breakSeries(session?.hr);if(session){handle(C.advance(session,Date.now(),{visible:false}));save(true);}if(selected&&!$('summary').hidden)saveMetrics();});
   shell=WorkoutUI.createShell({name:'Bike Cardio',items:[{id:'setup',label:'Workout',icon:'workout'},{id:'history',label:'History',icon:'history'},{id:'settings',label:'Settings',icon:'settings'}],onNavigate:navigate});
   configureAppearance();WorkoutUI.attachSteppers($('setup'));WorkoutUI.attachSteppers($('effortLog'));buildDefaultFields();
   window.addEventListener('pagehide',()=>{save(true);storage.local.flush();});
-  records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderHandoff();renderSensors();storageController().mount($('storagePanel'));renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
+  records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderSensors();storageController().mount($('storagePanel'));renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
   appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state);},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
   appUpdates.refresh();updateShell();
 

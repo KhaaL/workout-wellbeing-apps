@@ -6,8 +6,8 @@ const path=require('node:path');
 const {webcrypto}=require('node:crypto');
 const {device:lift}=require('../../apps/liftlog/tests/remote-harness.cjs');
 const root=path.resolve(__dirname,'../..'),html=fs.readFileSync(path.join(root,'dist/bike-cardio/index.html'),'utf8');
-function bike(){
- const map=new Map(),ctx={console,URL,TextEncoder,TextDecoder,AbortController,Headers,Response,ReadableStream,Blob,crypto:webcrypto,navigator:{onLine:true},location:{protocol:'https:',hostname:'app.test'},localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)},setTimeout:()=>1,clearTimeout:()=>{}};
+function bike(map=new Map()){
+ const ctx={console,URL,TextEncoder,TextDecoder,AbortController,Headers,Response,ReadableStream,Blob,crypto:webcrypto,navigator:{onLine:true},location:{protocol:'https:',hostname:'app.test'},localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)},setTimeout:()=>1,clearTimeout:()=>{}};
  ctx.window=ctx;vm.createContext(ctx);
  for(const id of ['heart-rate-core','workout-core'])vm.runInContext(html.match(new RegExp(`<script id="${id}">([\\s\\S]*?)</script>`))[1],ctx);
  vm.runInContext('globalThis.C=WorkoutCore;globalThis.historyTools=BikeHistory;globalThis.api=BikeStorage.create({core:WorkoutCore,heart:HeartRateCore,confirm:(...args)=>confirm(...args),onRestore:()=>{},onRemoteStatus:()=>{},onRefresh:()=>{},toast:()=>{}});',Object.assign(ctx,{confirm:async()=>true}));
@@ -27,50 +27,35 @@ test('cached histories serialize once during repeated active saves; real edits a
  state.history.push({id:2000});local.save({changed:['history'],immediate:true});assert.equal(serializations,4000);assert.equal(JSON.parse(map.get('data')).history.length,2001);
  map.set('data',durable);state.active.ms++;assert.equal(local.save({changed:['active'],immediate:true}),false);assert.equal(map.get('data'),durable);
 });
-for(const app of ['bike-cardio','liftlog']){
- const setup=()=>{
-  if(app==='bike-cardio'){const d=bike();d.api.write('bike-cardio.active.v1',d.ctx.C.create({},Date.now(),'transfer-workout'));return {...d,h:d.api.handoff,active:()=>d.api.state.active,history:()=>d.api.state.history};}
-  const d=lift();d.api.state.activeWorkout=d.api.newWorkout(d.api.state.routines[0]);d.api.save({immediate:true});return {...d,map:d.storage,h:d.api.workoutHandoff,active:()=>d.api.state.activeWorkout,history:()=>d.api.state.workouts};
- };
- const receiver=()=>{const d=app==='bike-cardio'?bike():lift();return {...d,map:d.map||d.storage,h:app==='bike-cardio'?d.api.handoff:d.api.workoutHandoff,active:()=>app==='bike-cardio'?d.api.state.active:d.api.state.activeWorkout};};
- test(app+': file handoff pauses source, preserves recipient history, recovers and blocks duplicate/active receipt',async()=>{
-  const source=setup(),target=receiver(),payload=await source.h.offer();assert(payload);assert(source.h.held());assert.equal(app==='bike-cardio'?source.active().status:source.active().timer.running,app==='bike-cardio'?'paused':false);
-  assert.equal((payload.backup.history||payload.backup.workouts).length,0);assert.doesNotMatch(JSON.stringify(payload),/secretAccessKey|accessKeyId/);
-  const active=copy(source.active());active.id='finished-on-recipient';
-  if(app==='bike-cardio'){const s=target.ctx.C.create({},Date.now()-1000,active.id);target.ctx.C.end(s,Date.now());target.api.write('bike-cardio.history.v1',[target.ctx.C.record(s)]);}
-  else{active.finishedAt=active.startedAt+1000;active.timer=null;target.api.state.workouts=[active];target.api.state=target.api.prepareBackup(target.api.state);target.api.save({immediate:true});}
-  const before=JSON.stringify(app==='bike-cardio'?target.api.state.history:target.api.state.workouts);
-  assert.equal(await target.h.receive(copy(payload)),true);assert.equal(target.active().id,payload.workoutId);
-  assert.equal(JSON.stringify(app==='bike-cardio'?target.api.state.history:target.api.state.workouts),before);
-  assert(target.map.has(app==='bike-cardio'?'bike-cardio.v1.before-remote-restore':'liftlog.v1.before-remote-restore'));
-  await assert.rejects(target.h.receive(payload),/saved workout/);
-  if(app==='bike-cardio')target.api.write('bike-cardio.active.v1',null);else{target.api.state.activeWorkout=null;target.api.save({immediate:true});}
-  await assert.rejects(target.h.receive(payload),/already been received/);
-  await source.h.cancel();assert.equal(source.h.held(),null);assert.equal(app==='bike-cardio'?source.active().status:source.active().timer.running,app==='bike-cardio'?'paused':false);
- });
- test(app+': cancelled, raced, wrong-app and quota-failed receives preserve recipient data',async()=>{
-  const source=setup(),target=receiver(),payload=await source.h.offer(),before=JSON.stringify(target.api.state);
-  await assert.rejects(target.h.receive({...copy(payload),app:'other'}),/handoff file/);
-  if(app==='bike-cardio')target.ctx.confirm=async()=>false;else target.api.confirm=async()=>false;
-  assert.equal(await target.h.receive(payload),false);assert.equal(JSON.stringify(target.api.state),before);
-  const mutate=async()=>{if(app==='bike-cardio')target.api.state.settings.voice=false;else target.api.state.settings.defaultRest++;return true;};
-  if(app==='bike-cardio')target.ctx.confirm=mutate;else target.api.confirm=mutate;
-  await assert.rejects(target.h.receive(payload),/changed during review/);assert.equal(target.active(),null);
-  if(app==='bike-cardio')target.ctx.confirm=async()=>true;else target.api.confirm=async()=>true;
-  const stable=JSON.stringify(target.api.state);target.ctx.localStorage.setItem=(key,value)=>{if(key.endsWith('state.v1')||key==='liftlog.v1')throw Error('quota');target.map.set(key,String(value));};
-  await assert.rejects(target.h.receive(payload),/could not be saved/);assert.equal(JSON.stringify(target.api.state),stable);
- });
- test(app+': cloud handoff uses distinct app prefix, verifies read-back, retries and never exposes credentials',async()=>{
-  const source=setup(),target=receiver(),payload=await source.h.offer(),objects=new Map(),calls=[];
-  const cfg={endpoint:'https://storage.test',region:'test',bucket:'test',pathStyle:true,objectKey:app+'.json',accessKeyId:'fake',secretAccessKey:'synthetic',syncMode:'immutable'};
-  const attach=d=>{(app==='bike-cardio'?d.api.remote:d.api.remoteEngine).saveRemoteConfig(copy(cfg));d.ctx.fetch=async(url,options)=>{calls.push([url,options.method]);if(options.method==='GET')return objects.has(url)?new Response(objects.get(url)):new Response('<Error><Code>NoSuchKey</Code></Error>',{status:404});assert.equal(options.headers['if-none-match'],'*');if(objects.has(url))return new Response('',{status:412});objects.set(url,options.body);return new Response('');};};attach(source);attach(target);
-  assert.equal(await source.h.upload(payload),payload.id);assert.equal(await source.h.upload(payload),payload.id);assert.equal(objects.size,1);
-  assert(calls.every(([url])=>new URL(url).pathname.startsWith('/test/'+app+'.json.handoffs/')));
-  assert.equal(await target.h.receiveCode(payload.id),true);assert.equal(target.active().id,payload.workoutId);
-  const count=calls.length;await assert.rejects(target.h.receiveCode('../other'),/valid handoff code/);assert.equal(calls.length,count);
-  objects.set([...objects.keys()][0],'{}');await assert.rejects(source.h.upload(payload),/could not be verified/);
- });
-}
+/* Upgrade cleanup for the removed workout handoff: see local.js. */
+test('the retired handoff cleanup drops held state and the handoff pause, and keeps every other pause',()=>{
+ const ctx={TextEncoder,setTimeout:()=>1,clearTimeout:()=>{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(root,'packages/storage-engine/local.js'),'utf8'),ctx);
+ const store=map=>({getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)});
+ const clear=(map,ns='app.v1')=>ctx.WorkoutStorage.clearRetiredHandoff(ns,store(map));
+ for(const code of ['handoff','handoff-received','handoff-cancelled']){
+  const map=new Map([['app.v1.handoff-source','{"workoutId":"w"}'],['app.v1.handoff-receipts','["x"]'],['app.v1.remote-paused',JSON.stringify({reason:'r',code,at:1})],['app.v1.data','{}'],['other.v1.handoff-source','{}']]);
+  assert.equal(clear(map),true);assert.deepEqual([...map.keys()].sort(),['app.v1.data','other.v1.handoff-source'],code);
+ }
+ for(const raw of [JSON.stringify({code:'manual',at:1}),JSON.stringify({code:'conflict',at:1}),'{broken']){
+  const map=new Map([['app.v1.remote-paused',raw]]);assert.equal(clear(map),false);assert.equal(map.get('app.v1.remote-paused'),raw,'other pauses stay');
+ }
+ assert.equal(clear(new Map()),false);
+ assert.equal(ctx.WorkoutStorage.clearRetiredHandoff('app.v1',{getItem:()=>{throw Error('blocked');}}),false,'unavailable storage is left alone');
+ assert.throws(()=>ctx.WorkoutStorage.rejectRetiredHandoff({app:'liftlog',kind:'workout-handoff',version:1,backup:{}}),/Restore a full backup file instead/);
+ assert.doesNotThrow(()=>ctx.WorkoutStorage.rejectRetiredHandoff({app:'liftlog',kind:'full-backup',version:17}));
+});
+test('a device upgraded while holding a workout keeps the workout and resumes cloud backups',()=>{
+ const held=ns=>new Map([[ns+'.handoff-source','{"workoutId":"w"}'],[ns+'.handoff-receipts','[]'],[ns+'.remote-paused',JSON.stringify({reason:'Workout handoff in progress',code:'handoff',at:1})]]);
+ const first=bike();first.api.write('bike-cardio.active.v1',first.ctx.C.create({},Date.now(),'held-ride'));
+ const bikeMap=held('bike-cardio.v1');for(const [k,v] of first.map)bikeMap.set(k,v);
+ const b=bike(bikeMap);
+ assert.equal(b.api.state.active.id,'held-ride');assert.equal(b.api.remote.remoteSyncPaused(),false);
+ assert(![...bikeMap.keys()].some(k=>k.includes('handoff')));
+ const source=lift();source.api.state.activeWorkout=source.api.newWorkout(source.api.state.routines[0]);source.api.save({immediate:true});
+ const liftMap=held('liftlog.v1');for(const [k,v] of source.storage)liftMap.set(k,v);
+ const l=lift(liftMap);
+ assert.equal(l.api.state.activeWorkout.id,source.api.state.activeWorkout.id);assert.equal(l.api.remoteEngine.remoteSyncPaused(),false);assert(![...liftMap.keys()].some(k=>k.includes('handoff')));
+});
 test('Bike comparisons retain unknown readings and zero, withhold mismatched deltas and validate perceived effort',()=>{
  const d=bike(),a={id:'a',startedAt:1,config:d.ctx.C.config(),activeMs:60000,mainMs:30000,outcome:'complete',metrics:{averageWatts:'0'}},b={...copy(a),id:'b',startedAt:2,metrics:{averageWatts:'10',perceivedEffort:'7'}};
  const model=d.ctx.historyTools.compare(b,a);assert.equal(model.before.id,'a');assert.equal(model.rows[0].delta,10);assert.equal(model.rows[1].before,null);assert.equal(model.rows.at(-1).before,null);
@@ -89,12 +74,6 @@ test('an unchanged separate backup makes no new network requests or snapshot',as
  d.api.local.save({immediate:true});d.api.remote.saveRemoteConfig(cfg);let raw,calls=0;
  d.ctx.fetch=async(url,options)=>{calls++;if(options.method==='PUT'){raw=options.body;return new Response('');}return new Response(raw,{headers:{etag:'"1"'}});};
  await d.api.remote.remoteBackup();const count=calls;assert.equal(count,2);await d.api.remote.remoteBackup();assert.equal(calls,count);
-});
-test('unreadable source holds protect active work without hiding backup/recovery access',async()=>{
- const d=bike();d.api.write('bike-cardio.active.v1',d.ctx.C.create({},Date.now(),'hold'));
- d.map.set('bike-cardio.v1.handoff-source','{broken');assert.equal(d.api.handoff.held().invalid,true);
- await assert.rejects(d.api.handoff.offer(),/could not be read/);assert(d.api.backup().active);
- await d.api.handoff.cancel();assert.equal(d.api.handoff.held(),null);assert.equal(d.api.state.active.status,'paused');
 });
 test('Liftlog ranks History comparison partners by shared exercises',()=>{
  const d=lift(),block=(exerciseId,name)=>({exerciseId,name,unit:'kg',loadMode:'total',sets:[]});

@@ -35,7 +35,8 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     await page.locator('#overview-dlg [data-action="close-overview"]').first().click();
     assert.equal(await onScreen(), 'Seated Row', 'closing the overview shows the member that is not resting');
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ex-panel-top', 'focus lands on the exercise');
-    assert.equal(await page.locator('#timer-label').textContent(), 'Rest · Bench Press', 'the bench clock keeps counting in the bar');
+    assert.equal(await page.locator('#timer-label').textContent(), 'Bench Press set 2 in', 'the bench clock keeps counting in the bar, toward its next set');
+    assert.equal(await page.locator('#timer-time').getAttribute('aria-label'), 'Time until Bench Press set 2', 'the clock reads out the set it counts down to');
 
     /* 2. Both resting: the member on screen stays, whatever tab was visited. */
     await page.locator('#main .set-done-btn').first().click();
@@ -79,7 +80,7 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     /* 6. The bar names a resting partner with a button that switches to it; its own clock stays plain text. */
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     assert.equal(await onScreen(), 'Seated Row', 'a bench set hands over to the row');
-    assert.equal(await page.locator('#timer-label').textContent(), 'Rest · Bench Press');
+    assert.equal(await page.locator('#timer-label').textContent(), 'Bench Press set 3 in');
     await page.locator('#timer-label .ab-link').click();
     assert.equal(await onScreen(), 'Bench Press', 'tapping the partner name in the bar switches to it');
     assert.equal(await page.locator('#timer-label .ab-link').count(), 0, 'the exercise on screen is not a link');

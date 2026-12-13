@@ -885,36 +885,6 @@ async function remoteCheckProvider(){
     toolsChanged();return deepCopy(report);
   });
 }
-function handoffConfig(cfg,code){
-  if(typeof code!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(code))throw new Error('Enter a valid handoff code.');
-  return {...cfg,objectKey:(cfg.objectKey||REMOTE_OBJECT_KEY_DEFAULT)+'.handoffs/'+code+'.json'};
-}
-async function remoteUploadHandoff(payload){
-  const cfg=configured(),target=handoffConfig(cfg,payload.id),raw=JSON.stringify(payload);
-  enforceBackupLimits(payload.backup);
-  return toolsAction(cfg,async ctx=>{
-    archiveKeys.add(target.objectKey);
-    try{
-      const res=await s3Request(target,'PUT',raw,{headers:{'if-none-match':'*'}},ctx);
-      if(!res.ok&&res.status!==412)throw responseError(res,await res.text(),cfg,'upload handoff');
-      const check=await s3Request(target,'GET','',{},ctx);
-      if(!check.ok)throw responseError(check,await check.text(),cfg,'verify handoff');
-      if(await check.text()!==raw)throw new Error('Handoff could not be verified. Keep the source workout paused and retry.');
-      assertRemote(ctx);return payload.id;
-    }finally{archiveKeys.delete(target.objectKey);}
-  });
-}
-async function remoteReadHandoff(code){
-  const cfg=configured(),target=handoffConfig(cfg,code);
-  return toolsAction(cfg,async ctx=>{
-    const res=await s3Request(target,'GET','',{},ctx);
-    if(!res.ok)throw responseError(res,await res.text(),cfg,'read handoff');
-    const raw=await res.text();assertRemote(ctx);
-    let payload;try{payload=JSON.parse(raw);}catch(error){throw new Error('Handoff is not valid JSON.');}
-    if(payload.id!==code)throw new Error('Handoff code does not match the transferred file.');
-    return payload;
-  });
-}
 function snapshotPrefix(cfg){return (cfg.objectKey||REMOTE_OBJECT_KEY_DEFAULT)+'.snapshots/';}
 function snapshotConfig(cfg,key){
   if(typeof key!=='string'||!key.startsWith(snapshotPrefix(cfg))||key===snapshotPrefix(cfg))throw new Error('Snapshot is outside this app’s backup prefix.');
@@ -1027,7 +997,7 @@ async function remoteRestoreSnapshot(key,options={}){
     toolsChanged();return true;
   });
 }
-return {remoteUploadHandoff,remoteReadHandoff,syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
+return {syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
   /* A phone locks between sets; during a workout that is not leaving, so the
      wait between backups holds. pagehide still backs up at once. */
   if(remoteBackupTimer&&!(app.isActive?.()&&(readRemoteWork()?.nextAt||0)>Date.now()+REMOTE_BACKUP_DELAY)){clearTimeout(remoteBackupTimer);remoteBackupTimer=0;return autoRemoteBackup();}

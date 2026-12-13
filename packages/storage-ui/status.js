@@ -10,9 +10,6 @@ WorkoutStorage.pauseReasons = {
   conflict:()=>'Paused because this device and the cloud hold different data. Choose which copy to keep.',
   snapshot:()=>'Paused when you chose a cloud backup to restore.',
   provider:()=>'Paused by the storage provider check. Its results are under Troubleshooting.',
-  handoff:()=>'Paused when you prepared a workout handoff to another device.',
-  'handoff-received':()=>'Paused when this device received a workout from another device.',
-  'handoff-cancelled':()=>'Paused when you cancelled a workout handoff.',
   storage:()=>'Paused because this browser could not read or save the pause setting.'
 };
 WorkoutStorage.storageSummary = function(input){
@@ -22,7 +19,6 @@ WorkoutStorage.storageSummary = function(input){
   const state=(id,title,detail,action=base.action,actionLabel=base.actionLabel,tone=base.tone)=>({...base,id,title,detail,action,actionLabel,tone});
   if(input.failed||input.blocked)return state('attention','Needs attention','Changes may only be in memory. Keep this page open and download a backup.','download','Download full backup','danger');
   if(input.localPending)return state('saving','Saving on this device…','Keep this page open until saving finishes.',null,null);
-  if(input.held)return state('paused',term+' paused','A workout is held for transfer. Finish or cancel the handoff before resuming '+term.toLowerCase()+'.','handoff','Review handoff','warning');
   if(!input.configured)return state('local','Saved on this device','Cloud backup is not set up. Download a backup to keep a copy off this device.','configure','Set up cloud backup');
   if(input.status==='conflict')return state('attention','Needs attention','Local and cloud copies differ. Review them before choosing which copy to keep.','review','Review copies','warning');
   if(input.paused){
@@ -65,11 +61,11 @@ WorkoutStorage.applyCloudActions = function(buttons,mode,paused){
   }
 };
 /* The status card's input from the shared engine. Apps pass what only they
-   know: the remote status, busy flag, saved revision and a held workout. */
-WorkoutStorage.summaryInput = function({local,remote,status,busy,revision,fileAt,active,held}){
+   know: the remote status, busy flag and saved revision. */
+WorkoutStorage.summaryInput = function({local,remote,status,busy,revision,fileAt,active}){
   const cfg=remote.loadRemoteConfig();
   return {failed:local.failed,blocked:local.blocked,localPending:local.pending,configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),
-    held:!!held,online:navigator.onLine,status,errorCategory:remote.diagnosticsPayload().lastError?.category,busy:!!busy,pending:!!remote.readRemoteWork()?.pending,
+    online:navigator.onLine,status,errorCategory:remote.diagnosticsPayload().lastError?.category,busy:!!busy,pending:!!remote.readRemoteWork()?.pending,
     revision,cloudAt:cfg?.lastBackupAt,cloudRevision:cfg?.lastUploadedModifiedAt,fileAt,active:!!active,mode:remote.syncMode(cfg)};
 };
 /* When a full backup file was last downloaded on this device. Device-only:

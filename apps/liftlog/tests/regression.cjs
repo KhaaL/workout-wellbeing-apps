@@ -819,12 +819,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const log = () => t.toggleSet(t.currentExercise().sets.find(s => !s.completed).id);
       log();
       check(t.currentExercise().name === 'Row' && w.currentExerciseIndex === 0 && w.supersetSide === 1 &&
-        resting('Bench') && !clock('Row') && barLabel() === 'Rest · Bench',
+        resting('Bench') && !clock('Row') && /^Bench set \d+ (in|now)$/.test(barLabel()),
         'a set on the first member starts its own rest and hands over to the partner');
       check(t.isSettledRow(w, w.exercises[0], 0) === false, 'the waiting member is not treated as settled');
       log();
       check(t.currentExercise().name === 'Bench' && resting('Bench') && resting('Row') &&
-        barLabel() === 'Rest · Bench' && others().includes('Row'),
+        /^Bench set \d+ (in|now)$/.test(barLabel()) && /Row set \d+ \d+:\d\d/.test(others()),
         'each member rests on its own clock; returning shows its own rest, the partner\'s counts beside it');
       log(); log();
       check(t.currentExercise().name === 'Bench' && resting('Bench') && !resting('Row') && w.exercises[1].sets.every(s => s.completed),
@@ -857,20 +857,20 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.startRoutine('rt-ss');
       const w3 = t.state.activeWorkout;
       log(); log();
-      check(t.timer.running && t.timer.key === 'exercise:ex-a' && barLabel() === 'Rest · Bench' && others().includes('Row'),
+      check(t.timer.running && t.timer.key === 'exercise:ex-a' && /^Bench set \d+ (in|now)$/.test(barLabel()) && others().includes('Row'),
         'superset members rest on separate clocks, each named for its exercise');
       w3.currentExerciseIndex = 2; w3.supersetSide = 0; t.render();
-      check(t.timer.running && barLabel() === 'Rest · Bench',
+      check(t.timer.running && /^Bench set \d+ (in|now)$/.test(barLabel()),
         'an untouched exercise leaves the running rest on the bar, still named for its exercise');
       log();
-      check(t.currentExercise().name === 'Bench' && t.timer.key === 'exercise:ex-a' && barLabel() === 'Rest · Bench' &&
+      check(t.currentExercise().name === 'Bench' && t.timer.key === 'exercise:ex-a' && /^Bench set \d+ (in|now)$/.test(barLabel()) &&
         !others().includes('Plank') && others().includes('Row') && !resting('Plank'),
         'an exercise\'s last set starts no rest; going back shows the earlier rest, the partner\'s beside it');
       check(w3.restTimers.length === 1 && w3.restTimers.every(r => r.running) &&
         w3.restTimers.map(r => r.label).join() === 'Row',
         'every running rest is saved with the workout');
       w3.currentExerciseIndex = 0; w3.supersetSide = 1; t.render();
-      check(t.timer.running && barLabel() === 'Rest · Row' && others().includes('Bench'),
+      check(t.timer.running && /^Row set \d+ (in|now)$/.test(barLabel()) && others().includes('Bench'),
         'each superset member brings back its own rest');
       /* the pause's own repaint settles first, so only the tick can move the chip */
       t.pauseTimer();
@@ -1555,7 +1555,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await navigateUI(touch,'settings');
     assert.equal(await touch.locator('#main [aria-label="Keyboard shortcuts"], #main .diag').count(), 0,
       'Settings has no shortcut table and no system bar diagnostics');
-    assert.deepEqual(await touch.locator('.settings-disclosure:not(.is-nested)').evaluateAll(nodes => nodes.map(node => node.open)), [false,false,false,false,false],
+    assert.deepEqual(await touch.locator('.settings-disclosure:not(.is-nested)').evaluateAll(nodes => nodes.map(node => node.open)), [false,false,false,false],
       'secondary data controls are collapsed in mobile Settings');
     await touch.locator('[data-settings-section="transfer"] summary').click();
     assert.equal(await touch.locator('[data-settings-section="transfer"]').evaluate(node => node.open), true,

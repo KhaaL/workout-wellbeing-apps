@@ -73,7 +73,6 @@ function buildWorkoutExercise(item){
   return ex;
 }
 function beginWorkout(workout){
-  if(context.handoffBlocked())return;
   if(context.appUpdates&&!context.appUpdates.canStart()){context.toast('App update in progress — wait before starting a workout');return;}
   context.state.activeWorkout = workout;
   /* a suggestion menu opened on the Workout tab must not open on the workout card */
@@ -93,7 +92,6 @@ function beginWorkout(workout){
 /* startRoutine and startEmpty differ only in the workout they build and the
    wording of the "you already have one running" prompt. */
 function startSession(build, replaceBody, started){
-  if(context.handoffBlocked())return;
   const go = () => { beginWorkout(build()); context.toast(started); };
   if (!context.state.activeWorkout){ go(); return; }
   context.confirmDlg('Replace current workout?', replaceBody, 'Discard & start', true)
@@ -167,7 +165,6 @@ function newRoutineItem(exId){
     targetRir:null, weight:null };
 }
 function addExerciseToWorkout(exId){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout;
   if (!w || !exId) return;
   const def = context.exerciseById(exId);
@@ -275,7 +272,6 @@ function fillSetDefaults(ex, s){
   if (!s.unit) s.unit = ex.unit === 'time' ? 'time' : (ex.unit === 'bw' ? 'bw' : context.state.settings.unit);
 }
 function toggleWarmup(setId, focusId){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s) return;
   const on = !context.isWarmup(s);
@@ -339,7 +335,6 @@ function askEitherRemoval(w, ex, partner){
   });
 }
 function toggleSet(setId, checked){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(); if (!ex) return;
   const i = ex.sets.findIndex(x => x.id === setId);
   if (i === -1) return;
@@ -432,7 +427,6 @@ function switchSupersetMember(idx){
    the other inputs directly rather than calling render(), because a re-render
    here would take the focus with it as the user tabs to the next field. */
 function cascadeSetField(setId, field, value, elPrefix, unitSuffix){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(); if (!ex) return;
   const i = ex.sets.findIndex(x => x.id === setId);
   if (i === -1) return;
@@ -464,7 +458,6 @@ function cascadeWeight(setId, value){
 }
 /* The count belongs to its own row only; see cascadeSetField. */
 function setReps(setId, value){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s) return;
   const field = ex.unit === 'time' ? 'durationSeconds' : 'reps';
@@ -475,7 +468,6 @@ function setReps(setId, value){
 /* Numeric edits stay in the dialog draft until Save. Less frequent warm-up
    and delete actions share this editor. */
 function openSetEditor(setId){
-  if(context.workoutHandoff.held())return;
   const ex=currentExercise(),set=ex?.sets.find(s=>s.id===setId);if(!set)return;
   const number=ex.sets.indexOf(set)+1,opener=document.querySelector('[data-action="edit-set"][data-id="'+CSS.escape(setId)+'"]');
   const dialog=document.createElement('dialog');dialog.className='numeric-editor';dialog.setAttribute('aria-label','Edit set '+number);
@@ -515,7 +507,6 @@ function openSetEditor(setId){
 /* Takes back a first-side tap: the set is open again from its first side,
    and the rest that tap started goes back to a stopped, full rest. */
 function undoFirstSide(setId){
-  if(context.workoutHandoff.held())return;
   const ex=currentExercise(),set=ex?.sets.find(s=>s.id===setId);
   if(!set||set.completed||!set.firstSideAt)return;
   const side=set.firstSide;delete set.firstSideAt;delete set.firstSide;
@@ -538,7 +529,6 @@ function swapCandidates(w, ex){
 }
 function canSwap(ex){ return !!ex && !ex.sets.some(s => s.completed); }
 function swapExercise(idx, newId){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout, ex = w && w.exercises[idx], def = context.exerciseById(newId);
   if (!ex || !def || def.archived) return;
   if (!canSwap(ex)){ context.toast('Sets are already logged for ' + ex.name + '. Add the other exercise instead.'); return; }
@@ -562,7 +552,6 @@ function swapExercise(idx, newId){
    so the row under the sets holds Add set and the next exercise on one line.
    Each entry is listed only when it applies. */
 function openExerciseMenu(){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
   const items = [], button = (label, cls, run) => items.push({ label, cls, run });
   /* the library entry itself (name, setup notes, rest, how-to), edited in a sheet over the session */
@@ -579,7 +568,6 @@ function openExerciseMenu(){
   context.actionMenu(ex.name, document.querySelector('[data-action="exercise-menu"]'), items, 'More for ' + ex.name);
 }
 function openSwapDialog(){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
   const idx = w.exercises.indexOf(ex), opener = document.querySelector('[data-action="exercise-menu"]');
   const { related, other } = swapCandidates(w, ex);
@@ -607,7 +595,6 @@ function openSwapDialog(){
   document.body.append(dialog); dialog.showModal();
 }
 function deleteSet(setId){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout, ex = currentExercise();
   if (!w || !ex) return;
   const i = ex.sets.findIndex(s => s.id === setId);
@@ -687,7 +674,6 @@ function confirmExerciseRemoval(w, ex){
 }
 
 function addSet(){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(); if (!ex) return;
   const s = newSetFrom(ex, ex.sets[ex.sets.length - 1]);
   ex.sets.push(s);
@@ -720,7 +706,6 @@ function warmupPlan(ex){
   return plan;
 }
 function addWarmups(){
-  if(context.workoutHandoff.held())return;
   const ex = currentExercise(), plan = warmupPlan(ex);
   if (!plan.length){ context.toast('No warm-up sets to add for ' + (ex ? ex.name : 'this exercise')); return; }
   const first = ex.sets[0], bodyweight = ex.unit === 'bw';
@@ -741,7 +726,6 @@ function addWarmups(){
 /* `toOpen` is the move a finished exercise makes: on to the next one with
    work left (nextOpenBlock), rather than the next one in the list. */
 function advanceExercise(markSkipped, toOpen){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout; const ex = currentExercise();
   if (!w || !ex) return;
   if (markSkipped){ ex.skipped = true; context.announce(ex.name + ' skipped.'); }
@@ -774,7 +758,6 @@ function advanceExercise(markSkipped, toOpen){
    looking at is never one the session has written off. From the end-of-session
    state the index sits one past the last exercise, hence the clamp. */
 function goToPreviousExercise(){
-  if(context.workoutHandoff.held())return;
   const w = context.state.activeWorkout; if (!w) return;
   /* one block back in the session list: from the second member of a
      superset that is the first member, not the block before the superset */
@@ -876,7 +859,6 @@ function unpairSessionExercises(key){
   return true;
 }
 function finishWorkout(){
-  if(context.handoffBlocked())return;
   const w = context.state.activeWorkout; if (!w) return;
   const done = context.workoutSets(w);
   const commit = discard => {
@@ -935,7 +917,6 @@ function openWorkSets(w){
    drops the unlogged rows and the button sits beside every exercise title.
    A workout with nothing logged gets finishWorkout's own question instead. */
 function confirmFinishWorkout(){
-  if(context.handoffBlocked())return;
   const w = context.state.activeWorkout; if (!w) return;
   const open = openWorkSets(w);
   if (!open || context.workoutSets(w) === 0){ finishWorkout(); return; }
@@ -944,7 +925,6 @@ function confirmFinishWorkout(){
     .then(ok => { if (ok) finishWorkout(); });
 }
 function discardWorkout(){
-  if(context.handoffBlocked())return;
   /* The session goes to Recently deleted: the toast offers Undo, and Recent
      changes in History can restore it for 30 days. */
   context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
