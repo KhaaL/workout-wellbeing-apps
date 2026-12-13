@@ -367,7 +367,9 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 }
 .sets-head{ padding:0 0 var(--sp-1); }
 .sets-head span{ font-size:10.5px; font-weight:650; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
-.sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--accent); white-space:nowrap; }
+.sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--surface); white-space:nowrap; }
+/* Inverted: the accent fills the label and the text takes the card's colour. */
+.sets-head .sets-head-per{ background:var(--accent); border-radius:4px; padding:1px 5px; justify-self:start; }
 .set-row{ padding:var(--sp-2) 0; border-top:1px solid var(--border); }
 .set-row.is-current{ background:var(--accent-soft); margin:0 calc(-1 * var(--sp-3)); padding-left:var(--sp-3); padding-right:var(--sp-3); border-radius:var(--radius); border-top-color:transparent; }
 .set-row.is-done input{ color:var(--muted); }
@@ -5836,8 +5838,8 @@ function perImplement(ex, total){
   return load == null ? null : Math.round(load / n * 100) / 100;
 }
 /* The load column's head when the boxes hold one implement's weight. It is
-   the one place that says so, so it uses the accent colour where the other
-   heads are muted. Two implements are one per hand; more are "each". */
+   the one place that says so, so it is inverted (accent fill, card-coloured
+   text) where the other heads are muted. Two implements are one per hand; more are "each". */
 function implementHeadHTML(ex, wLabel){
   const n = implementCountOf(ex);
   return '<span class="sets-head-per">' + (n === 2 ? 'Per hand' : 'Each of ' + n) +
