@@ -1,5 +1,5 @@
 // Cross-app activity on one device: Liftlog and Check-in on the same origin under their production CSPs.
-// Liftlog shows a dismissible "Remember to check-in" line during a workout on a day with no check-in, and
+// Liftlog's sheet for a workout finished today says "No check-in today" and links to Check-in, and
 // Check-in shows workouts and rides from Liftlog and Bike Cardio as plain times in its symptom dialogs.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
@@ -22,23 +22,21 @@ const at=iso=>new Date(iso).getTime();
       await page.clock.install({time:new Date('2026-01-21T09:00:00+01:00')});await page.goto('https://site.test/'+app+'/');return page;
     };
 
-    // Liftlog: a workout on a day without a check-in shows the line; it never blocks the workout.
+    // Liftlog: the workout screen carries no reminder; the saved workout's sheet does, on a day without a check-in.
     const lift=await open('liftlog'),reminder=lift.locator('.checkin-reminder');
     await lift.locator('[data-action="start-empty"]').first().click();
-    assert.equal(await reminder.count(),1,'the reminder shows during the workout');
-    assert.equal(await reminder.getByRole('link').textContent(),'Remember to check-in');
-    assert.equal(await reminder.getByRole('link').getAttribute('href'),'/checkin/');
-    assert.equal(await lift.locator('[data-action="finish-workout"]').first().isEnabled(),true,'the workout stays usable');
-    // An empty session opens the add-exercise sheet first; the line waits beneath it.
+    // An empty session opens the add-exercise sheet first.
     if(await lift.locator('dialog[open]').count())await lift.keyboard.press('Escape');
-    await reminder.getByRole('button',{name:'Dismiss check-in reminder'}).click();
-    assert.equal(await reminder.count(),0,'× hides it');
-    await lift.reload();assert.equal(await lift.locator('.checkin-reminder').count(),0,'and it stays hidden for this workout');
-    await lift.evaluate(()=>localStorage.removeItem('liftlog.v1.checkin-reminder-dismissed'));await lift.reload();
-    assert.equal(await lift.locator('.checkin-reminder').count(),1);
-    console.log('PASS Liftlog: a dismissible "Remember to check-in" line during a workout, linking to /checkin/');
+    assert.equal(await reminder.count(),0,'no reminder on the workout screen');
+    await lift.locator('[data-action="finish-workout"]').first().click();
+    await lift.getByRole('button',{name:'Save anyway'}).click();
+    await reminder.waitFor();
+    assert.equal(await reminder.locator('xpath=ancestor::dialog').count(),1,'the line is in the saved workout\u2019s sheet');
+    assert.equal((await reminder.textContent()).trim(),'No check-in today. Open Check-in');
+    assert.equal(await reminder.getByRole('link').getAttribute('href'),'/checkin/');
+    console.log('PASS Liftlog: a finished workout\u2019s sheet says "No check-in today" and links to /checkin/');
 
-    // A check-in saved in Check-in clears the line while the workout runs.
+    // A check-in saved in Check-in clears the line.
     const check=await open('checkin');
     await check.locator('#scaleBox fieldset',{has:check.locator('legend',{hasText:'Mood'})}).locator('.score').nth(2).click();
     await lift.locator('.checkin-reminder').waitFor({state:'detached'});
@@ -47,7 +45,7 @@ const at=iso=>new Date(iso).getTime();
 
     // Check-in: workouts and rides as plain times next to symptoms.
     await check.evaluate(({y1810,y1900,t0730,t0800,d19})=>{
-      const lift=JSON.parse(localStorage.getItem('liftlog.v1'));lift.workouts=[{id:'w-yesterday',startedAt:y1810,finishedAt:y1900,routineName:'Push',exercises:[]}];
+      const lift=JSON.parse(localStorage.getItem('liftlog.v1'));lift.workouts=[{id:'w-yesterday',startedAt:y1810,finishedAt:y1900,routineName:'Push',exercises:[]},...lift.workouts.filter(w=>w.startedAt>y1900)];// keep the workout finished above, drop sample history
       localStorage.setItem('liftlog.v1',JSON.stringify(lift));
       localStorage.setItem('bike-cardio.state.v1',JSON.stringify({app:'bike-cardio',history:[{startedAt:d19,config:{mode:'sprint'}},{startedAt:t0730,endedAt:t0800,config:{mode:'zone2'}}]}));
     },{y1810:at('2026-01-20T18:10:00+01:00'),y1900:at('2026-01-20T19:00:00+01:00'),t0730:at('2026-01-21T07:30:00+01:00'),t0800:at('2026-01-21T08:00:00+01:00'),d19:at('2026-01-19T20:00:00+01:00')});

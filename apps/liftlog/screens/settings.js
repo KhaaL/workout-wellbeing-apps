@@ -12,7 +12,7 @@ const LiftlogSettings = (() => {
       const latest = entries[0];
       return '<div class="setting-block">' +
         '<h3>Bodyweight</h3>' +
-        '<p class="desc">Used with optional added load to calculate bodyweight-exercise volume and progression. Each workout uses the latest entry recorded on or before that date.</p>' +
+        '<p class="desc">Counts toward the volume and progression of bodyweight exercises. A workout uses the latest weight on or before its date.</p>' +
         (latest ? '<p class="hint">Latest: ' + fmtNum(convertWeight(latest.weight, latest.unit, unitLabel())) + ' ' + unitLabel() +
           ' · ' + fmtDate(latest.loggedAt) + '</p>' : '<p class="hint">No bodyweight recorded yet.</p>') +
         '<form data-form="bodyweight-add" class="form-row mt-3">' +
@@ -41,7 +41,7 @@ const LiftlogSettings = (() => {
       '</div>';
       return '<div class="setting-block">' +
         '<h3>Warm-up sets</h3>' +
-        '<p class="desc">What the warm-up button on the current exercise adds before the first working set. Each warm-up uses the working set’s reps and a share of its load, rounded to the load step. After the last warm-up, sets rest for the normal time.</p>' +
+        '<p class="desc">What the warm-up button adds before the first working set. Each warm-up uses the working set’s reps and a share of its load, rounded to the load step.</p>' +
         '<form data-form="warmup-save" id="warmup-form">' + steps.map(row).join('') +
           '<div class="form-actions">' +
             (steps.length < WARMUP_MAX_STEPS ? '<button type="button" class="btn btn-sm" data-action="warmup-step-add">' + IC.plus + '<span>Add warm-up</span></button>' : '') +
@@ -70,7 +70,7 @@ const LiftlogSettings = (() => {
       '<div id="storage-summary"></div>' +
       '<section class="panel" aria-label="Preferences">' +
         '<div class="setting-block">' +
-          '<h3>Weights</h3><p class="desc">Planned weights and the active workout are converted; logged history keeps the unit it was logged in.</p>' +
+          '<h3>Weights</h3><p class="desc">A new unit converts planned weights and the workout in progress. Logged history keeps its unit.</p>' +
           '<div class="radio-row" role="radiogroup" aria-label="Unit">' +
             ['kg','lb'].map(u =>
               '<label class="radio-pill"><input type="radio" name="unit" value="' + u + '" data-change="unit"' + (s.unit === u ? ' checked' : '') + '><span>' + u + '</span></label>').join('') +
@@ -86,8 +86,8 @@ const LiftlogSettings = (() => {
         '</div>' +
         bodyweightSettingsHTML() +
         '<div class="setting-block">' +
-          '<h3>Effort tracking</h3><p class="desc">Adds an optional column when logging sets: Rate of Perceived Exertion (1–10) ' +
-            'or Reps In Reserve (how many more you could have done). Choose one, or turn it off.</p>' +
+          '<h3>Effort tracking</h3><p class="desc">An extra column when logging sets: RPE, effort from 1 to 10, ' +
+            'or RIR, the reps you had left.</p>' +
           '<div class="radio-row" role="radiogroup" aria-label="Effort metric">' +
             [['none','None'], ['rpe','RPE'], ['rir','RIR']].map(([v,label]) =>
               '<label class="radio-pill"><input type="radio" name="effort-metric" value="' + v + '" data-change="effort-metric"' + (s.effortMetric === v ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +
@@ -101,24 +101,24 @@ const LiftlogSettings = (() => {
             'data-change="default-rest" value="' + s.defaultRest + '"></label>' +
           '</div>' +
           '<div class="switch-row">' +
-            '<label for="sw-autorest"><strong>Auto-start after each set</strong><br><span class="hint">Starts the rest above the moment a set is logged</span></label>' +
+            '<label for="sw-autorest"><strong>Auto-start after each set</strong><br><span class="hint">Starts the rest clock when you log a set</span></label>' +
             '<span class="switch"><input type="checkbox" id="sw-autorest" data-change="setting" data-field="autoRest"' + (s.autoRest ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
           '<div class="switch-row">' +
-            '<label for="sw-sound"><strong>Sound when rest ends</strong><br><span class="hint">A rising four-tone alarm; completion is always announced to screen readers</span></label>' +
+            '<label for="sw-sound"><strong>Sound when rest ends</strong><br><span class="hint">A short alarm. Screen readers announce the end either way.</span></label>' +
             '<span class="switch"><input type="checkbox" id="sw-sound" data-change="setting" data-field="sound"' + (s.sound ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
           '<div class="switch-row">' +
             '<label for="sw-vibrate"><strong>Vibrate when rest ends</strong><br><span class="hint">' +
-              (navigator.vibrate ? 'Alongside the sound, for when you are not looking at the screen'
-                                 : 'This browser cannot vibrate — iOS has no vibration API for web apps') + '</span></label>' +
+              (navigator.vibrate ? 'For when you are not looking at the screen'
+                                 : 'This browser cannot vibrate. iPhones do not let web apps vibrate.') + '</span></label>' +
             '<span class="switch"><input type="checkbox" id="sw-vibrate" data-change="setting" data-field="vibrate"' +
               (s.vibrate ? ' checked' : '') + (navigator.vibrate ? '' : ' disabled') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
-          '<h3>Unilateral exercises</h3><p class="desc">Exercises marked “Unilateral exercise” in Exercises log each set in two taps, one per side. ' +
-            'This side comes first in every set; the exercise’s name shows the side to do next.</p>' +
+          '<h3>Unilateral exercises</h3><p class="desc">A unilateral exercise logs each set in two taps, one per side. ' +
+            'This side comes first.</p>' +
           '<div class="radio-row" role="radiogroup" aria-label="Unilateral exercises start on">' +
             [['left','Left side first'], ['right','Right side first']].map(([v,label]) =>
               '<label class="radio-pill"><input type="radio" name="unilateral-start" value="' + v + '" data-change="unilateral-start"' + (s.unilateralStart === v ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +

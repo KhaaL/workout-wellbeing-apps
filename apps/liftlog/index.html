@@ -4,7 +4,7 @@
 <meta name="app-version" content="development">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="description" content="Liftlog — a quiet, local-first gym workout tracker. Log sets, time rests, review progress.">
+<meta name="description" content="A gym workout tracker: log sets, time rests and review progress.">
 <!-- First-paint bar colour; shared theme handling updates it to --surface. -->
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#fbfbf9">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
-<title>Liftlog — Gym Workout Tracker</title>
+<title>Liftlog · Gym workout tracker</title>
 <style>
 /* ============================================================
    TOKENS
@@ -304,6 +304,9 @@ kbd{
 /* The button fills the space between the arrows, so it is a target the width
    of the screen; its text does not, so on a wide screen the counter follows
    the name instead of drifting over to sit beside the forward arrow. */
+/* The position and the set count share a line when they fit; on a narrow
+   phone the count wraps under the position instead of cutting it short. */
+.strip-text{ flex:0 1 auto; min-width:0; display:flex; flex-wrap:wrap; align-items:baseline; column-gap:var(--sp-2); line-height:1.25; }
 .strip-pos{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .strip-pos .ex-of{ font-weight:700; font-variant-numeric:tabular-nums; }
 .strip-count{
@@ -335,9 +338,8 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .ex-links{ display:inline-flex; gap:var(--sp-3); align-items:center; }
 /* On the title row the links are icons: three 44px targets beside the name. */
 .workout-title-row{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
-.checkin-reminder{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-2); margin:var(--sp-3) 0 0; padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-4); border:1px solid var(--warning); border-radius:var(--radius); background:var(--warning-soft); color:var(--text); }
-.checkin-reminder a{ color:var(--text); font-weight:650; min-height:44px; display:flex; align-items:center; }
-.checkin-reminder button{ flex:none; width:44px; height:44px; border:0; background:none; color:var(--muted); font-size:22px; line-height:1; border-radius:var(--radius); }
+.checkin-reminder{ margin:var(--sp-3) 0 0; color:var(--muted); }
+.checkin-reminder a{ display:inline-flex; align-items:center; min-height:44px; font-weight:650; color:var(--accent); }
 .workout-title-row .ex-name{ flex:0 1 auto; min-width:0; }
 .workout-title-row .ex-links{ flex:none; }
 .ex-links.is-icons{ gap:2px; }
@@ -447,8 +449,6 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-summary .set-text.reps-over{ color:var(--success); }
 .set-row.is-compact .set-done-btn{ min-height:36px; }
 .sets-foot{ display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:center; margin-top:var(--sp-3); padding-top:var(--sp-3); border-top:1px solid var(--border); }
-.sets-foot .superset-switch{ flex:0 1 auto; min-width:0; max-width:11em; display:inline-flex; align-items:center; gap:6px; }
-.sets-foot .superset-switch .ss-name{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .sets-foot .next-up{ margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* history session editor */
@@ -543,9 +543,6 @@ button.ab-slot{ cursor:pointer; }
 .actionbar.is-done .ab-time{ color:var(--success); }
 .ab-row .btn{ white-space:nowrap; }
 .ab-icon{ flex:none; min-width:44px; padding-inline:10px; }
-.ab-row .ab-note{ margin-left:auto; }
-/* The note is open: the accent pair the primary buttons use, so it reads as on. */
-.ab-note.is-active{ background:var(--accent-strong); border-color:var(--accent-strong); color:var(--on-accent); }
 /* Reset only exists while the rest is stopped part-way, so the room it needs is
    only wanted then: below 420px the toggle gives up its label for it and keeps
    its icon, exactly as it does unconditionally below 360px. */
@@ -608,7 +605,13 @@ button.ab-slot{ cursor:pointer; }
 /* The tools below the list: a band on its own background, set apart by a gap
    instead of a heading. Discard has a band of its own. */
 .ov-tools{ background:var(--surface-2); margin-top:var(--sp-4); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
-.ov-tools-danger{ margin-bottom:var(--sp-4); }
+.ov-actions{ padding:0 var(--sp-4); margin-bottom:var(--sp-4); }
+.ov-action{ display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:52px; padding:0 var(--sp-1); border:0; border-bottom:1px solid var(--border);
+  background:none; font:inherit; font-size:var(--fs-sm); font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
+.ov-action:last-child{ border-bottom:0; }
+.ov-action.is-danger{ color:var(--danger-strong); }
+.ov-action-aside{ margin-left:auto; font-size:var(--fs-xs); font-weight:400; color:var(--muted); text-align:right; }
+@media (hover:hover){ .ov-action:hover{ background:var(--surface); } }
 .routine-tools, .hedit-tools{ border:1px solid var(--border); border-radius:var(--radius); }
 .btn-save .ic{ width:20px; height:20px; }
 .menu-hint{ margin:-4px 0 4px; text-align:center; }
@@ -1380,6 +1383,10 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 .numeric-editor button{min-height:48px}
 .btn.set-edit-btn{min-width:48px;min-height:48px;padding-inline:0;border:1px solid var(--border);border-radius:var(--radius);color:var(--muted)}
 .set-edit-btn .ic{width:18px;height:18px}
+/* The pencil shows on the set being worked on, and on any row that holds the
+   focus, so a keyboard still reaches every row's editor: four controls per
+   row in place of five. */
+.set-row:not(.is-current):not(:focus-within) .set-edit-btn{visibility:hidden}
 @media(hover:hover){.set-edit-btn:hover{color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}}
 .btn.set-done-btn,.strip-step,.strip-num{min-width:48px;min-height:48px}
 @media(max-width:700px),(pointer:coarse){
@@ -1491,9 +1498,6 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
     </button>
   </div>
   <div class="sheet-body" id="overview-dlg-body"></div>
-  <div class="dlg-actions">
-    <button type="button" class="btn btn-primary" data-action="close-overview">Back to workout</button>
-  </div>
 </dialog>
 
 <dialog id="detail-dlg" class="dlg-sheet" aria-labelledby="detail-title">
@@ -1556,7 +1560,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   </div>
 </dialog>
 
-<noscript><p class="noscript-note">Liftlog needs JavaScript to run. Please enable it — everything stays on this device.</p></noscript>
+<noscript><p class="noscript-note">Liftlog needs JavaScript to run. Turn it on in your browser settings.</p></noscript>
 
 <script>
 /* app-foundation:start */
@@ -1813,7 +1817,6 @@ const IC = {
   boxhalf:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M19.5 4.5v12a3 3 0 01-3 3h-12z" fill="currentColor" stroke="none"/></svg>',
   boxcheck:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.5 12.2l2.6 2.6 4.9-5.4"/></svg>',
   history:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 102.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8M12 7.5V12l3 2"/></svg>',
-  note:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14v11l-5 5H5z"/><path d="M14 20v-5h5M8.5 9h7M8.5 13h3"/></svg>',
   help:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 015.2.9c0 1.8-2.6 2.1-2.6 3.9"/><path d="M12 17.3h.01"/></svg>',
   grip:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   pen:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17zM13.5 6.5l3 3"/></svg>',
@@ -1851,6 +1854,18 @@ function normalizeCategory(value, name){
   const exact = EXERCISE_CATEGORIES.find(x => x.toLowerCase() === raw);
   return exact || 'Other';
 }
+/* A movement family is stored as an id ("horizontal_push") and shown as
+   words ("Horizontal push"). The form takes either; familyId() turns what was
+   typed back into an id, so "Horizontal push" and horizontal_push are one
+   family. */
+function familyLabel(family){
+  const t = String(family || '').replace(/_/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+function familyId(text){ return String(text || '').trim().toLowerCase().replace(/\s+/g, '_'); }
+/* The family in a lifter's words, for the warm-up line: "first row today". */
+const FAMILY_WORDS = { horizontal_push:'chest press', vertical_push:'overhead press', horizontal_pull:'row',
+  vertical_pull:'pull-down or pull-up', squat:'squat', hinge:'hinge', core:'core exercise' };
 function inferMovementFamily(name, category){
   const n = String(name || '').toLowerCase(), c = normalizeCategory(category, name);
   if (c === 'Push') return /shoulder|overhead|military/.test(n) ? 'vertical_push' : 'horizontal_push';
@@ -1900,7 +1915,7 @@ function supersetWarning(a, b){
 /* The library toggle: one value, so it saves with the rest of the exercise form. */
 function straightSetsSwitch(id, attrs, on){
   return '<div class="switch-row"><label for="' + id + '"><strong>Straight sets only</strong><br>' +
-    '<span class="hint">Heavy or technical lift that needs full rest — warn when paired in a superset</span></label>' +
+    '<span class="hint">For a heavy or technical lift that needs full rest. Pairing it in a superset gets a warning.</span></label>' +
     '<span class="switch"><input type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span></div>';
 }
 function unilateralSwitch(id, attrs, on){
@@ -3384,23 +3399,6 @@ function movementWarmth(w, ex){
   }
   return by ? { family, fresh:false, by } : { family, fresh:true };
 }
-/* The muscle group each fresh group starts on, for the overview's "First
-   press" chip: index → group. A group is fresh until any of its exercises logs
-   a working set; the chip sits on its first exercise in the current order that
-   is neither done nor skipped, so reordering moves it. The group is the
-   exercise's own (exerciseGroup); group none is never the first of anything. */
-function freshGroupStarts(w){
-  const starts = new Map(), worked = new Set(), seen = new Set();
-  for (const ex of w.exercises){
-    if ((ex.sets || []).some(s => s.completed && !isWarmup(s))) worked.add(exerciseGroup(ex));
-  }
-  w.exercises.forEach((ex, i) => {
-    const group = exerciseGroup(ex);
-    if (group === 'none' || worked.has(group) || seen.has(group) || ex.skipped || allSetsDone(ex)) return;
-    seen.add(group); starts.set(i, group);
-  });
-  return starts;
-}
 /* ---------- performed order and same-group conflicts ----------
    A workout's exercise list is the plan as rearranged; "Start now" jumps do not
    move rows, so the order trained is read from when sets were logged. */
@@ -4160,6 +4158,7 @@ function exercisesController(){
     get exerciseNameTaken(){return exerciseNameTaken;},
     get deepCopy(){return deepCopy;},
     get inferMovementFamily(){return inferMovementFamily;},
+    get familyId(){return familyId;},
     get linksBrokenBy(){return linksBrokenBy;},
     get normalizeCategory(){return normalizeCategory;},
     get normalizeGroup(){return normalizeGroup;},
@@ -4252,7 +4251,7 @@ function downloadBlob(blob, filename){
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 function readJSONFile(file, cb){
-  if (file.size > BACKUP_MAX_BYTES){ toast('File exceeds 8 MiB mobile import limit — existing data retained'); return; }
+  if (file.size > BACKUP_MAX_BYTES){ toast('The file is over 8 MiB, the import limit on a phone. Nothing was changed.'); return; }
   const reader = new FileReader();
   reader.onload = () => {
     let obj;
@@ -4337,12 +4336,12 @@ function applyFullBackup(obj, pauseCode = 'import'){
      history and default settings. Anything that names itself as another kind is
      turned away with the importer that does want it. */
   if (obj && (obj.kind === 'routines' || obj.kind === 'history')){
-    toast('That is a ' + obj.kind + ' file — import it under Transfer routines & history'); return;
+    toast('That is a ' + obj.kind + ' file. Import it under Transfer routines & history.'); return;
   }
   const expected = localRevisionKey();
   let candidate;
   try{ candidate = prepareBackup(obj); }
-  catch(e){ toast('Invalid backup — ' + e.message); return; }
+  catch(e){ toast('Invalid backup: ' + e.message); return; }
   // Freeze reconciliation before the confirmation opens, including old GETs.
   try { pauseRemoteSync('Local restore in progress', {code:pauseCode}); }
   catch(e){ toast(e.message); return false; }
@@ -4367,8 +4366,8 @@ function applyFullBackup(obj, pauseCode = 'import'){
       catch(e){ toast('Restore could not be saved. ' + e.message + ' Cloud sync paused.'); return false; }
     } else if (!commitSnapshot(candidate)){ toast('Restore could not be saved. Previous data retained; cloud sync paused.'); return false; }
     scheduleRemoteBackup();
-    setRemoteStatus('paused', 'Restored locally — cloud sync paused');
-    toast('Restored locally — cloud sync paused' + (setAside ? '. The workout in progress is in Recently deleted.' : ''),
+    setRemoteStatus('paused', 'Restored on this device. Cloud sync is paused.');
+    toast('Restored on this device. Cloud sync is paused.' + (setAside ? '. The workout in progress is in Recently deleted.' : ''),
       setAside ? {label:'Restore workout', run:() => { try { recentChanges.undo(setAside.id); toast('Workout restored.'); } catch (error){ toast(error.message); } }} : undefined);
     return true;
   }, loadRemoteConfig() || {}, false, true).catch(e => { toast(e.message); return false; });
@@ -4879,7 +4878,7 @@ function importRoutines(file){
     const review = plan.matches.filter(m => m.status === 'review');
     const flagged = importSupersetFlags(plan, m => m.target).length > 0;
     const choices = review.length || flagged ? await reviewRoutineImport(plan, review) : null;
-    if ((review.length || flagged) && !choices){ toast('Import cancelled — nothing was changed'); return; }
+    if ((review.length || flagged) && !choices){ toast('Import cancelled. Nothing was changed.'); return; }
     applyRoutineImport(plan, choices);
   });
 }
@@ -4959,7 +4958,7 @@ function importFixture(){
   const workouts = [{
     id:'wk-example-1', routineId:'rt-lower', routineName:'Lower body',
     startedAt:started, finishedAt:started + 42 * 60000,
-    notes:'Example session — safe to delete after importing.',
+    notes:'Example session. Delete it after importing.',
     currentExerciseIndex:2,
     exercises:[
       { exerciseId:'ex-squat', name:'Back Squat', category:'Legs', movementFamily:'squat', unit:'kg', loadMode:'total', equipmentKey:'olympic-bar',
@@ -5348,11 +5347,11 @@ async function clearWorkoutData(){
     'Clear workout data',true);
   if(!ok)return false;
   try{
-    if(state.activeWorkout||expected!==localRevisionKey())throw new Error('Local data changed during confirmation — clear cancelled');
-    pauseRemoteSync('Workout data cleared locally — review before updating cloud',{code:'clear'});
+    if(state.activeWorkout||expected!==localRevisionKey())throw new Error('Data on this device changed while you confirmed. Nothing was cleared.');
+    pauseRemoteSync('Workout data cleared on this device. Review it before updating the cloud copy.',{code:'clear'});
     return await coordinateRemote(async ctx=>{
       assertRemote(ctx);
-      if(state.activeWorkout||expected!==localRevisionKey())throw new Error('Local data changed during confirmation — clear cancelled');
+      if(state.activeWorkout||expected!==localRevisionKey())throw new Error('Data on this device changed while you confirmed. Nothing was cleared.');
       const candidate=WorkoutStorage.copy(state);
       candidate.workouts=[];
       candidate.exerciseLinks=[];
@@ -5361,10 +5360,10 @@ async function clearWorkoutData(){
         .filter(pref=>pref.loadCuesOff).map(pref=>({...pref,dismissedExposureKey:''}));
       candidate.settings.historyLinksDismissedKey='';
       candidate.settings.lastModifiedAt=Math.max(Date.now(),remoteSnapshotTime(state)+1);
-      if(!commitSnapshot(candidate))throw new Error('Workout data could not be cleared — previous data retained; cloud uploads paused');
+      if(!commitSnapshot(candidate))throw new Error('Workout data could not be cleared. Your data is unchanged and cloud uploads are paused.');
       scheduleRemoteBackup();
-      setRemoteStatus('paused','Workout data cleared locally — cloud uploads paused');
-      toast('Workout data cleared locally — recovery copy saved; cloud uploads paused');
+      setRemoteStatus('paused','Workout data cleared on this device. Cloud uploads are paused.');
+      toast('Workout data cleared on this device. A recovery copy is saved and cloud uploads are paused.');
       return true;
     },loadRemoteConfig()||{},false,true);
   }catch(error){toast(error.message);return false;}
@@ -5731,22 +5730,23 @@ function loadCueActionsHTML(cue, name){
 /* On a phone the workout's Finish sits in the shell's title row, top right;
    wider screens hide that row and keep it beside the exercise name. Rebuilt
    only when it changes, so a render never takes focus from it. */
-const SHELL_FINISH = '<button type="button" class="btn btn-primary btn-sm" data-action="finish-workout" aria-label="Finish workout">' + IC.flag + '<span>Finish</span></button>';
+/* Finish is an outline button while planned sets remain, so it does not
+   compete with Done, and turns primary once every exercise is done or skipped. */
+const shellFinish = ready => '<button type="button" class="btn' + (ready ? ' btn-primary' : '') + ' btn-sm" data-action="finish-workout" aria-label="Finish workout">' + IC.flag + '<span>Finish</span></button>';
+function workoutReadyToFinish(w){ return !!w && w.exercises.length > 0 && !w.exercises.some(hasWorkLeft); }
 function syncShellActions(){
   const slot = appShell && appShell.actions; if (!slot) return;
-  const want = state.activeWorkout && ui.view === 'today' ? SHELL_FINISH : '';
+  const want = state.activeWorkout && ui.view === 'today' ? shellFinish(workoutReadyToFinish(state.activeWorkout)) : '';
   if (slot.dataset.html !== want){ slot.innerHTML = want; slot.dataset.html = want; }
 }
-/* Check-in reminder: during a workout on a day with no check-in, one line links
-   to Check-in. It reads Check-in's saved data on this device through
-   WorkoutActivity, never blocks the workout, and × hides it for this workout. */
-const CHECKIN_REMINDER_KEY = 'liftlog.v1.checkin-reminder-dismissed';
+/* Check-in reminder: the sheet of a workout finished today, which opens after
+   every Finish, holds one line linking to Check-in while today has no
+   check-in. It reads Check-in's saved data on this device through
+   WorkoutActivity. A banner on every exercise used to push the sets down. */
 function htmlCheckinReminder(w){
-  let dismissed = '';
-  try { dismissed = localStorage.getItem(CHECKIN_REMINDER_KEY) || ''; } catch {}
-  if (dismissed === w.id || WorkoutActivity.hasCheckin(Date.now())) return '';
-  return '<p class="checkin-reminder" role="status"><a href="/checkin/">Remember to check-in</a>' +
-    '<button type="button" data-action="dismiss-checkin-reminder" data-id="' + esc(w.id) + '" aria-label="Dismiss check-in reminder">×</button></p>';
+  const day = at => WorkoutActivity.checkinDay(at, '04:00'), now = Date.now();
+  if (!w.finishedAt || day(w.finishedAt) !== day(now) || WorkoutActivity.hasCheckin(now)) return '';
+  return '<p class="checkin-reminder small">No check-in today. <a href="/checkin/">Open Check-in</a></p>';
 }
 function htmlActiveWorkout(w){
   const ex = currentExercise();
@@ -5763,10 +5763,10 @@ function htmlActiveWorkout(w){
           (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + htmlExerciseLinks(ex) + '</div>' : '') +
         '</div>' +
         '<div class="workout-head-actions">' +
-          '<button type="button" class="btn btn-primary" data-action="finish-workout">' + IC.flag +
+          '<button type="button" class="btn' + (workoutReadyToFinish(w) ? ' btn-primary' : '') + '" data-action="finish-workout">' + IC.flag +
             '<span>Finish<span class="narrow-hide"> workout</span></span></button>' +
         '</div>' +
-      '</div>' + htmlCheckinReminder(w) +
+      '</div>' +
     '</div>';
 
   if (ex){
@@ -5811,7 +5811,7 @@ function htmlSessionStrip(w){
   const cur = w.exercises[idx];
   const mins = sessionEstimate(w);
 
-  const where = cur ? '<span class="ex-of">' + (idx+1) + '/' + total + '</span>'
+  const where = cur ? '<span class="ex-of">Exercise ' + (idx+1) + ' of ' + total + '</span>'
     : total ? '<strong>Session complete</strong>'
     : '<span class="muted">No exercises yet</span>';
 
@@ -5837,10 +5837,10 @@ function htmlSessionStrip(w){
         IC.chevL + '</button>' +
       '<button type="button" id="overview-toggle-btn" class="strip-num overview-toggle" ' +
         'data-action="toggle-overview" aria-haspopup="dialog" aria-expanded="' + ui.overviewOpen + '" ' +
-        'aria-controls="overview-dlg" aria-label="Session overview — ' + doneSets + ' of ' + planned + ' sets done">' +
-        '<span class="strip-pos">' + where + '</span>' +
-        '<span class="strip-count">' + doneSets + '/' + planned +
-          (mins != null ? ' · ~' + mins + 'm' : '') + '</span>' +
+        'aria-controls="overview-dlg" aria-label="Session overview, ' + doneSets + ' of ' + planned + ' sets done">' +
+        '<span class="strip-text"><span class="strip-pos">' + where + '</span>' +
+        '<span class="strip-count">' + doneSets + ' of ' + planned + ' sets' +
+          (mins != null ? ' · ~' + mins + ' min' : '') + '</span></span>' +
         IC.chev + '</button>' +
       '<button type="button" class="strip-step' + (last ? ' is-last' : '') + '" id="btn-next-ex" ' +
         'data-action="next-exercise"' + (atEnd ? ' disabled' : '') +
@@ -5860,11 +5860,12 @@ function htmlSessionStrip(w){
 function noteIsOpen(w){ return ui.notesOpen === null ? !!(w.notes || '').trim() : ui.notesOpen; }
 function htmlSessionNote(w){
   const open = noteIsOpen(w);
-  /* closed: the note icon in the timer bar is the way in */
+  /* closed: "Session note…" in the overview is the way in */
   if (!open) return '';
-  return '<div class="pad divider-top">' +
-    '<label class="field"><span class="cap">Session notes</span>' +
-    '<textarea id="wnotes" data-bind="wnotes" rows="4" placeholder="Optional — how did it feel? Supports **bold**, _italic_, # headings, - lists, [links](url)">' + esc(w.notes || '') + '</textarea></label></div>';
+  return '<div class="pad divider-top session-note">' +
+    '<label class="field"><span class="cap">Session note</span>' +
+    '<textarea id="wnotes" data-bind="wnotes" rows="4" placeholder="How did it feel? Supports **bold**, _italic_, # headings, - lists, [links](url)">' + esc(w.notes || '') + '</textarea></label>' +
+    '<div class="form-actions"><button type="button" class="btn" id="session-note-btn" data-action="toggle-session-note">Done</button></div></div>';
 }
 
 /* The bests worth quoting for one movement, as [label, value] pairs: here
@@ -6189,7 +6190,7 @@ function htmlCurrentExercise(w, ex){
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
-       press. */
+       press. The pencil shows on the current row and on a row with the focus. */
     setsHTML += doneButtonHTML(ex, s, n);
     setsHTML += '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + esc(s.id) + '" ' +
       'aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button>';
@@ -6206,10 +6207,11 @@ function htmlCurrentExercise(w, ex){
     (cue ? loadCueHTML(cue, ex) : '') +
     warmupButtonHTML(ex) +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
+    /* A superset partner has no button here: the rest bar's other clock is
+       one, and it switches to that member. */
     '<div class="sets-foot">' +
-      '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>set</span></button>' +
-      '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More actions for ' + esc(ex.name) + '">More…</button>' +
-      htmlSupersetSwitches(w, ex, run) +
+      '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
+      '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="Swap, skip or edit ' + esc(ex.name) + '">Swap, skip…</button>' +
       (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
         'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
         (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
@@ -6240,31 +6242,18 @@ function warmupButtonHTML(ex){
   if (!plan.length) return '';
   const what = plan.map(p => fmtNum(p.load) + (p.reps ? ' × ' + p.reps : '')).join(', ');
   /* whether this movement has worked yet in the session, the main reason to warm up */
-  const warmth = movementWarmth(state.activeWorkout, ex), family = warmth && warmth.family.replace(/_/g, ' ');
-  const said = !warmth ? '' : warmth.fresh ? '. First ' + family + ' in this workout' : '. ' + family + ' already worked by ' + warmth.by;
+  const warmth = movementWarmth(state.activeWorkout, ex);
+  const family = warmth && (FAMILY_WORDS[warmth.family] || familyLabel(warmth.family).toLowerCase());
+  const first = warmth && warmth.fresh ? 'first ' + family + ' today' : '';
+  const said = !warmth ? '' : warmth.fresh ? '. ' + first : '. Already warm from ' + warmth.by;
   /* the group line above already says what was just worked */
   const quiet = orderConflict(state.activeWorkout, ex);
   return '<div class="warmup-add">' +
-    (warmth && !warmth.fresh && !quiet ? '<span class="warmup-note" aria-hidden="true">' + esc(family) + ' worked: ' + esc(warmth.by) + '</span>' : '') +
+    (warmth && !warmth.fresh && !quiet ? '<span class="warmup-note" aria-hidden="true">Already warm from ' + esc(warmth.by) + '</span>' : '') +
     '<button type="button" class="btn btn-sm btn-quiet" data-action="add-warmups" ' +
     'aria-label="Add ' + plural(plan.length, 'warm-up set') + ' to ' + esc(ex.name) + ': ' + esc(what) + esc(said) + '">' +
-    IC.plus + '<span>' + plural(plan.length, 'warm-up set') + (warmth && warmth.fresh ? ' · first ' + esc(family) : '') + '</span></button></div>';
+    IC.plus + '<span>' + plural(plan.length, 'warm-up set') + (first ? ' · ' + esc(first) : '') + '</span></button></div>';
 }
-/* Which superset this is and how to switch to its partner: a button per
-   partner on the Add set row, a link icon and the name cut short to fit.
-   Logging a set switches on its own; the button is for doing things out of
-   order. Its spoken label and tooltip keep the full name and the partner's
-   sets done. */
-function htmlSupersetSwitches(w, ex, run){
-  if (run.length < 2) return '';
-  return run.filter(i => w.exercises[i] !== ex).map(i => {
-    const o = w.exercises[i];
-    const done = o.sets.filter(sx => sx.completed).length, said = 'Superset: switch to ' + o.name + ', ' + done + ' of ' + o.sets.length + ' sets done';
-    return '<button type="button" class="btn superset-switch" id="ss-switch-' + i + '" data-action="superset-switch" data-idx="' + i + '" ' +
-      'aria-label="' + esc(said) + '" title="' + esc(said) + '">' + IC.link + '<span class="ss-name">' + esc(o.name) + '</span></button>';
-  }).join('');
-}
-
 /* What is inside the session-overview sheet: every exercise in the workout, in
    order, each as the same row — a grip, its name and state, and the same
    controls in the same places. Finished and skipped exercises used to be a
@@ -6282,7 +6271,6 @@ function htmlSupersetSwitches(w, ex, run){
 function overviewSheetHTML(w){
   const last = w.exercises.length - 1;
   const nowIdx = currentMemberIndex(w);
-  const fresh = freshGroupStarts(w);
   let html = '';
 
   w.exercises.forEach((ex, i) => {
@@ -6300,8 +6288,6 @@ function overviewSheetHTML(w){
     const chip = isNow ? '<span class="status-chip current">Now</span>'
       : ex.skipped ? '<span class="status-chip skip">Skipped</span>'
       : allSetsDone(ex) ? '<span class="status-chip ok">' + icon('check','ic-xs') + ' Done</span>' : '';
-    const warmChip = fresh.has(i) ? '<span class="status-chip warm" title="First ' + esc(fresh.get(i)) +
-      ' exercise in this workout: warm up first">First ' + esc(fresh.get(i)) + '</span> ' : '';
     const above = plannedConflict(w.exercises, i);
     /* A row not started yet is its name alone: the plan's set count was
        repeated on every row and is on the exercise itself. */
@@ -6326,7 +6312,7 @@ function overviewSheetHTML(w){
       (isNow ? '<span class="item-name">'
         : '<button type="button" class="item-name ov-open" id="ov-jump-' + i + '" data-action="overview-jump" data-idx="' + i + '" ' +
           'aria-label="' + (settled ? 'Reopen ' : 'Start ') + esc(ex.name) + ' now">') +
-        '<span class="ov-title">' + (chip ? chip + ' ' : '') + warmChip + (marker ? marker + ' ' : '') + esc(ex.name) +
+        '<span class="ov-title">' + (chip ? chip + ' ' : '') + (marker ? marker + ' ' : '') + esc(ex.name) +
           (joined && i < partnerIndex ? '<span class="sr-only">' + (pairKey === 'supersetOf' ? ' in a superset with ' : ' or ') +
             esc(w.exercises[partnerIndex].name) + '</span>' : '') + '</span>' +
         (meta ? '<span class="ov-meta">' + meta + '</span>' : '') +
@@ -6336,20 +6322,31 @@ function overviewSheetHTML(w){
 
   /* The tools that change the session sit in their own band below the list,
      on a different background, so they never read as more exercises. Each is
-     the same row: what it does, one line on when to use it, one button.
-     Superset comes first, then Add exercise, then how the session counts. */
-  html += '<div class="ov-tools">' +
-    htmlSessionSuperset(w) + htmlAddExerciseTool() + progressionToolHTML(w, 'live') +
-  '</div>' +
-  /* Discard lives here rather than beside "Finish workout": they had the same
-     size and adjacency, and a mis-tap costs the whole session. Its own band
-     keeps it apart from the tools above, as Settings keeps its destructive
-     actions apart. */
-  '<div class="ov-tools ov-tools-danger">' +
-    toolRowHTML('Discard this workout', 'Deletes this session and every set logged in it.',
-      '<button type="button" class="btn btn-sm btn-danger" data-action="discard-workout" aria-label="Discard this workout">' + IC.trash + '<span>Discard…</span></button>') +
+     one full-width row whose label says what it does; a tool that cannot run
+     is left out. Discard comes last, in red, and asks first: it is kept out
+     of the header, away from Finish, because a mis-tap costs the session. */
+  html += '<div class="ov-tools ov-actions">' +
+    htmlSessionSuperset(w) + htmlAddExerciseTool() + sessionNoteActionHTML(w) + progressionActionHTML(w) +
+    '<button type="button" class="ov-action is-danger" data-action="discard-workout" aria-label="Discard this workout">Discard workout…</button>' +
   '</div>';
   return html;
+}
+/* One row of the overview's action band: the label, and a short aside. */
+function ovActionHTML(label, attrs, aside){
+  return '<button type="button" class="ov-action" ' + attrs + '>' + esc(label) +
+    (aside ? '<span class="ov-action-aside">' + esc(aside) + '</span>' : '') + '</button>';
+}
+/* The session note opens below the exercise; this row is the way in. */
+function sessionNoteActionHTML(w){
+  return ovActionHTML((w.notes || '').trim() ? 'Session note…' : 'Add session note…', 'data-action="open-session-note"');
+}
+/* Leave every exercise out of progression for a session that does not show
+   your level, or count them all again. History's editor has the same choice
+   as a tool row (progressionToolHTML). */
+function progressionActionHTML(w){
+  const all = w.exercises.length && w.exercises.every(ex => ex.excludeFromProgression);
+  return all ? ovActionHTML('Count all in progression again', 'data-action="include-all" data-scope="live"')
+    : w.exercises.length ? ovActionHTML('Exclude from progression…', 'data-action="exclude-all" data-scope="live" aria-label="Exclude all exercises from progression"', 'sleep, illness, injury') : '';
 }
 /* A short list of actions in a dialog, as the exercise's More… menu is.
    Each item runs after the dialog closes; Cancel returns focus to the opener.
@@ -6384,11 +6381,8 @@ function htmlSessionSuperset(w){
   if (w.exercises.length < 2) return '';
   const can = pairCandidates('session').length > 0;
   const has = w.exercises.some(ex => ex.supersetOf);
-  return toolRowHTML('Superset', can || has ? 'Alternate two exercises set by set, for this workout only.'
-                                             : 'A superset needs two exercises with sets still to do.',
-    '<button type="button" class="btn btn-sm" id="session-superset-open" data-action="pair-open" ' +
-      'data-scope="session" data-kind="supersetOf"' + (can || has ? '' : ' disabled') + '>' +
-      IC.plus + '<span>Superset…</span></button>');
+  if (!can && !has) return '';
+  return ovActionHTML('Superset…', 'id="session-superset-open" data-action="pair-open" data-scope="session" data-kind="supersetOf"', 'this workout only');
 }
 /* Where the session is, in the sheet's own words — the strip behind it is
    covered while the sheet is open. */
@@ -6409,7 +6403,6 @@ function overviewSubtitle(w){
    is logged from its own row's done column (`toggleSet()`); moving through the
    session is the strip's pager. */
 function htmlActionBar(){
-  const w = state.activeWorkout, hasNote = !!(w && (w.notes || '').trim()), noteOpen = !!w && noteIsOpen(w);
   return '<div class="actionbar" id="timer-panel" aria-label="Rest timer">' +
     '<div class="ab-drain" aria-hidden="true"><i id="timer-fill"></i></div>' +
     '<div class="ab-rows">' +
@@ -6424,9 +6417,6 @@ function htmlActionBar(){
         '<button type="button" class="btn ab-icon" id="timer-reset" data-action="timer-reset" ' +
           'aria-label="Reset rest timer" title="Reset rest timer"' + (canResetTimer() ? '' : ' hidden') + '>' + IC.reset + '</button>' +
         '<button type="button" class="btn ab-icon" data-action="timer-add30" aria-label="Add 30 seconds to rest">+0:30</button>' +
-        '<button type="button" id="session-note-btn" class="btn ab-icon ab-note' + (noteOpen ? ' is-active' : '') + '" data-action="toggle-session-note" ' +
-          'aria-pressed="' + noteOpen + '" aria-label="' + (noteOpen ? 'Close session note' : hasNote ? 'Open session note' : 'Add session note') + '" ' +
-          'title="' + (noteOpen ? 'Save and close the session note' : 'Session note') + '">' + IC.note + '</button>' +
       '</div>' +
     '</div>' +
   '</div>';
@@ -6437,12 +6427,8 @@ function htmlActionBar(){
    timer needed to be. The picker opens in a dialog, as Superset… does, so the
    band holds buttons only. */
 function htmlAddExerciseTool(){
-  if (!state.activeWorkout || !state.exercises.some(e => !e.archived)) return '';
-  const left = !!addExerciseOptions();
-  return toolRowHTML('Add exercise', left ? 'From your exercise library, added at the end of this session.'
-                                         : 'Every exercise in your library is already in this session.',
-    '<button type="button" class="btn btn-sm" id="session-add-open" data-action="add-exercise-open"' + (left ? '' : ' disabled') + '>' +
-      IC.plus + '<span>Add exercise…</span></button>');
+  if (!state.activeWorkout || !addExerciseOptions()) return '';
+  return ovActionHTML('Add exercise…', 'id="session-add-open" data-action="add-exercise-open"', 'at the end');
 }
 /* What is already in the session is dropped from the list rather than
    offered and then refused. */
@@ -6612,7 +6598,7 @@ function routineItemTarget(it, e){
 /* Pairs keep the routine editor's bracket, so an either-of or a superset looks
    the same wherever the routine is drawn. */
 function routineDetailHTML(r){
-  if (!r.items.length) return '<div class="detail-section"><p class="muted small">No exercises yet — edit the routine to add some.</p></div>';
+  if (!r.items.length) return '<div class="detail-section"><p class="muted small">No exercises yet. Edit the routine to add some.</p></div>';
   /* Guidance first: it is the part of the sheet that changes what you load
      next time, and it exists only when a target has actually been met. */
   const cues = loadCueTableHTML(r);
@@ -6632,7 +6618,7 @@ function routineDetailHTML(r){
           (gi === 0 && group.length > 1 ? '<span class="sr-only">' + (pairStyle === 'superset' ? ', in a superset with ' : ', or ') +
             esc(partner ? partner.name : 'its alternative') + '</span>' : '') + '</p>' +
         '<p class="detail-item-target">' + esc(routineItemTarget(it, e)) + '</p>' +
-        (last ? '<p class="detail-item-last">Last · ' + esc(relDays(last.date)) + ' — ' +
+        (last ? '<p class="detail-item-last">Last · ' + esc(relDays(last.date)) + ': ' +
           last.sets.slice(0,4).map(s => setSummary(s, e)).join(', ') + (last.sets.length > 4 ? ', …' : '') + '</p>' : '') +
       '</div>';
     });
@@ -6659,7 +6645,7 @@ function recentSessions(exId, limit){
 }
 function exerciseDetailHTML(e){
   const facts = [['Measured', e.unit === 'bw' ? 'bodyweight + ' + exerciseLoadLabel(e) : exerciseLoadLabel(e)],
-    ['Movement', e.movementFamily.replace(/_/g,' ')],
+    ['Movement', familyLabel(e.movementFamily)],
     ['Muscle group', exerciseGroup(e) + (normalizeGroup(e.group) ? ' (set by hand)' : ' (from movement)')]];
   if (e.equipmentKey) facts.push(['Equipment', e.equipmentKey]);
   if (e.straightSetsOnly) facts.push(['Straight sets only', 'Yes: warns when paired in a superset']);
@@ -6737,7 +6723,7 @@ function viewRoutines(){
         '<span class="list-main">' +
           '<span class="list-name">' + esc(r.name) + (day && day.overdue ? ' <span class="tag tag-warn">Overdue</span>' : '') + '</span>' +
           '<span class="list-meta is-line" id="' + esc(detailRowId('routine', r.id) + '-meta') + '">' + (day ? esc(day.overdue ? day.when : day.label) + ' · ' : '') +
-            routineSummary(r.items) + ' — ' + esc(names) + '</span>' +
+            routineSummary(r.items) + ' · ' + esc(names) + '</span>' +
         '</span>' + IC.chev +
       '</button>' +
       (r.id === topId ? '<span class="list-actions">' +
@@ -6929,7 +6915,7 @@ function htmlRoutineEditor(){
       '</div>';
 
   if (!d.items.length){
-    html += '<p class="muted small empty-line">No exercises yet — add the first one below.</p>';
+    html += '<p class="muted small empty-line">No exercises yet.</p>';
   }
   const flagged = flaggedSupersets(d);
   d.items.forEach((it, i) => {
@@ -7109,7 +7095,7 @@ function historyLinksPanel(){
     return '<div class="history-link-row">' +
       '<div><div class="history-link-name">' + esc(x.name) + '</div>' +
         '<div class="history-link-meta">' + esc(exerciseLoadLabel(x)) + (x.equipmentKey ? ' · ' + esc(x.equipmentKey) : '') +
-          (x.movementFamily ? ' · ' + esc(x.movementFamily.replace(/_/g,' ')) : '') + ' · ' +
+          (x.movementFamily ? ' · ' + esc(familyLabel(x.movementFamily)) : '') + ' · ' +
           plural(x.sessions, 'session') + ' · ' + plural(x.sets, 'completed set') + '<br>' +
           fmtDate(x.first) + ' → ' + fmtDate(x.last) + ' · ' + esc(status) + '</div>' +
         (suggestion ? '<div class="history-link-suggestion">Exact compatible match: ' + esc(suggestion.name) + '</div>' : '') +
@@ -7255,7 +7241,7 @@ function htmlWorkoutDetail(w){
     '<span>' + fmtDuration(workoutDuration(w)) + '</span>' +
     '<span>' + plural(workoutSets(visibleHistoryWorkout(w)), 'set') + '</span>' +
     '<span><b>' + fmtNum(workoutVolume(visibleHistoryWorkout(w))) + '</b> ' + unitLabel() + '</span></p>' +
-    (w.notes ? '<div class="small mt-3 md-note">' + WorkoutMarkdown.render(w.notes, {links:true}) + '</div>' : '') + '</div>' +
+    (w.notes ? '<div class="small mt-3 md-note">' + WorkoutMarkdown.render(w.notes, {links:true}) + '</div>' : '') + htmlCheckinReminder(w) + '</div>' +
     '<div class="detail-section">';
   let shown = 0;
   /* in the order trained, which a "Start now" jump does not write into the list */
@@ -7387,7 +7373,7 @@ function weekBarsSVG(weeks, ariaLabel, tip){
     const h = Math.round(w.val/max * (H-26));
     const x = Math.round(i*bw + bw*0.18), y = H - 18 - h;
     const last = i === weeks.length - 1;
-    bars += '<rect x="' + x + '" y="' + (w.val ? y : H-19) + '" width="' + Math.round(bw*0.64) + '" height="' + (w.val ? h : 1) + '" rx="2" fill="' + (last ? 'var(--accent)' : 'var(--border-strong)') + '"><title>' + esc(w.label) + ' — ' + tip(w.val) + '</title></rect>';
+    bars += '<rect x="' + x + '" y="' + (w.val ? y : H-19) + '" width="' + Math.round(bw*0.64) + '" height="' + (w.val ? h : 1) + '" rx="2" fill="' + (last ? 'var(--accent)' : 'var(--border-strong)') + '"><title>' + esc(w.label) + ': ' + tip(w.val) + '</title></rect>';
     if (i % 2 === 0) bars += '<text x="' + Math.round(i*bw + bw/2) + '" y="' + (H-4) + '" text-anchor="middle" font-size="9.5" fill="var(--muted)">' + esc(w.label) + '</text>';
   });
   return '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(ariaLabel) + '">' + bars + '</svg>';
@@ -7761,7 +7747,7 @@ function progressModes(){
     '<button type="button" data-action="trend-mode" data-mode="' + mode + '" ' +
     'aria-pressed="' + (ui.trendMode === mode) + '">' + label + '</button>';
   return '<div class="progress-modes" role="group" aria-label="Progress view">' +
-    tab('exercise','Exercise') + tab('muscle','Movement family') + '</div>';
+    tab('exercise','Exercise') + tab('muscle','Muscle group') + '</div>';
 }
 function trendPanel(){
   const candidates = trendCandidates();
@@ -7935,17 +7921,17 @@ function musclePanel(){
         '</span></li>').join('') + '</ul>'
     : '<p class="muted small">Nothing logged for this group yet.</p>';
 
-  return '<section class="panel chart-panel mt-4" aria-label="Movement family progress">' +
+  return '<section class="panel chart-panel mt-4" aria-label="Muscle group progress">' +
     '<div class="chart-head">' +
       '<h2 class="panel-title">Progress</h2>' +
       progressModes() +
-      '<label class="field trend-picker"><span class="cap">Movement family</span>' +
+      '<label class="field trend-picker"><span class="cap">Muscle group</span>' +
       '<select data-change="trend-muscle">' +
       groups.map(g => '<option value="' + esc(g) + '"' + (g === group ? ' selected' : '') + '>' +
         esc(g) + '</option>').join('') +
       '</select></label>' +
     '</div>' +
-    '<p class="muted xs mb-2">Working sets per week — one unit that counts the same ' +
+    '<p class="muted xs mb-2">Working sets per week, which count the same ' +
       'on a machine, a barbell and an outdoor bar</p>' +
     weekBarsSVG(weeks, 'Bar chart of weekly working sets for ' + group + ' over the last eight weeks',
                 v => plural(v, 'set')) +
@@ -7963,12 +7949,24 @@ function musclePanel(){
 }
 
 /* ---------- EXERCISES ---------- */
+/* A row's second line, in plain words: the category, what sets it apart
+   (straight sets, one side at a time, a measure other than total load), how
+   many routines use it and when it was last done. Unit, movement family and
+   muscle group are in its sheet. */
+function exerciseRowMeta(e, usedBy, last){
+  const measure = e.unit === 'bw' ? 'bodyweight' : e.unit === 'time' ? 'timed'
+    : e.loadMode === 'per_hand' ? 'per hand' : e.loadMode === 'machine_stack' ? 'machine stack' : '';
+  return [e.category, e.straightSetsOnly ? 'straight sets only' : '', e.unilateral ? 'one side at a time' : '', measure,
+    usedBy ? plural(usedBy, 'routine') : '', last ? 'last done ' + relDays(last.date) : ''].filter(Boolean).join(' · ');
+}
 function viewExercises(){
   const active = state.exercises.filter(e => !e.archived), archived = state.exercises.filter(e => e.archived);
   const head = '<div class="view-head"><div><h1>Exercises</h1>' +
-    '<p class="view-sub">' + plural(active.length, 'active movement') + (archived.length ? ' · ' + archived.length + ' archived' : '') + '</p></div>' +
+    '<p class="view-sub">' + plural(active.length, 'exercise') + (archived.length ? ' · ' + archived.length + ' archived' : '') + '</p></div>' +
     '<button type="button" class="btn" data-action="ex-form-toggle">' + IC.plus + '<span>New exercise</span></button></div>';
-  let html = '<p class="hint mb-3">Archived exercises are hidden in History and add-exercise menus. Unarchive them here to show them again.</p><div class="form-row mb-4"><label class="field flex-2"><span class="cap">Search</span>' +
+  /* What archiving does is said only once there is an archived exercise. */
+  let html = (archived.length ? '<p class="hint mb-3">Archived exercises are hidden in History and add-exercise menus. Unarchive them here to show them again.</p>' : '') +
+    '<div class="form-row mb-4"><label class="field flex-2"><span class="cap">Search</span>' +
     '<input type="search" id="ex-search" data-bind="exfilter" value="' + esc(ui.exerciseFilter) + '" ' +
     'placeholder="Name, category or movement" autocomplete="off"></label>' +
     (archived.length ? '<button type="button" class="btn" id="ex-archived-toggle" data-action="ex-archived-toggle" aria-pressed="' + ui.showArchivedExercises + '">' +
@@ -7981,7 +7979,7 @@ function viewExercises(){
     return head + html;
   }
   const q = ui.exerciseFilter.trim().toLowerCase();
-  const matches = e => !q || [e.name,e.category,e.movementFamily,e.equipmentKey].some(v => String(v || '').toLowerCase().includes(q));
+  const matches = e => !q || [e.name,e.category,e.movementFamily,familyLabel(e.movementFamily),e.equipmentKey].some(v => String(v || '').toLowerCase().includes(q));
   const shown = (ui.showArchivedExercises ? state.exercises : active).filter(matches).sort(compareExerciseNames);
   html += '<ul class="list" id="ex-list">';
   shown.forEach(e => {
@@ -7994,13 +7992,7 @@ function viewExercises(){
       '<button type="button" class="list-open" ' + detailRowAttrs('exercise', e.id, e.name + (e.archived ? ' (archived)' : ''),
         detailRowId('exercise', e.id) + '-meta') + '><span class="list-main">' +
       '<span class="list-name">' + esc(e.name) + (e.archived ? ' <span class="tag tag-plain">Archived</span>' : '') + '</span>' +
-      '<span class="list-meta" id="' + esc(detailRowId('exercise', e.id) + '-meta') + '"><span class="tag tag-plain">' + esc(e.category) + '</span> ' +
-        (e.straightSetsOnly ? '<span class="tag tag-plain">Straight sets only</span> ' : '') +
-        (e.unilateral ? '<span class="tag tag-plain">Unilateral</span> ' : '') +
-        esc(e.unit === 'bw' ? 'bodyweight + ' + exerciseLoadLabel(e) : exerciseLoadLabel(e)) + ' · ' + esc(e.movementFamily.replace(/_/g,' ')) +
-        ' · ' + (exerciseGroup(e) === 'none' ? 'no group' : esc(exerciseGroup(e)) + ' group') +
-        (e.equipmentKey ? ' · ' + esc(e.equipmentKey) : '') + (usedBy ? ' · in ' + plural(usedBy, 'routine') : '') +
-        (last ? ' · last ' + relDays(last.date) : '') + '</span>' +
+      '<span class="list-meta" id="' + esc(detailRowId('exercise', e.id) + '-meta') + '">' + esc(exerciseRowMeta(e, usedBy, last)) + '</span>' +
       (e.notes ? '<span class="list-meta quote">“' + esc(e.notes) + '”</span>' : '') + '</span>' + IC.chev + '</button>' +
       /* Archive is in the exercise's sheet. An archived row keeps Unarchive on
          the row, because restoring is why the archived list is opened. */
@@ -8015,7 +8007,7 @@ function categoryOptions(selected){
   return EXERCISE_CATEGORIES.map(c => '<option value="' + c + '"' + (c === normalizeCategory(selected) ? ' selected' : '') + '>' + c + '</option>').join('');
 }
 function movementFamilyDatalist(id){
-  const values = Array.from(new Set(MOVEMENT_FAMILIES.concat(state.exercises.map(e => e.movementFamily).filter(Boolean))));
+  const values = Array.from(new Set(MOVEMENT_FAMILIES.concat(state.exercises.map(e => e.movementFamily).filter(Boolean)).map(familyLabel)));
   return '<datalist id="' + id + '">' + values.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist>';
 }
 function loadModeOptions(selected){
@@ -8046,14 +8038,14 @@ function exerciseFieldsHTML(bind, v, ids){
   const text = (n, f, value, extra) => '<input type="text" ' + bind({ form:n, field:f }) + ' value="' + esc(value || '') + '"' + (extra || '') + '>';
   return '<div class="ex-fields">' +
     field('Name', text('exname', 'name', v.name, ' required' + (ids.isNew ? ' placeholder="e.g. Incline Press"' : ''))) +
-    field('Category', '<select ' + bind({ form:'excat', field:'category' }) + '>' + categoryOptions(v.category) + '</select>', 'Push, Pull, Legs, Hinge, Core or Cardio.') +
+    field('Category', '<select ' + bind({ form:'excat', field:'category' }) + '>' + categoryOptions(v.category) + '</select>') +
     field('Measurement', '<select ' + bind({ form:'exunit', field:'unit' }) + '>' + exerciseUnitOptions(v.unit) + '</select>') +
-    field('Movement family', text('exfamily', 'movementFamily', v.movementFamily, ' list="' + ids.families + '"' + (ids.isNew ? ' placeholder="horizontal_push"' : '')) + movementFamilyDatalist(ids.families),
+    field('Movement family', text('exfamily', 'movementFamily', familyLabel(v.movementFamily), ' list="' + ids.families + '"' + (ids.isNew ? ' placeholder="Horizontal push"' : '')) + movementFamilyDatalist(ids.families),
       'Groups training volume across related movements. Load progress stays separate.') +
-    field('Muscle group', '<select ' + bind({ form:'exgroup', field:'group' }) + '>' + groupOptions(v.group, v.movementFamily) + '</select>',
-      'Starting a set within 3:00 of another in its group gets a warning and a wait. <code>none</code> never does (rehab, arm work).') +
+    field('Muscle group', '<select ' + bind({ form:'exgroup', field:'group' }) + '>' + groupOptions(v.group, familyId(v.movementFamily)) + '</select>',
+      'Starting a set within 3:00 of another in its group gets a warning and a wait. Choose none for exercises that never wait (rehab, arm work).') +
     field('Load convention', '<select ' + bind({ form:'exloadmode', field:'loadMode' }) + '>' + loadModeOptions(v.loadMode) + '</select>') +
-    field('Equipment key (optional)', text('exequipment', 'equipmentKey', v.equipmentKey, ' placeholder="gym-a-leg-press"'), 'Same key means the same implement or machine.') +
+    field('Machine name (optional)', text('exequipment', 'equipmentKey', v.equipmentKey, ' placeholder="Leg press, gym A"'), 'Loads compare only between exercises with the same machine name.') +
     restField(bind({ form:'exrest', field:'restSeconds' }), v.restSeconds) +
     straightSetsSwitch(ids.straight, bind({ form:'exstraight', field:'straightSetsOnly' }), v.straightSetsOnly === true) +
     unilateralSwitch(ids.unilateral, bind({ form:'exunilateral', field:'unilateral' }), v.unilateral === true) +
@@ -8250,8 +8242,12 @@ const actions = {
   'toggle-session-note'(){
     const w = state.activeWorkout; if (!w) return;
     if (noteIsOpen(w)){
-      ui.notesOpen = false; flushSave(); ui.focus = 'session-note-btn'; render(); announce('Session note saved');
+      ui.notesOpen = false; flushSave(); ui.focus = 'overview-toggle-btn'; render(); announce('Session note saved');
     } else { ui.notesOpen = true; ui.focus = 'wnotes'; render(); }
+  },
+  'open-session-note'(){
+    if (!state.activeWorkout) return;
+    ui.overviewOpen = false; ui.notesOpen = true; ui.focus = 'wnotes'; render();
   },
   'last-toggle'(){ const ex = currentExercise(); if (!ex) return; ui.lastOpenFor = ui.lastOpenFor === ex.exerciseId ? null : ex.exerciseId; render(); },
 
@@ -8270,10 +8266,6 @@ const actions = {
     render();
   },
   'cue-dismiss'(d){ ui.cueMenuId = null; dismissLoadCue(d.id); },
-  'dismiss-checkin-reminder'(d){
-    try { localStorage.setItem(CHECKIN_REMINDER_KEY, d.id); } catch {}
-    render();
-  },
   'cue-off'(d){ ui.cueMenuId = null; setLoadCuesOff(d.id, true); },
   'cue-on'(d){ setLoadCuesOff(d.id, false); },
   'cue-undismiss'(d){
@@ -8959,12 +8951,12 @@ const changeHandlers = {
     const w = editingWorkout(); if (!w) return;
     const field = t.dataset.field;                 /* startedAt | finishedAt */
     const ts = new Date(t.value).getTime();
-    if (isNaN(ts)){ toast('Invalid date — change discarded'); t.value = toLocalInput(w[field]); return; }
+    if (isNaN(ts)){ toast('Invalid date. The change was not saved.'); t.value = toLocalInput(w[field]); return; }
     w[field] = ts;
     const adjusted = w.finishedAt != null && w.finishedAt < w.startedAt;
     if (adjusted) w.finishedAt = w.startedAt;
     render();
-    toast(adjusted ? 'Time updated — the end cannot be before the start' :
+    toast(adjusted ? 'Time updated. The end moved to the start time, since it cannot come first.' :
       (field === 'startedAt' ? 'Start time updated' : 'End time updated'));
   },
   'set-weight'(t){ cascadeWeight(t.dataset.id, normalizeSetNumber(t.dataset.field, inputLoad(t))); },
@@ -9186,7 +9178,7 @@ function init(){
   window.addEventListener('storage',event=>{
     // Another app on this site saved or forgot the shared connection.
     if(event.key===WorkoutStorage.SHARED_CONNECTION_KEY){storagePanel.reload();render();}
-    // A check-in saved in Check-in clears the reminder during a workout.
+    // A check-in saved in Check-in clears the reminder in a finished workout's sheet.
     else if(event.key===WorkoutActivity.KEYS.checkin){if(document.querySelector('.checkin-reminder'))render();}
     else if(!event.key||event.key.startsWith('liftlog.'))renderStorageStatus();
   });

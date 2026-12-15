@@ -14,6 +14,8 @@ const LiftlogStorage = (() => {
   }
   function createLocal(options){
     WorkoutStorage.clearRetiredHandoff('liftlog.v1',options.storage);
+    // The check-in reminder no longer has a × to remember.
+    try{(options.storage||globalThis.localStorage)?.removeItem('liftlog.v1.checkin-reminder-dismissed');}catch{}
     return WorkoutStorage.createLocal({...options,cacheKeys:['workouts'],touch:()=>{
       const state=options.getState(),n=Number(state.settings.lastModifiedAt);
       state.settings.lastModifiedAt=Math.max(Date.now(),(Number.isFinite(n)?n:0)+1);

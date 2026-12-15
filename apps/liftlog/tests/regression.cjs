@@ -353,7 +353,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.keyboard.press('ArrowUp');
     assert.equal(await page.locator('#overview-dlg-body .either-pair').count(), 2,
       'bringing alternatives together restores bracket');
-    await page.getByRole('button', {name:'Back to workout'}).click();
+    await page.getByRole('button', {name:'Close session overview'}).click();
     assert.equal(await page.evaluate(() => {
       const t = window.testAPI;
       t.validateBackup(t.backupPayload());
@@ -379,7 +379,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.deepEqual(workout.exercises.map(e => e.name), ['Back Squat', 'Plank'], 'confirming removes the second alternative from the session');
     await page.locator('#overview-toggle-btn').click();
     assert.equal(await page.locator('#overview-dlg-body .either-pair').count(), 0, 'pair marker clears after choosing an alternative');
-    await page.getByRole('button', {name:'Back to workout'}).click();
+    await page.getByRole('button', {name:'Close session overview'}).click();
     assert.equal(workout.currentExerciseIndex, 1, 'advances to next exercise after first alternative');
     assert.equal(workout.exercises[1].sets[0].durationSeconds, null, 'a planned timed set starts blank');
     assert.equal(workout.exercises[1].targetRepsMin, 45, 'its target stays on the exercise as the hint');
@@ -935,10 +935,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       return checks;
     });
     await ss.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.startRoutine('rt-ss'); t.render(); });
-    assert.equal((await ss.locator('.sets-foot #ss-switch-1').innerText()).trim(), 'Row', 'workout panel names the superset partner on the Add set row');
-    assert.match(await ss.locator('#ss-switch-1').getAttribute('aria-label'), /^Superset: switch to Row, \d of \d sets done$/, 'the sets done stay in its spoken label');
-    await ss.locator('#ss-switch-1').click();
-    assert.equal(await ss.locator('#workout-title').innerText(), 'Row', 'switch button changes the member on screen');
+    assert.equal(await ss.locator('.sets-foot [data-action="superset-switch"]').count(), 0, 'no partner button on the Add set row');
+    assert.equal((await ss.locator('#timer-slots button.ab-slot .ab-slot-name').innerText()).trim(), 'Row', 'the rest bar names the superset partner');
+    await ss.locator('#timer-slots button.ab-slot').click();
+    assert.equal(await ss.locator('#workout-title').innerText(), 'Row', 'its clock changes the member on screen');
     await ss.locator('#overview-toggle-btn').click();
     assert.equal(await ss.evaluate(() => {
       const rows = [...document.querySelectorAll('#overview-dlg-body .overview-row')];
@@ -949,7 +949,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await ss.getByRole('button', {name:/^Reorder Row\./}).focus();
     await ss.keyboard.press('ArrowDown');
     assert.equal(await ss.locator('#overview-dlg-body .superset-pair').count(), 0, 'moving a member out splits the superset');
-    await ss.getByRole('button', {name:'Back to workout'}).click();
+    await ss.getByRole('button', {name:'Close session overview'}).click();
     await ss.evaluate(() => {
       const t = window.testAPI;
       t.state.activeWorkout = null; t.navigate('today');
@@ -1472,7 +1472,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await ds.locator('[data-kind="exercise"]').filter({hasText:'Bench Press'}).click();
     const benchSheet = ds.getByRole('dialog', {name:'Bench Press'});
     sheetCheck(await benchSheet.locator('input, select, textarea').count() === 0, 'the exercise sheet is read-only');
-    sheetCheck((await benchSheet.locator('.detail-facts').first().innerText()).includes('horizontal push') &&
+    sheetCheck((await benchSheet.locator('.detail-facts').first().innerText()).includes('Horizontal push') &&
       await benchSheet.getByRole('link', {name:/How to perform Bench Press/}).count() === 1 &&
       (await benchSheet.innerText()).includes('Pause on the chest'),
       'the exercise sheet shows its definition, note and how-to link');

@@ -229,13 +229,13 @@ const routines = () => [
     await reset();
     await page.evaluate(() => { window.testAPI.state.exercises.forEach(e => { delete e.straightSetsOnly; }); window.testAPI.navigate('exercises'); window.testAPI.ui.showExerciseForm = true; window.testAPI.render(); });
     assert.equal(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] strong').textContent(), 'Straight sets only');
-    assert.match(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] .hint').textContent(), /^Heavy or technical lift that needs full rest — warn when paired in a superset$/);
+    assert.match(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] .hint').textContent(), /^For a heavy or technical lift that needs full rest\. Pairing it in a superset gets a warning\.$/);
     await page.fill('[data-form="ex-new"] input[name="exname"]', 'Heavy Carry');
     await page.locator('[data-form="ex-new"] .switch').first().click();
     await page.click('[data-form="ex-new"] button[type="submit"]');
     await page.waitForFunction(() => window.testAPI.state.exercises.some(e => e.name === 'Heavy Carry'));
     assert.equal((await state('state')).exercises.find(e => e.name === 'Heavy Carry').straightSetsOnly, true);
-    assert.equal(await page.locator('.ex-row', { hasText:'Heavy Carry' }).locator('.tag', { hasText:'Straight sets only' }).count(), 1, 'the list shows it for review');
+    assert.equal(await page.locator('.ex-row', { hasText:'Heavy Carry' }).locator('.list-meta', { hasText:'straight sets only' }).count(), 1, 'the list shows it for review');
     await page.getByRole('button', { name:'Heavy Carry', exact:true }).first().click(); await page.locator('#detail-edit').click();
     assert.equal(await page.isChecked('#ex-edit-straight'), true);
     await page.locator('#ex-edit-form .switch').first().click();

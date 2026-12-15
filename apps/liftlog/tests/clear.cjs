@@ -34,7 +34,7 @@ test('local edits or a workout starting during review cancel clearing',async()=>
   for(const change of [d=>{d.api.state.workouts[0].notes='new edit';},d=>{d.api.state.activeWorkout={id:'started-during-review'};}]){
     const d=setup();d.api.confirm=async()=>{change(d);return true;};
     assert.equal(await d.api.clearWorkoutData(),false);assert.equal(d.api.state.workouts.length,1);assert.equal(d.api.rescue,null);assert.equal(d.api.remoteSyncPaused(),false);
-    assert.match(d.messages.at(-1),/changed during confirmation/);
+    assert.match(d.messages.at(-1),/changed while you confirmed/);
   }
 });
 test('a different tab saving during review prevents stale history replacement',async()=>{
