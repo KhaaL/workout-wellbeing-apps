@@ -73,7 +73,7 @@ function buildWorkoutExercise(item){
   return ex;
 }
 function beginWorkout(workout){
-  if(context.appUpdates&&!context.appUpdates.canStart()){context.toast('App update in progress — wait before starting a workout');return;}
+  if(context.appUpdates&&!context.appUpdates.canStart()){context.toast('An app update is in progress. Start the workout when it finishes.');return;}
   context.state.activeWorkout = workout;
   /* a suggestion menu opened on the Workout tab must not open on the workout card */
   context.ui.cueMenuId = null;
@@ -90,9 +90,11 @@ function beginWorkout(workout){
   context.render();
 }
 /* startRoutine and startEmpty differ only in the workout they build and the
-   wording of the "you already have one running" prompt. */
-function startSession(build, replaceBody, started){
-  const go = () => { beginWorkout(build()); context.toast(started); };
+   wording of the "you already have one running" prompt. No toast: the
+   workout screen itself shows that the session started, and focus moves to
+   its first exercise. */
+function startSession(build, replaceBody){
+  const go = () => beginWorkout(build());
   if (!context.state.activeWorkout){ go(); return; }
   context.confirmDlg('Replace current workout?', replaceBody, 'Discard & start', true)
     .then(ok => { if (ok){ context.state.activeWorkout = null; go(); } });
@@ -111,13 +113,11 @@ function startRoutine(id){
   const r = context.routineById(id);
   if (!r) return;
   startSession(() => newWorkout(r),
-    'You already have a workout in progress. Starting “' + r.name + '” will discard it.',
-    'Workout started — ' + r.name);
+    'You already have a workout in progress. Starting “' + r.name + '” will discard it.');
 }
 function startEmpty(){
   startSession(() => newWorkout(null),
-    'Starting a new session will discard the workout in progress.',
-    'Quick session started');
+    'Starting a new session will discard the workout in progress.');
 }
 /* Default plan for a freshly added exercise: timed work is measured in
    seconds, everything else in reps. */
@@ -892,7 +892,7 @@ function finishWorkout(){
     window.scrollTo(0,0);
     /* One toast: a backup reminder used to replace the save confirmation at once. */
     const reminder = context.backupReminder();
-    context.toast('Workout saved — ' + context.fmtNum(context.workoutVolume(w)) + ' ' + context.unitLabel() + ' total' + (planDone ? ' · plan done' : '') +
+    context.toast('Workout saved: ' + context.fmtNum(context.workoutVolume(w)) + ' ' + context.unitLabel() + ' total' + (planDone ? ' · plan done' : '') +
       (reminder ? '. ' + reminder.text : ''), reminder && reminder.action);
   };
   if (done === 0){

@@ -72,27 +72,14 @@ const ex = (id, name, category, family = 'other') => ({ id, name, category, unit
     await page.evaluate(() => window.testAPI.navigate('settings'));
     assert.equal(await page.locator('#load-step').evaluate(i => i.closest('.setting-block').querySelector('h3').textContent), 'Weights');
 
-    /* The overview marks the first exercise of each fresh muscle group. */
+    /* The overview carries no "First press" chips: the warm-up line on the exercise says it. */
     await start([ex('squat', 'Squat', 'Legs', 'squat'), ex('rdl', 'Romanian Deadlift', 'Hinge', 'hinge'), ex('bench', 'Bench Press', 'Push', 'horizontal_push'),
       ex('ohp', 'Overhead Press', 'Push', 'vertical_push'), ex('row', 'Row', 'Pull', 'horizontal_pull'), ex('plank', 'Plank', 'Core', 'core')],
       ['squat', 'rdl', 'bench', 'ohp', 'row', 'plank']);
-    const chips = () => page.evaluate(() => {
+    assert.deepEqual(await page.evaluate(() => {
       const t = window.testAPI; t.ui.overviewOpen = true; t.render();
-      return [...document.querySelectorAll('.overview-row')].map(r => {
-        const chip = [...r.querySelectorAll('.status-chip.warm')].find(c => c.textContent.startsWith('First'));
-        return chip ? chip.textContent : '';
-      });
-    });
-    assert.deepEqual(await chips(), ['First quads', 'First posterior', 'First press', '', 'First back', 'First core'],
-      'one chip per muscle group, from each exercise\'s group');
-    await page.evaluate(() => { const w = window.testAPI.state.activeWorkout; w.exercises.splice(2, 0, w.exercises.splice(3, 1)[0]); });
-    assert.deepEqual((await chips()).slice(2, 4), ['First press', ''], 'reordering moves the chip to the new first exercise');
-    await page.evaluate(() => { const w = window.testAPI.state.activeWorkout; w.exercises[0].sets[0].completed = true; w.exercises[0].sets[0].completedAt = Date.now(); w.exercises[0].sets[0].countForVolume = false; });
-    assert.equal((await chips())[0], 'First quads', 'a warm-up does not make the group worked');
-    await page.evaluate(() => { const s = window.testAPI.state.activeWorkout.exercises[0].sets[1]; s.completed = true; s.completedAt = Date.now(); s.weight = 100; s.reps = 6; });
-    assert.deepEqual((await chips()).slice(0, 2), ['', 'First posterior'], 'once a working set is logged the group has no chip');
-    await page.evaluate(() => { window.testAPI.state.activeWorkout.exercises[2].skipped = true; });
-    assert.deepEqual((await chips()).slice(2, 4), ['', 'First press'], 'a skipped exercise passes the chip on');
+      return [...document.querySelectorAll('.overview-row .status-chip')].map(c => c.textContent).filter(x => x.startsWith('First'));
+    }), [], 'no First chips in the overview');
 
     /* A row not started yet shows its set count, and the name block itself is the jump, with no arrow buttons. */
     const oneLine = await page.evaluate(() => {

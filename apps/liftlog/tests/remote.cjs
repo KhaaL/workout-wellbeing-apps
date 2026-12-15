@@ -148,7 +148,7 @@ await test('409 retries reread and snapshot failure never updates current object
 await test('recovery copy holds the exact previous backup; oversized files rejected before reading',async()=>{
  const d=setup();d.api.commitSnapshot(d.api.prepareBackup(fixture(500,'other')));
  assert.equal(d.api.prepareBackup(JSON.parse(d.api.rescue)).workouts[0].notes,'base');
- d.api.readJSONFile({size:9*1024*1024},()=>{throw Error('must not read');});assert.match(d.messages.at(-1),/exceeds 8 MiB/);
+ d.api.readJSONFile({size:9*1024*1024},()=>{throw Error('must not read');});assert.match(d.messages.at(-1),/over 8 MiB/);
  const huge=d.api.backupPayload();huge.workouts[0].notes='x'.repeat(8*1024*1024);d.storage.set('liftlog.v1',JSON.stringify(huge));const re=device(d.storage);assert.equal(re.api.state.workouts[0].notes.length,8*1024*1024);assert.equal(re.storage.has('liftlog.v1.unreadable'),false);
 });
 await test('manual remote/file confirmations cannot discard edits or ignore configuration invalidation',async()=>{

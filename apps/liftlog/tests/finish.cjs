@@ -48,7 +48,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* One toast says saved and, the first time, that a backup is due, with a button there. */
     const toast = page.locator('#toast-region .toast');
-    assert.match(await toast.textContent(), /^Workout saved — 600 kg total\. 1 workout since your last backup\.Back up$/);
+    assert.match(await toast.textContent(), /^Workout saved: 600 kg total\. 1 workout since your last backup\.Back up$/);
     await toast.getByRole('button', { name:'Back up' }).click();
     assert.equal(await page.evaluate(() => window.testAPI.ui.view), 'settings', 'Back up opens Settings');
     assert.ok(await page.locator('[data-settings-section="storage"]').evaluate(d => d.open), 'with Backups & cloud storage open');
@@ -60,7 +60,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.evaluate(() => { const w = window.testAPI.state.activeWorkout; w.currentExerciseIndex = 0; window.testAPI.render(); });
     await finish.click();
     assert.equal(await ask.count(), 0, 'no question when nothing planned is left');
-    assert.match(await toast.textContent(), /^Workout saved — /, 'the reminder is said once per page load');
+    assert.match(await toast.textContent(), /^Workout saved: /, 'the reminder is said once per page load');
 
     /* Nothing logged keeps its own question. */
     await start();

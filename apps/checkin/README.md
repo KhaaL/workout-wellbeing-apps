@@ -126,8 +126,9 @@ Cardio rides saved on this device, on that day and the day before, as plain
 times: "Zone 2 ride 07:30", "Lift workout 18:10 yesterday" ("the day before" on
 earlier days). Check-in only reads them and claims no link to a symptom.
 
-Liftlog reads Check-in the same way: during a workout on a day with no
-check-in it shows a dismissible "Remember to check-in" line linking here.
+Liftlog reads Check-in the same way: on a day with no check-in, the sheet of
+a workout finished that day shows "No check-in today. Open Check-in", linking
+here.
 
 ## Lasting symptoms
 

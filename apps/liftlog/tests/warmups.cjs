@@ -28,7 +28,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* Defaults: two warm-ups at 50% and 75% for the working reps, resting 1:00 then 2:00. */
     await start();
-    assert.equal((await button.textContent()).trim(), '2 warm-up sets · first horizontal push', 'a small button above the sets offers the default two warm-ups');
+    assert.equal((await button.textContent()).trim(), '2 warm-up sets · first chest press today', 'a small button above the sets offers the default two warm-ups');
     assert.ok(await button.evaluate(b => b.classList.contains('btn-sm') && b.classList.contains('btn-quiet')), 'the button is small and quiet');
     await button.click();
     assert.deepEqual(await sets(), [[50, 6, 60], [75, 6, 120], [100, null, null], [100, null, null], [100, null, null]],
@@ -77,20 +77,20 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     const goTo = i => page.evaluate(i => { const t = window.testAPI; t.state.activeWorkout.currentExerciseIndex = i; t.render(); }, i);
     const warmAdd = page.locator('#main .warmup-add');
-    assert.equal((await button.textContent()).trim(), '2 warm-up sets · first horizontal push', 'the first exercise of a family says so');
+    assert.equal((await button.textContent()).trim(), '2 warm-up sets · first chest press today', 'the first exercise of a family says so');
     await goTo(1);
-    assert.equal((await warmAdd.textContent()).trim(), '2 warm-up sets · first horizontal push', 'nothing logged yet: still fresh');
+    assert.equal((await warmAdd.textContent()).trim(), '2 warm-up sets · first chest press today', 'nothing logged yet: still fresh');
     await goTo(0); await button.click(); await page.locator('.set-done-btn').nth(0).click();
     await goTo(1);
-    assert.equal((await warmAdd.textContent()).trim(), '2 warm-up sets · first horizontal push', 'a warm-up is not work');
+    assert.equal((await warmAdd.textContent()).trim(), '2 warm-up sets · first chest press today', 'a warm-up is not work');
     await goTo(0); await page.locator('.set-done-btn').nth(2).click();
     await goTo(1);
     assert.equal(await warmAdd.locator('.warmup-note').count(), 0, 'right after, the same-group line says it; the warm-up note stays quiet');
     assert.equal(await page.locator('#main .order-warn').count(), 1);
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.exercises[0].sets.forEach(s => { if (s.completedAt) s.completedAt -= 200000; }); t.render(); });
-    assert.equal(await warmAdd.locator('.warmup-note').textContent(), 'horizontal push worked: Bench Press', 'after a working set the family is worked');
+    assert.equal(await warmAdd.locator('.warmup-note').textContent(), 'Already warm from Bench Press', 'after a working set the family is worked');
     assert.equal((await button.textContent()).trim(), '2 warm-up sets');
-    assert.match(await button.getAttribute('aria-label'), /horizontal push already worked by Bench Press$/);
+    assert.match(await button.getAttribute('aria-label'), /Already warm from Bench Press$/);
     await goTo(2);
     assert.equal((await warmAdd.textContent()).trim(), '2 warm-up sets', 'an unclassified exercise says nothing');
 

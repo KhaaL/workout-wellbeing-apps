@@ -202,7 +202,7 @@ function repRangeState(ex, s){
   if (v == null || low == null || context.isWarmup(s)) return null;
   const target = targetRangeLabel(t);
   if (v < low) return { cls:'reps-under', title:'Below the ' + target + ' target' };
-  if (high != null && v > high) return { cls:'reps-over', title:'Above the ' + target + ' target — time for more load?' };
+  if (high != null && v > high) return { cls:'reps-over', title:'Above the ' + target + ' target. Time for more load?' };
   return null;
 }
 /* The count inputs commit without a re-render, so the mark is repainted here. */
@@ -437,7 +437,7 @@ function saveRoutineDraft(){
   if (i !== -1) context.state.routines[i] = routine;
   else context.state.routines.push(routine);
   context.ui.routineDraft = null; context.ui.routineError = '';
-  context.save(); context.render(); context.toast(isPlan(routine) ? 'Plan saved — ' + planDay(routine).label : 'Routine saved');
+  context.save(); context.render(); context.toast(isPlan(routine) ? 'Plan saved for ' + planDay(routine).label : 'Routine saved');
 }
 function duplicateRoutine(id){
   const r = context.routineById(id); if (!r) return;

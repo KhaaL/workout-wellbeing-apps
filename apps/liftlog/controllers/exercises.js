@@ -20,7 +20,7 @@ function saveNewExercise(form){
     unit: context.normalizedExerciseUnit(form.unit, context.state.settings.unit),
     loadMode: context.normalizeLoadMode(form.loadMode, form.unit),
     equipmentKey: String(form.equipmentKey || '').trim(),
-    movementFamily: String(form.movementFamily || '').trim() || context.inferMovementFamily(name, form.category),
+    movementFamily: context.familyId(form.movementFamily) || context.inferMovementFamily(name, form.category),
     ...(context.normalizeGroup(form.group) ? { group:form.group } : {}),
     ...(form.straightSetsOnly === true ? { straightSetsOnly:true } : {}),
     archived:false,
@@ -32,8 +32,8 @@ function saveNewExercise(form){
   });
   context.ui.showExerciseForm = false; context.ui.exerciseFormError = '';
   context.save(); context.render();
-  context.toast(badUrl ? 'Exercise added — ' + name + ' (the link was not a valid web address)'
-               : 'Exercise added — ' + name);
+  context.toast(badUrl ? 'Exercise added: ' + name + '. The link was not a valid web address.'
+               : 'Exercise added: ' + name);
 }
 /* An active workout is not history yet. Keep its exercise identity metadata in
    step with Exercises so a correction made mid-session is visible at once.
@@ -71,14 +71,14 @@ function saveExerciseDraft(){
   if (i === -1) return;
   const previous = context.state.exercises[i];
   if (context.normalizedExerciseName(d.name) !== context.normalizedExerciseName(previous.name) && context.exerciseNameTaken(d.name, d.id)){
-    context.toast('Another exercise is already named “' + d.name.trim() + '” — use Merge to combine them'); return;
+    context.toast('Another exercise is already named “' + d.name.trim() + '”. Use Merge to combine them.'); return;
   }
   const url = context.safeUrl(d.url);
   const badUrl = !url && String(d.url || '').trim() !== '';
   const updated = { id:d.id, name:d.name.trim(), category:context.normalizeCategory(d.category, d.name),
                     unit:context.normalizedExerciseUnit(d.unit, context.state.settings.unit),
                     loadMode:context.normalizeLoadMode(d.loadMode, d.unit), equipmentKey:String(d.equipmentKey || '').trim(),
-                    movementFamily:String(d.movementFamily || '').trim() || context.inferMovementFamily(d.name, d.category),
+                    movementFamily:context.familyId(d.movementFamily) || context.inferMovementFamily(d.name, d.category),
                     ...(context.normalizeGroup(d.group) ? { group:d.group } : {}),
                     ...(d.straightSetsOnly === true ? { straightSetsOnly:true } : {}),
                     archived:!!d.archived, notes:d.notes.trim(), instructions:String(d.instructions || '').trimEnd(), url,
@@ -97,7 +97,7 @@ function saveExerciseDraft(){
     const gone = new Set(broken.map(link => link.sourceId));
     context.state.exerciseLinks = context.state.exerciseLinks.filter(link => !(link.targetId === d.id && gone.has(link.sourceId)));
     context.state.settings.historyLinksDismissedKey = '';
-    notes.push(context.plural(gone.size, 'earlier exercise') + ' separated — review them in History');
+    notes.push(context.plural(gone.size, 'earlier exercise') + ' separated. Review them in History');
     applyExerciseDraft(updated, notes);
   });
 }
@@ -127,7 +127,7 @@ function applyExerciseDraft(updated, notes){
   context.save(); context.render();
   if (activeSync.unitDeferred) notes.push('the new unit starts next workout');
   if (activeSync.loadDeferred) notes.push('the new load convention starts next workout');
-  context.toast('Exercise updated' + (notes.length ? ' — ' + notes.join('; ') : ''));
+  context.toast('Exercise updated' + (notes.length ? '. ' + notes.join('. ') : ''));
 }
 function setExerciseArchived(id, archived){
   const ex = context.exerciseById(id); if (!ex) return;

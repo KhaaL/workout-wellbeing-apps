@@ -64,49 +64,33 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
       return { name:document.querySelector('#workout-title').textContent, below:t.top >= s.bottom - 1, onScreen:t.bottom <= innerHeight, last:!!document.querySelector('#last-line') }; });
     assert.deepEqual(view, { name:names.row, below:true, onScreen:true, last:false }, 'the next exercise opens with its title visible');
 
-    /* 4. The session note is an icon at the right of the timer bar. */
-    assert.equal(await page.getByText('Add session note').count(), 0, 'no text button for the note');
-    const note = await page.evaluate(() => { const b = document.querySelector('#timer-panel #session-note-btn').getBoundingClientRect(), p = document.querySelector('#timer-panel').getBoundingClientRect();
-      return { text:document.querySelector('#timer-panel #session-note-btn').textContent.trim(), rightGap:Math.round(p.right - b.right), inside:b.bottom <= p.bottom && b.top >= p.top, label:document.querySelector('#timer-panel #session-note-btn').getAttribute('aria-label') }; });
-    assert.deepEqual([note.text, note.inside, note.rightGap <= 24, note.label], ['', true, true, 'Add session note'], 'icon, bottom right of the bar: ' + JSON.stringify(note));
-    assert.equal(await page.locator('#wnotes').count(), 0);
-    await page.locator('#timer-panel #session-note-btn').click();
-    assert.equal(await page.locator('#wnotes').isVisible(), true, 'the icon opens the note field');
+    /* 4. The timer bar holds the timer only: the session note opens from the overview. */
+    assert.equal(await page.locator('#timer-panel #session-note-btn, #timer-panel [data-action="toggle-session-note"]').count(), 0, 'no note button in the bar');
+    await page.locator('#overview-toggle-btn').click();
+    await page.locator('#overview-dlg').getByRole('button', { name:'Add session note…' }).click();
+    assert.equal(await page.locator('#wnotes').isVisible(), true, 'the overview row opens the note field');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes');
-
-    /* 4b. The same button saves and closes, and is highlighted while the note is open. */
-    const noteBtn = page.locator('#session-note-btn');
-    const paint = () => noteBtn.evaluate(b => { const c = getComputedStyle(b); return [c.backgroundColor, c.color]; });
-    const openPaint = await paint();
-    assert.equal(await noteBtn.getAttribute('aria-pressed'), 'true');assert.equal(await noteBtn.getAttribute('aria-label'), 'Close session note');
     await page.fill('#wnotes', 'Felt strong, seat one notch down');
-    await noteBtn.click();
-    assert.equal(await page.locator('#wnotes').count(), 0, 'a second press closes the note');
+    await page.locator('#session-note-btn').click();
+    assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes the note');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.notes), 'Felt strong, seat one notch down', 'the text is kept');
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => localStorage.getItem(k).includes('Felt strong, seat one notch down'))), true, 'and already written to storage');
-    const closedPaint = await paint();
-    assert.notDeepEqual(openPaint, closedPaint, 'the button looks different while the note is open');
-    assert.equal(await noteBtn.getAttribute('aria-pressed'), 'false');assert.equal(await noteBtn.getAttribute('aria-label'), 'Open session note');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'session-note-btn', 'focus stays on the button');
-    await noteBtn.click();
-    assert.equal(await page.inputValue('#wnotes'), 'Felt strong, seat one notch down', 'opening again shows the saved text');
-    /* A session that already has a note shows it, and one press still closes it. */
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'overview-toggle-btn', 'focus goes to the overview button');
+    /* A session that already has a note shows it, and Done still closes it. */
     await page.evaluate(() => { window.testAPI.ui.notesOpen = null; window.testAPI.render(); });
-    assert.equal(await page.locator('#wnotes').isVisible(), true, 'a note with text starts open');
-    assert.equal(await page.locator('#session-note-btn').getAttribute('aria-pressed'), 'true');
+    assert.equal(await page.inputValue('#wnotes'), 'Felt strong, seat one notch down', 'a note with text starts open');
     await page.locator('#session-note-btn').click();
-    assert.equal(await page.locator('#wnotes').count(), 0, 'one press closes a note that has text');
-    await page.locator('#session-note-btn').click();
+    assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes a note that has text');
 
-    /* 5. Superset partners sit on the Add set row, after Add set and More…. */
-    const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim(), y:Math.round(b.getBoundingClientRect().top) }));
-      return { order:btns.map(b => b.action), names:btns.map(b => b.name), sameRow:new Set(btns.map(b => b.y)).size === 1, noteRow:!!document.querySelector('.superset-note') }; });
-    assert.deepEqual(foot.order, ['add-set', 'exercise-menu', 'superset-switch'], 'Add set, More…, then the partner');
-    assert.equal(foot.names[0], 'set', 'the add button reads + set');
+    /* 5. The Add set row holds Set and Swap, skip…; a superset partner is switched from the rest bar. */
+    const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim() }));
+      return { order:btns.map(b => b.action), names:btns.map(b => b.name), noteRow:!!document.querySelector('.superset-note') }; });
+    assert.deepEqual(foot.order, ['add-set', 'exercise-menu'], 'Set, then Swap, skip…');
+    assert.deepEqual(foot.names, ['Set', 'Swap, skip…']);
     assert.equal(await page.locator('.sets-foot [data-action="add-set"]').getAttribute('aria-label'), 'Add set to ' + names.row, 'and is spoken in full');
-    assert.equal(foot.names[2], names.curl);assert.equal(foot.sameRow, true, 'one row');assert.equal(foot.noteRow, false, 'no separate superset row');
-    await page.locator('.sets-foot .superset-switch').click();
-    assert.equal(await page.locator('#workout-title').textContent(), names.curl, 'the partner button switches to it');
+    assert.equal(foot.noteRow, false, 'no separate superset row');
+    await page.locator('#timer-slots button.ab-slot').click();
+    assert.equal(await page.locator('#workout-title').textContent(), names.curl, 'the partner clock switches to it');
 
     /* 6. Either-or: starting one asks about the other, once. Decline keeps both. */
     const dialog = page.locator('#dlg[open]');
