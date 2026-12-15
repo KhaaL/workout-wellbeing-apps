@@ -5400,6 +5400,12 @@ function render(){
   const main = $('#main');
   const switched = ui.prevView !== ui.view;
   const keepFocus=!switched&&!ui.focus&&main.contains(document.activeElement)?document.activeElement.id:null;
+  /* A field re-rendered while typing in it (the search boxes filter per
+     keystroke) gets its caret back; otherwise applyFocus selects the text and
+     the next key would replace everything typed so far. */
+  const active = document.activeElement;
+  typingCaret = active && active.id && typeof active.selectionStart === 'number'
+    ? { id:active.id, value:active.value, start:active.selectionStart, end:active.selectionEnd } : null;
   ui.prevView = ui.view;
   main.innerHTML = viewHTML();
   storagePanel?.mount($('#storage-panel'));
@@ -5556,10 +5562,12 @@ function trendCandidates(){
   }));
   return [...ids].filter(historyExerciseVisible).map(historyExerciseById).filter(Boolean).sort((a,b) => a.name.localeCompare(b.name));
 }
+let typingCaret = null;
 function applyFocus(){
   if (!ui.focus) return;
   const el = document.getElementById(ui.focus);
   ui.focus = null;
+  const caret = typingCaret; typingCaret = null;
   if (!el) return;
   /* Moving to another exercise focuses the panel under the title. Scrolling to
      the panel alone leaves the title behind the sticky header and strip, so
@@ -5572,7 +5580,8 @@ function applyFocus(){
     const delta = title.getBoundingClientRect().top - floor - 8;
     if (Math.abs(delta) > 1) window.scrollBy(0, delta);
   }
-  if (el.select) el.select();
+  if (caret && caret.id === el.id && caret.value === el.value && el.setSelectionRange) el.setSelectionRange(caret.start, caret.end);
+  else if (el.select) el.select();
 }
 function renderNav(){
   $$('#nav-list .nav-btn').forEach(b => {
@@ -5589,6 +5598,18 @@ function renderNav(){
   });
 }
 
+/* A search box filters on every keystroke. Rebuilding the whole view would
+   destroy the box being typed in: the focus and caret move to a new copy,
+   and a phone can close its keyboard. Only the results region, marked
+   data-results, is swapped; the box itself stays in place. */
+function refreshResults(key){
+  clearStatsCache();
+  const old = document.querySelector('#main [data-results="' + key + '"]');
+  const tpl = document.createElement('template');
+  tpl.innerHTML = viewHTML();
+  const fresh = tpl.content.querySelector('[data-results="' + key + '"]');
+  if (old && fresh) old.replaceWith(fresh); else render();
+}
 function viewHTML(){
   switch(ui.view){
     case 'history':   return viewHistory();
@@ -7118,7 +7139,7 @@ function historyLinksPanel(){
       '<input type="search" id="history-link-filter" data-bind="history-link-filter" value="' + esc(ui.historyLinkFilter) + '" placeholder="Name or category"></label>' +
       '<button type="button" class="btn" data-action="history-links-exact">Accept exact matches</button>' +
       '<button type="button" class="btn" data-action="history-links-toggle">' + (ui.historyLinksShowAll ? 'Show unresolved only' : 'Show reviewed') + '</button></div>' +
-    '<div class="history-link-list">' + (shown.length ? shown.map(row).join('') : '<p class="muted small empty-line">No historical exercises match this view.</p>') + '</div>' +
+    '<div class="history-link-list" data-results="history-links">' + (shown.length ? shown.map(row).join('') : '<p class="muted small empty-line">No historical exercises match this view.</p>') + '</div>' +
   '</section>';
 }
 function openHistoryLinks(){
@@ -7183,7 +7204,7 @@ function viewHistoryContent(){
   html += '<div class="section-title mt-4"><h2>Workouts</h2><span class="rule"></span></div>' +
     '<label class="field mt-2 mb-2"><span class="cap">Search</span>' +
     '<input type="search" id="history-search" data-bind="history-search" value="' + esc(ui.historyQuery) + '" ' +
-    'placeholder="Exercise or session" autocomplete="off"></label>' +
+    'placeholder="Exercise or session" autocomplete="off"></label><div data-results="workouts">' +
     (query ? '<p class="muted small mb-2">' + visible.length + ' of ' + ws.length + ' workouts match</p>' : '');
   html += '<div class="list" role="list">';
   visible.forEach(w => {
@@ -7211,6 +7232,7 @@ function viewHistoryContent(){
   });
   html += '</div>';
   if (!visible.length) html += '<p class="hint mt-3">No workouts match that search.</p>';
+  html += '</div>';
   return head + notices + historyTabsHTML() + historyPanel('sessions', html) + historyPanel('progress', progress) +
     historyPanel('compare', '<div id="workout-comparison"></div>');
 }
@@ -7979,9 +8001,9 @@ function viewExercises(){
     return head + html;
   }
   const q = ui.exerciseFilter.trim().toLowerCase();
-  const matches = e => !q || [e.name,e.category,e.movementFamily,familyLabel(e.movementFamily),e.equipmentKey].some(v => String(v || '').toLowerCase().includes(q));
+  const matches = e => !q || [e.name,exerciseRowMeta(e, 0, null),familyLabel(e.movementFamily),e.equipmentKey].some(v => String(v || '').toLowerCase().includes(q));
   const shown = (ui.showArchivedExercises ? state.exercises : active).filter(matches).sort(compareExerciseNames);
-  html += '<ul class="list" id="ex-list">';
+  html += '<div data-results="exercises"><ul class="list" id="ex-list">';
   shown.forEach(e => {
     if (ui.mergeExerciseId === e.id){ html += htmlExerciseMergeRow(e); return; }
     const usedBy = state.routines.filter(r => r.items.some(it => it.exerciseId === e.id)).length;
@@ -8001,7 +8023,7 @@ function viewExercises(){
   });
   html += '</ul>';
   if (!shown.length) html += '<p class="hint">No exercises match this view.</p>';
-  return head + html;
+  return head + html + '</div>';
 }
 function categoryOptions(selected){
   return EXERCISE_CATEGORIES.map(c => '<option value="' + c + '"' + (c === normalizeCategory(selected) ? ' selected' : '') + '>' + c + '</option>').join('');
@@ -8863,9 +8885,9 @@ const binders = {
   hwo(t){ const w = editingWorkout(); if (w) w[t.dataset.field] = t.value; },
   hex(t){ const ex = findHEx(t.dataset); if (ex) ex[t.dataset.field] = t.value; },
   hset(t){ const s = findHSet(t.dataset); if (s) s[t.dataset.field] = normalizeSetNumber(t.dataset.field, t.value); },
-  exfilter(t){ ui.exerciseFilter = t.value; ui.focus = 'ex-search'; render(); },
-  'history-search'(t){ ui.historyQuery = t.value; ui.focus = 'history-search'; render(); },
-  'history-link-filter'(t){ ui.historyLinkFilter = t.value; ui.focus = 'history-link-filter'; render(); }
+  exfilter(t){ ui.exerciseFilter = t.value; refreshResults('exercises'); },
+  'history-search'(t){ ui.historyQuery = t.value; refreshResults('workouts'); },
+  'history-link-filter'(t){ ui.historyLinkFilter = t.value; refreshResults('history-links'); }
 };
 document.addEventListener('input', e => {
   const t = e.target;
