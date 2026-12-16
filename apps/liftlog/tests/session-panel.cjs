@@ -82,11 +82,11 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     await page.locator('#session-note-btn').click();
     assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes a note that has text');
 
-    /* 5. The Add set row holds Set and Swap, skip…; a superset partner is switched from the rest bar. */
+    /* 5. The Add set row holds Set and More…; a superset partner is switched from the rest bar. */
     const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim() }));
       return { order:btns.map(b => b.action), names:btns.map(b => b.name), noteRow:!!document.querySelector('.superset-note') }; });
-    assert.deepEqual(foot.order, ['add-set', 'exercise-menu'], 'Set, then Swap, skip…');
-    assert.deepEqual(foot.names, ['Set', 'Swap, skip…']);
+    assert.deepEqual(foot.order, ['add-set', 'exercise-menu'], 'Set, then More…');
+    assert.deepEqual(foot.names, ['Set', 'More…']);
     assert.equal(await page.locator('.sets-foot [data-action="add-set"]').getAttribute('aria-label'), 'Add set to ' + names.row, 'and is spoken in full');
     assert.equal(foot.noteRow, false, 'no separate superset row');
     await page.locator('#timer-slots button.ab-slot').click();

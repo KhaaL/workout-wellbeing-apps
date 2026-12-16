@@ -3266,7 +3266,13 @@ function endRest(){
 }
 function startTimer(){
   if (timer.remaining <= 0){ timer.remaining = timer.seconds; timer.total = timer.seconds; timer.done = false; }
-  timer.endsAt = Date.now() + timer.remaining * 1000;
+  /* The end lands on a whole second, so every clock in the bar changes its
+     digits on the same tick; the rest is up to half a second shorter or
+     longer. +0:30 moves the end by whole seconds and keeps it there. */
+  const now = Date.now();
+  timer.endsAt = Math.round((now + timer.remaining * 1000) / 1000) * 1000;
+  if (timer.endsAt <= now) timer.endsAt = Math.ceil((now + 1) / 1000) * 1000;
+  timer.remaining = (timer.endsAt - now) / 1000;
   timer.running = true;
   timer.beepScheduled = scheduleRestBeep(timer.remaining);
   persistTimer(); drawTimer();
@@ -6271,7 +6277,7 @@ function htmlCurrentExercise(w, ex){
        one, and it switches to that member. */
     '<div class="sets-foot">' +
       '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
-      '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="Swap, skip or edit ' + esc(ex.name) + '">Swap, skip…</button>' +
+      '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
       (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
         'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
         (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
