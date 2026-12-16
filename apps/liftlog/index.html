@@ -409,15 +409,23 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
 /* One side at a time: the box carries the side the next tap logs. */
 .set-done-btn.is-half{ border-color:var(--accent); color:var(--accent); }
-/* The value picker under a set: a caption, up to 7 values and "…" for typing.
-   It is a tray that hangs from the field it fills: an accent border, and a
+/* The value picker under a set: a caption, a strip of values and "…" for
+   typing. Counts and loads scroll sideways and snap to a value; effort (RIR,
+   RPE) has few values and shares the width. It is a tray that hangs from the field it fills: an accent border, and a
    pointer drawn by that field's label (.is-picking) across the tray's top
    edge, so the values read as that field's and no other button's. */
-.value-picker{ display:grid; grid-template-columns:auto; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:4px; align-items:center;
+.value-picker{ display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:4px; align-items:center;
   margin:4px 0 var(--sp-2); padding:6px; border:2px solid var(--accent); border-radius:var(--radius); background:var(--surface); }
 .set-row.is-current + .value-picker{ margin-left:calc(-1 * var(--sp-1)); margin-right:calc(-1 * var(--sp-1)); }
-/* At 320 px eight buttons still get 24 px each. */
-@media (max-width:359px){ .value-picker{ padding:5px 3px; gap:3px; } .vp-cap{ padding:0 2px 0 1px; } }
+.vp-strip{ display:flex; gap:4px; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.vp-strip::-webkit-scrollbar{ display:none; }
+.vp-strip .vp-btn{ flex:0 0 44px; scroll-snap-align:center; }
+.vp-strip.is-fixed{ overflow:visible; }
+.vp-strip.is-fixed .vp-btn{ flex:1 1 0; }
+.value-picker > .vp-type{ width:44px; }
+/* At 320 px the effort values still get 24 px each; counts and loads keep 44 px and scroll. */
+@media (max-width:359px){ .value-picker{ padding:5px 3px; gap:3px; } .vp-strip{ gap:3px; } .vp-cap{ padding:0 2px 0 1px; }
+  .value-picker > .vp-type{ width:40px; } }
 .set-row .field.is-picking{ position:relative; }
 .set-row .field.is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .set-row .field.is-picking::after{ content:''; position:absolute; left:50%; top:calc(100% + var(--row-pad) + 4px + 1px - 5px); width:10px; height:10px; z-index:1;
@@ -441,6 +449,7 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 }
 .set-summary .set-mark{ flex:none; width:var(--mark-w); min-height:0; padding-bottom:0; }
 .set-mark .role{ font-size:10px; font-weight:650; line-height:1.2; color:var(--accent); white-space:nowrap; }
+.set-mark .side{ font-size:13px; font-weight:700; line-height:1.2; color:var(--accent); }
 /* A load over several implements is typed per implement. The column head
    says "Each": a label inside a box about 70px wide on a phone covers the number. */
 .input-wrap{ position:relative; display:block; }
@@ -5408,6 +5417,7 @@ function render(){
     ? { id:active.id, value:active.value, start:active.selectionStart, end:active.selectionEnd } : null;
   ui.prevView = ui.view;
   main.innerHTML = viewHTML();
+  centrePickerStrips();
   storagePanel?.mount($('#storage-panel'));
   if(keepFocus&&document.getElementById(keepFocus))ui.focus=keepFocus;
   renderStorageStatus();
@@ -6009,7 +6019,9 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
    effort (when tracked), and effort closes it. Tapping a field opens it for
    that field. "…" types instead. Effort is only ever picked or typed: no
    default, plan or earlier set fills it. */
-const PICKER_MAX = 7, LOAD_PICKS = 5;
+/* How far the strip reaches: counts from 1 to 50 (seconds 5 to 600), loads
+   from 0 to 25 steps above the current load. */
+const PICK_REPS_MAX = 50, PICK_SECONDS_MAX = 600, PICK_LOAD_STEPS = 25;
 const countField = ex => ex.unit === 'time' ? 'durationSeconds' : 'reps';
 const isLoadField = f => f === 'weight' || f === 'addedWeight';
 const isEffortField = f => f === 'rir' || f === 'rpe';
@@ -6023,31 +6035,48 @@ function activePicker(ex){
   if (vp && ex.sets.some(x => x.id === vp.setId && !x.completed)) return vp;
   return open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
 }
-/* The values worth one tap: the target range widened by two steps each way,
-   at most 7, trimmed from the top first. Without a target (warm-ups, free
-   sets) it centres on the set's own figure. */
+/* The values on the strip. Loads: every multiple of the Settings step from 0
+   to 25 steps above the current load, plus the current load when it falls
+   between steps. Counts: 1 to 50 reps; 5 to 600 seconds in 5 s steps to
+   2:00, then 15 s. A figure past the end (a 60-rep target) stretches it. */
+const roundPick = v => Math.round(v * 100) / 100;
 function pickerValues(ex, s, field){
   if (isLoadField(field)){
-    /* The load step from Settings, two steps each way of the current load;
-       a load near 0 shifts the row up so no value goes below 0. */
     const step = state.settings.loadStep, now = shownLoad(ex, s) ?? 0;
-    const lo = Math.max(0, now - 2 * step);
-    return Array.from({ length:LOAD_PICKS }, (_, i) => Math.round((lo + i * step) * 100) / 100);
+    const out = [];
+    for (let i = 0; i * step <= now + PICK_LOAD_STEPS * step + 1e-9; i++) out.push(roundPick(i * step));
+    if (now > 0 && !out.includes(roundPick(now))) out.push(roundPick(now));
+    return out.sort((a, b) => a - b);
   }
   if (field === 'rir') return [0, 1, 2, 3, 4, 5];
   if (field === 'rpe') return [7, 7.5, 8, 8.5, 9, 9.5, 10];
   const timed = field === 'durationSeconds', t = setTarget(ex, s);
-  let lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
-  if (isWarmup(s) || lo == null){
-    const own = toNum(timed ? setDuration(s) : s.reps);
-    lo = hi = own != null ? own : timed ? 30 : 8;
-  }
-  if (hi == null || hi < lo) hi = lo;
-  const step = timed ? (hi > 60 ? 15 : 5) : 1;
+  const own = toNum(timed ? setDuration(s) : s.reps);
+  const top = Math.max(timed ? PICK_SECONDS_MAX : PICK_REPS_MAX, toNum(t.targetRepsMax) || 0, toNum(t.targetRepsMin) || 0, own || 0);
   const out = [];
-  for (let v = Math.max(step, lo - 2 * step); v <= hi + 2 * step; v += step) out.push(v);
-  for (let end = true; out.length > PICKER_MAX; end = !end) end ? out.pop() : out.shift();
-  return out;
+  if (!timed){ for (let v = 1; v <= top; v++) out.push(v); return out; }
+  for (let v = 5; v <= top; v += v < 120 ? 5 : 15) out.push(v);
+  if (own > 0 && !out.includes(own)) out.push(own);
+  return out.sort((a, b) => a - b);
+}
+/* The value the strip opens centred on: the set's own figure, else the
+   middle of the target range, else last plan's figure or a default. */
+function pickerCentre(ex, s, field, values, now){
+  if (now != null && values.includes(now)) return now;
+  if (isEffortField(field)) return null;
+  const t = setTarget(ex, s), lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
+  if (!isLoadField(field) && !isWarmup(s) && lo != null){
+    const inRange = values.filter(v => v >= lo && v <= (hi != null && hi >= lo ? hi : lo));
+    if (inRange.length) return inRange[Math.floor(inRange.length / 2)];
+  }
+  return isLoadField(field) ? 0 : field === 'durationSeconds' ? 30 : 8;
+}
+/* Scrolls each picker strip so its centre value sits in the middle. */
+function centrePickerStrips(){
+  document.querySelectorAll('#main .vp-strip:not(.is-fixed)').forEach(strip => {
+    const b = strip.querySelector('[data-centre]');
+    if (b) strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;
+  });
 }
 function valuePickerHTML(ex, s, n, field, metric){
   const effort = isEffortField(field), load = isLoadField(field);
@@ -6056,13 +6085,14 @@ function valuePickerHTML(ex, s, n, field, metric){
   const now = load ? shownLoad(ex, s) : toNum(field === 'durationSeconds' ? setDuration(s) : s[field]);
   const inTarget = v => load ? false : effort ? field === 'rir' && t.targetRir != null && v === t.targetRir
     : !isWarmup(s) && lo != null && v >= lo && v <= (hi != null ? hi : lo);
-  const values = pickerValues(ex, s, field);
+  const values = pickerValues(ex, s, field), centre = pickerCentre(ex, s, field, values, now);
   return '<div class="value-picker" role="group" aria-label="Set ' + n + ' ' + esc(cap) + '">' +
     '<span class="vp-cap" aria-hidden="true">' + esc(cap) + '</span>' +
+    '<div class="vp-strip' + (effort ? ' is-fixed' : '') + '">' +
     values.map(v => '<button type="button" class="btn vp-btn' + (inTarget(v) ? ' is-target' : '') + '" data-action="pick-value" data-id="' + esc(s.id) + '" ' +
-      'data-field="' + field + '" data-value="' + v + '" aria-pressed="' + (now === v) + '" ' +
+      'data-field="' + field + '" data-value="' + v + '" aria-pressed="' + (now === v) + '"' + (v === centre ? ' data-centre' : '') + ' ' +
       'aria-label="' + esc(effort ? cap + ' ' + fmtNum(v) : fmtNum(v) + ' ' + cap) + '">' + fmtNum(v) + '</button>').join('') +
-    '<button type="button" class="btn vp-btn vp-type" data-action="pick-type" data-id="' + esc(s.id) + '" data-field="' + field + '" ' +
+    '</div><button type="button" class="btn vp-btn vp-type" data-action="pick-type" data-id="' + esc(s.id) + '" data-field="' + field + '" ' +
       'aria-label="Type set ' + n + ' ' + esc(cap) + '" title="Type a value">…</button>' +
   '</div>';
 }
@@ -6117,6 +6147,13 @@ function doneSetText(s, ex){
   return fmtNum(perImplement(ex, s.weight)) + ' × ' + reps;
 }
 /* The side the next tap logs, after a unilateral exercise's name: "SL RDL (L)". */
+/* The side an open set's next Done tap logs: the starting side from
+   Settings, else the other side once the first is logged. */
+function openSetSide(s){ return s.firstSideAt ? otherSide(s.firstSide) : state.settings.unilateralStart; }
+function setSideLetterHTML(s){
+  const side = openSetSide(s);
+  return '<span class="side" title="' + (side === 'right' ? 'Right' : 'Left') + ' side next">' + SIDE_LETTER[side] + '</span>';
+}
 function sideMarkHTML(ex){
   const side = nextSide(ex);
   return side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span><span class="sr-only">, ' + side + ' side next</span>' : '';
@@ -6128,7 +6165,7 @@ function doneButtonHTML(ex, s, n){
   if (!isUnilateral(ex))
     return '<button ' + attrs + 'class="btn set-done-btn" aria-label="Mark set ' + n + roleWords(s) + ' as done" title="Mark set ' + n + ' as done · hold to mark it a warm-up">' +
       IC.box + '</button>';
-  const half = !!s.firstSideAt, side = half ? otherSide(s.firstSide) : state.settings.unilateralStart;
+  const half = !!s.firstSideAt, side = openSetSide(s);
   const words = half ? 'Log the ' + side + ' side of set ' + n + roleWords(s) + ' and finish the set' : 'Log the ' + side + ' side of set ' + n + roleWords(s);
   return '<button ' + attrs + 'class="btn set-done-btn' + (half ? ' is-half' : '') + '" aria-label="' + words + '" title="' + words + ' · hold to mark it a warm-up">' +
     (half ? IC.boxhalf : IC.box) + '</button>';
@@ -6201,12 +6238,14 @@ function htmlCurrentExercise(w, ex){
     if (s.completed){ setsHTML += htmlDoneSetRow(ex, s, n, metric); return; }
     /* The gutter holds the W/T/B letter, else (on wide screens) last session's
        figure for this set; .prev-perf above lists the whole last session
-       where the figure is hidden. Screen readers get the role from the done
-       button. */
+       where the figure is hidden. On a one-sided exercise the current row
+       also shows R or L: the side its next Done tap logs. A warm-up keeps W
+       alone. Screen readers get the role and the side from the done button. */
+    const side = isCur && !warm && isUnilateral(ex) ? setSideLetterHTML(s) : '';
     setsHTML += '<div class="set-row' + (isCur ? ' is-current' : '') +
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
-        (setRoleMarkHTML(s) || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
+        (setRoleMarkHTML(s) + side || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
       '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true, picking:s.id === picker.setId ? picker.field : null });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
