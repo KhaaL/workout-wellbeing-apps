@@ -30,6 +30,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
       return { name:ex.name, title:document.querySelector('#workout-title').textContent,
         sets:ex.sets.map(s => ({ done:!!s.completed, first:s.firstSide || null })),
         half:open ? open.classList.contains('is-half') : null, aria:open ? open.getAttribute('aria-label') : null,
+        mark:document.querySelector('#main .set-row.is-current .set-mark')?.textContent ?? null,
         label:document.querySelector('#timer-label').textContent, rest:t.timer.seconds, running:t.timer.running };
     });
     const tapDone = () => page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
@@ -39,16 +40,19 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
       { id:'i1', exerciseId:'row', sets:2, repsMin:8, repsMax:10, weight:40, supersetOf:'s' }]);
     let v = await look();
     assert.match(v.title, /^SL RDL \(L\)/, 'the warm-up names its first side'); assert.match(v.aria, /left side of set 1 \(warm-up\)$/);
+    assert.equal(v.mark, 'W', 'a warm-up row shows W alone');
     await tapDone();
     v = await look();
     assert.deepEqual(v.sets[0], { done:false, first:'left' }, 'the first tap logs one side of the warm-up');
-    assert.equal(v.half, true); assert.match(v.title, /^SL RDL \(R\)/);
+    assert.equal(v.half, true); assert.match(v.title, /^SL RDL \(R\)/); assert.equal(v.mark, 'W');
     assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /^SL RDL set 1 \(R\) in$/, 'the clock counts down to the second side');
     await tapDone();
     v = await look();
     assert.deepEqual(v.sets.map(s => s.done), [true, false, false], 'the second tap logs the warm-up');
     assert.equal(v.rest, 45); assert.match(v.label, /^SL RDL set 2 \(L\) in$/);
     assert.match(v.title, /^SL RDL \(L\)/); assert.equal(v.half, false); assert.match(v.aria, /left side of set 2$/);
+    assert.equal(v.mark, 'L', 'the current working row shows the side its next tap logs');
+    assert.equal(await page.locator('#main .set-row:not(.is-done):not(.is-current) .set-mark .side').count(), 0, 'only the current row carries a side');
 
     /* 2. The first tap: the exercise's own rest runs for the left side, the box is half filled, no handover. */
     await tapDone();
@@ -56,7 +60,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.equal(v.name, 'SL RDL', 'the first side does not hand over to the partner');
     assert.deepEqual(v.sets[1], { done:false, first:'left' });
     assert.equal(v.half, true); assert.match(v.aria, /right side of set 2 and finish the set/);
-    assert.match(v.title, /^SL RDL \(R\)/);
+    assert.match(v.title, /^SL RDL \(R\)/); assert.equal(v.mark, 'R', 'the row switches to the other side');
     assert.equal(v.rest, 75); assert.equal(v.running, true); assert.match(v.label, /^SL RDL set 2 \(R\) in$/);
     assert.equal(await page.locator('#main .set-row:not(.is-done) .set-done-btn.is-half path[fill="currentColor"]').count(), 1, 'the half-filled icon');
     /* Superset option A: leaving and returning to the Workout tab keeps the second side on screen,
