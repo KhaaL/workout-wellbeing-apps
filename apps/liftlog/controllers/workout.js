@@ -334,7 +334,9 @@ function askEitherRemoval(w, ex, partner){
     context.render();
   });
 }
-function toggleSet(setId, checked){
+/* onLogged, when given, runs once the set is logged, after any doubt dialog,
+   with whether the log reset or started the rest clock. */
+function toggleSet(setId, checked, onLogged){
   const ex = currentExercise(); if (!ex) return;
   const i = ex.sets.findIndex(x => x.id === setId);
   if (i === -1) return;
@@ -360,7 +362,7 @@ function toggleSet(setId, checked){
     const preview = { ...s }; fillSetDefaults(ex, preview);
     if (setDoubts(ex, preview).length){
       confirmSetFigures(ex, preview, i + 1, 'Log set').then(ok => {
-        if (ok && !s.completed && currentExercise() === ex) toggleSet(setId, true);
+        if (ok && !s.completed && currentExercise() === ex) toggleSet(setId, true, onLogged);
         else { context.ui.focus = 'sd-' + setId; context.render(); }
       });
       return;
@@ -399,6 +401,33 @@ function toggleSet(setId, checked){
   else if (handOver){ pointAt(w, turn.index); context.save({changed:['activeWorkout']}); context.ui.focus = 'ex-panel-top'; context.render(); }
   else { context.ui.focus = 'sd-' + setId; context.render(); }
   if (askPartner) askEitherRemoval(w, ex, askPartner);
+  if (s.completed && typeof onLogged === 'function') onLogged(lastSet || !!context.state.settings.autoRest);
+}
+/* A pick that fills a set's last field logs the set, as its done box would.
+   The toast names what was logged and offers Undo for 6 seconds. */
+function logPickedSet(setId, field){
+  const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
+  const s = ex.sets.find(x => x.id === setId); if (!s || s.completed) return;
+  const before = structuredClone(s), n = ex.sets.indexOf(s) + 1;
+  toggleSet(setId, false, restTouched => context.toast('Set ' + n + ' logged: ' + context.loggedSetText(ex, s),
+    { label:'Undo', run:() => undoPickedLog(w, ex, setId, before, field, restTouched) }));
+}
+/* Undo reopens the set with the figures it had before the log, goes back to
+   its exercise and leaves its rest clock stopped and full, so logging the set
+   again starts the rest afresh. The picker reopens on the field last picked. */
+function undoPickedLog(w, ex, setId, before, field, restTouched){
+  const s = ex.sets.find(x => x.id === setId), at = w.exercises.indexOf(ex);
+  if (context.state.activeWorkout !== w || at === -1 || !s || !s.completed){ context.toast('That set can no longer be reopened.'); return; }
+  Object.keys(s).forEach(k => { delete s[k]; });
+  Object.assign(s, before);
+  ex.skipped = false;
+  pointAt(w, at);
+  context.save({changed:['activeWorkout']});
+  if (restTouched) context.endRest();
+  context.ui.valuePicker = { setId, field };
+  context.ui.focus = 'sd-' + setId;
+  context.render();
+  context.announce('Set ' + (ex.sets.indexOf(s) + 1) + ' reopened.');
 }
 /* The manual override: work on another member of the current superset now,
    say because its station just came free. */
@@ -930,6 +959,6 @@ function discardWorkout(){
   context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
     .then(ok => { if (ok) context.discardRecoverableWorkout(); });
 }
-    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
+    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
   }
 };

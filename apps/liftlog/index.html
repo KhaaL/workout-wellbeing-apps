@@ -3992,6 +3992,7 @@ function workoutController(){
     get sortWorkouts(){return sortWorkouts;},
     get startTimer(){return startTimer;},
     get endRest(){return endRest;},
+    get loggedSetText(){return loggedSetText;},
     get suggestedLoad(){return suggestedLoad;},
     get state(){return state;},
     get toNum(){return toNum;},
@@ -4021,6 +4022,7 @@ function currentExercise(...args){return workoutController().currentExercise(...
 function allSetsDone(...args){return workoutController().allSetsDone(...args);}
 function toggleWarmup(...args){return workoutController().toggleWarmup(...args);}
 function toggleSet(...args){return workoutController().toggleSet(...args);}
+function logPickedSet(...args){return workoutController().logPickedSet(...args);}
 function switchSupersetMember(...args){return workoutController().switchSupersetMember(...args);}
 function cascadeWeight(...args){return workoutController().cascadeWeight(...args);}
 function setReps(...args){return workoutController().setReps(...args);}
@@ -6019,12 +6021,13 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
 }
 /* ---------- value picker ----------
    Load, count and effort are picked from a row of buttons under the set, so
-   a set is logged without the phone keyboard: "10, 2, Done" is 3 taps. The
-   row opens under the first open set at its count, because the load is
-   usually filled already. Picking a load moves on to the count, a count to
-   effort (when tracked), and effort closes it. Tapping a field opens it for
-   that field. "…" types instead. Effort is only ever picked or typed: no
-   default, plan or earlier set fills it. */
+   a set is logged without the phone keyboard: "10, 2" is 2 taps. The row
+   opens under the first open set at its count, because the load is usually
+   filled already. Picking a load moves on to the count, a count to effort
+   (when tracked), and effort logs the set, with Undo in the toast. Without
+   effort tracking the count logs it. Tapping a field opens it for that
+   field. "…" types instead. Effort is only ever picked or typed: no default,
+   plan or earlier set fills it. */
 /* How far the strip reaches: counts from 1 to 50 (seconds 5 to 600), loads
    from 0 to 25 steps above the current load. */
 const PICK_REPS_MAX = 50, PICK_SECONDS_MAX = 600, PICK_LOAD_STEPS = 25;
@@ -6110,9 +6113,21 @@ function openPicker(setId, field){
   ui.focus = pickerInputId(field, setId);
   render();
 }
+/* What a toast says was logged: "80 kg × 10 · RIR 2". */
+function loggedSetText(ex, s){
+  const metric = setMetric(ex), v = metric && s[metric.field] != null ? metric.label + ' ' + fmtNum(s[metric.field]) : '';
+  const dur = setDuration(s);
+  const main = ex.unit === 'time' || dur != null ? (dur != null ? dur + ' s' : '–')
+    : (ex.unit === 'bw' ? (toNum(s.addedWeight) > 0 ? 'BW +' + fmtNum(s.addedWeight) + ' ' + unitLabel() : 'BW')
+      : fmtNum(perImplement(ex, s.weight)) + ' ' + exerciseLoadLabel(ex) + (implementCountOf(ex) > 1 ? ' each' : '')) + ' × ' + (s.reps != null ? s.reps : '–');
+  return main + (v ? ' · ' + v : '');
+}
 /* A picked value is written like a typed one: a load also fills the empty
-   rows below it (cascadeWeight). Then the picker moves on to the next
-   field, or closes, and Done has the focus. */
+   rows below it (cascadeWeight). Then the picker moves on to the next field.
+   The set's last field logs it: effort, or the count when effort is not
+   tracked. Two cases wait for the done box: a two-sided exercise whose
+   first side is not logged, and an effort picked before any count, which
+   moves the picker to the count. */
 function pickValue(setId, field, value){
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
@@ -6124,7 +6139,15 @@ function pickValue(setId, field, value){
   } else if (field === countField(ex)) setReps(setId, normalizeSetNumber(field, value));
   else { s[field] = normalizeSetNumber(field, value); save({changed:['activeWorkout']}); }
   const metric = setMetric(ex);
-  const next = isLoadField(field) ? countField(ex) : field === countField(ex) && metric ? metric.field : null;
+  const lastField = isEffortField(field) || (field === countField(ex) && !metric);
+  const counted = toNum(countField(ex) === 'durationSeconds' ? setDuration(s) : s.reps) != null;
+  if (lastField && counted && (!isUnilateral(ex) || s.firstSideAt)){
+    ui.valuePicker = null;
+    logPickedSet(setId, field);
+    return;
+  }
+  const next = isLoadField(field) ? countField(ex) : field === countField(ex) && metric ? metric.field
+    : isEffortField(field) && !counted ? countField(ex) : null;
   ui.valuePicker = { setId, field:next };
   ui.focus = 'sd-' + setId;
   render();
