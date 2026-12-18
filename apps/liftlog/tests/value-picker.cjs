@@ -1,11 +1,12 @@
-// Value picker: the open set row picks load, reps and effort from a strip of buttons that scrolls sideways, so "10, 2, Done" logs a set in 3 taps without the phone keyboard. Effort is never filled for you. node apps/liftlog/tests/value-picker.cjs after npm run build.
+// Value picker: the open set row picks load, reps and effort from a strip of buttons that scrolls sideways, so "10, 2" logs a set in 2 taps without the phone keyboard, with Undo in the toast. Effort is never filled for you. node apps/liftlog/tests/value-picker.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
 const def = (id, name, extra) => ({ id, name, category:'Legs', unit:'kg', loadMode:'total', equipmentKey:'', movementFamily:'squat', archived:false, notes:'', url:'', ...extra });
 const lib = [def('squat', 'Squat'), def('plank', 'Plank', { unit:'time', movementFamily:'core' }),
   def('db', 'Dumbbell Press', { category:'Push', movementFamily:'horizontal_push' }),
-  def('dip', 'Dip', { category:'Push', unit:'bw', loadMode:'bodyweight_added', movementFamily:'vertical_push' })];
+  def('dip', 'Dip', { category:'Push', unit:'bw', loadMode:'bodyweight_added', movementFamily:'vertical_push' }),
+  def('one', 'Split Squat', { unilateral:true })];
 const seq = (lo, hi, step) => Array.from({ length:Math.round((hi - lo) / step) + 1 }, (_, i) => String(Math.round((lo + i * step) * 100) / 100));
 const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'working', weight:80, repsMin:8, repsMax:10 };
 
@@ -15,16 +16,16 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, get timer(){return timer}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
-    const begin = (items, effort = 'rir') => page.evaluate(({ lib, items, effort }) => {
+    const begin = (items, effort = 'rir', autoRest = false) => page.evaluate(({ lib, items, effort, autoRest }) => {
       const t = window.testAPI;
       t.state.exercises = JSON.parse(JSON.stringify(lib)); t.state.workouts = []; t.state.activeWorkout = null;
-      t.state.settings.autoRest = false; t.state.settings.effortMetric = effort;
+      t.state.settings.autoRest = autoRest; t.state.settings.effortMetric = effort;
       t.state.routines = [{ id:'r', name:'Legs', items }];
       t.startRoutine('r'); t.navigate('today');
-    }, { lib, items, effort });
+    }, { lib, items, effort, autoRest });
     const picker = () => page.evaluate(() => {
       const el = document.querySelector('#main .value-picker');
       if (!el) return null;
@@ -67,18 +68,26 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.equal(await page.locator('#main .value-picker .vp-cap').evaluate(c => getComputedStyle(c).textTransform), 'uppercase', 'the caption reads REPS');
     assert.equal(await page.locator('#sr-' + (await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].id))).getAttribute('inputmode'), 'none', 'the count field keeps the keyboard closed');
 
-    /* 2. "10, 2, Done": reps fill, the RIR picker follows, RIR closes it, Done logs 10 @ RIR 2. */
+    /* 2. "10, 2": reps fill, the RIR picker follows, and RIR logs the set 10 @ RIR 2. Undo reopens it on RIR. */
     await pick('10 reps');
     assert.equal((await sets())[0].reps, 10);
     p = await picker();
     assert.deepEqual([p.set, p.cap, p.values], [1, 'RIR', ['0', '1', '2', '3', '4', '5']], 'effort follows the count');
     assert.deepEqual(await tethered(), ['se-'], 'the pointer moves to the RIR field');
     assert.equal(await page.evaluate(() => document.activeElement.className.includes('set-done-btn')), true, 'Done has the focus');
+    const toastText = () => page.locator('#toast-region .toast').last().textContent();
+    const undo = () => page.locator('#toast-region button', { hasText:'Undo' }).click();
+    await pick('RIR 1');
+    assert.deepEqual((await sets())[0], { done:true, reps:10, sec:null, rir:1 }, 'the RIR tap logs the set');
+    assert.equal(await toastText(), 'Set 1 logged: 80 kg × 10 · RIR 1Undo', 'the toast names the set and offers Undo');
+    p = await picker();
+    assert.deepEqual([p.set, p.cap], [2, 'reps'], 'the next open set gets the count picker');
+    await undo();
+    assert.deepEqual((await sets())[0], { done:false, reps:10, sec:null, rir:1 }, 'Undo reopens the set with its figures');
+    p = await picker();
+    assert.deepEqual([p.set, p.cap, p.pressed], [1, 'RIR', ['1']], 'the picker reopens on RIR');
     await pick('RIR 2');
-    assert.equal((await sets())[0].rir, 2);
-    assert.equal(await picker(), null, 'picking effort closes the picker');
-    await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
-    assert.deepEqual((await sets())[0], { done:true, reps:10, sec:null, rir:2 }, '3 taps logged 10 @ RIR 2');
+    assert.deepEqual((await sets())[0], { done:true, reps:10, sec:null, rir:2 }, '2 taps logged 10 @ RIR 2');
     p = await picker();
     assert.deepEqual([p.set, p.cap], [2, 'reps'], 'the next open set gets the count picker');
 
@@ -115,13 +124,14 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.deepEqual((await picker()).values, ['7', '7.5', '8', '8.5', '9', '9.5', '10']);
 
     /* 7. A timed set steps in 5 seconds to 2:00, then 15 to 10:00; the picker fits a 320 px screen. */
-    await begin([{ id:'i0', exerciseId:'plank', sets:1, repsMin:30, repsMax:45 }], 'none');
+    await begin([{ id:'i0', exerciseId:'plank', sets:2, repsMin:30, repsMax:45 }], 'none');
     p = await picker();
     assert.deepEqual([p.cap, p.values, p.target], ['sec', seq(5, 120, 5).concat(seq(135, 600, 15)), ['30', '35', '40', '45']]);
     assert.equal(await centred(), '40');
     await pick('40 sec');
-    assert.equal((await sets())[0].sec, 40);
-    assert.equal(await picker(), null, 'without effort tracking the count closes the picker');
+    assert.deepEqual((await sets())[0], { done:true, reps:null, sec:40, rir:null }, 'without effort tracking the count logs the set');
+    assert.equal(await toastText(), 'Set 1 logged: 40 sUndo');
+    assert.equal((await picker()).set, 2, 'and the picker moves to the next set');
     await page.locator('#main .set-row:not(.is-done) input[data-field="durationSeconds"]').click();
     await page.setViewportSize({ width:320, height:640 });
     const fit = () => page.evaluate(() => {
@@ -188,6 +198,55 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.deepEqual([p.values.slice(31, 35), p.pressed], [['77.5', '80', '81', '82.5'], ['81']]);
     assert.equal(await centred(), '81');
 
-    console.log('value picker: 11 checks passed');
+
+    /* 12. RIR on the last set logs it and moves to the next exercise. Undo comes back to the set and stops its rest. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:1, repsMin:8, repsMax:10, weight:80 },
+      { id:'i1', exerciseId:'dip', sets:1, repsMin:8, repsMax:10 }], 'rir', true);
+    await pick('9 reps');
+    await pick('RIR 3');
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 1, 'the last set moves on to Dip');
+    await page.locator('#toast-region button', { hasText:'Undo' }).click();
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 0, 'Undo returns to Squat');
+    assert.deepEqual((await sets())[0], { done:false, reps:9, sec:null, rir:3 });
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), false, 'the rest clock is stopped');
+    await pick('RIR 3');
+    assert.equal((await sets())[0].done, true, 'the set logs again');
+
+    /* 13. A set with a rest from autoRest: Undo stops the clock the log started, and the next log starts it again. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }], 'rir', true);
+    await pick('8 reps');
+    await pick('RIR 2');
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the log starts the rest');
+    await undo();
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), false, 'Undo stops it');
+    await pick('RIR 2');
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'logging again starts it');
+
+    /* 14. RIR picked before any count waits for the count, which the done box would otherwise fill from the plan. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }]);
+    const first = await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].id);
+    await page.locator('#se-' + first).click();
+    await pick('RIR 2');
+    assert.deepEqual((await sets())[0], { done:false, reps:null, sec:null, rir:2 }, 'no count, no log');
+    assert.equal((await picker()).cap, 'reps', 'the picker asks for the count');
+    await pick('8 reps');
+    p = await picker();
+    assert.deepEqual([p.cap, p.pressed], ['RIR', ['2']]);
+    await pick('RIR 2');
+    assert.equal((await sets())[0].done, true);
+
+    /* 15. One side at a time: RIR waits for the first side, then logs the set once that side is in. */
+    await begin([{ id:'i0', exerciseId:'one', sets:2, repsMin:8, repsMax:10, weight:20 }]);
+    await pick('8 reps');
+    await pick('RIR 2');
+    assert.deepEqual((await sets())[0], { done:false, reps:8, sec:null, rir:2 }, 'the first side is not logged by a pick');
+    await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
+    assert.equal((await sets())[0].done, false, 'the box logged the first side');
+    await page.locator('#se-' + (await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].id))).click();
+    await pick('RIR 1');
+    assert.deepEqual((await sets())[0], { done:true, reps:8, sec:null, rir:1 }, 'with the first side in, RIR logs the set');
+    assert.deepEqual(errors, []);
+
+    console.log('value picker: 15 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
