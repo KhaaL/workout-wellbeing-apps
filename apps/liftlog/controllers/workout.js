@@ -612,7 +612,7 @@ function openSwapDialog(){
   const dialog = document.createElement('dialog'); dialog.className = 'numeric-editor'; dialog.setAttribute('aria-label', 'Swap ' + ex.name);
   const heading = document.createElement('h2'); heading.textContent = 'Swap ' + ex.name; dialog.append(heading);
   const hint = document.createElement('p'); hint.className = 'hint';
-  hint.textContent = 'For this session only; the routine is unchanged. The new exercise keeps ' + (ex.plannedSets || ex.sets.length) + ' sets' +
+  hint.textContent = 'For this session only; the template or plan is unchanged. The new exercise keeps ' + (ex.plannedSets || ex.sets.length) + ' sets' +
     (ex.targetRepsMin != null ? ' of ' + ex.targetRepsMin + (ex.targetRepsMax !== ex.targetRepsMin ? ' to ' + ex.targetRepsMax : '') + (ex.unit === 'time' ? ' seconds' : ' reps') : '') +
     (ex.targetRir != null ? ' at RIR ' + ex.targetRir : '') + '.';
   const label = document.createElement('label'); label.className = 'field'; const cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = 'Swap for';
@@ -666,7 +666,7 @@ function confirmExerciseRemoval(w, ex){
     { label:'Cancel', value:'cancel', cls:'', autofocus:true },
     { label:'Remove from session', value:'session', cls:'btn-danger' }
   ];
-  if (inRoutine) buttons.push({ label:'Remove from routine too', value:'routine', cls:'btn-danger-solid' });
+  if (inRoutine) buttons.push({ label:'Remove from ' + context.routineNoun(routine) + ' too', value:'routine', cls:'btn-danger-solid' });
 
   context.dialog({
     title:'Remove \u201C' + ex.name + '\u201D?',

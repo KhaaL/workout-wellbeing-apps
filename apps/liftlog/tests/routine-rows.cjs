@@ -25,14 +25,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#detail-start').isVisible(), true, 'the sheet starts it');
     await page.locator('#detail-close').click();
 
-    /* 1b. What is ahead comes first: Planned, Routines, then the last session. With no routines the last session still shows. */
+    /* 1b. What is ahead comes first: Planned, Templates, then the last session. With no templates the last session still shows. */
     await page.waitForFunction(() => !document.querySelector('#detail-dlg').open);
     await page.evaluate(() => { const t = window.testAPI;
       t.state.routines.push({ ...JSON.parse(JSON.stringify(t.state.routines[1])), id:'p1', name:'Day C', plan:true, plannedFor:null });
       t.state.workouts = [{ id:'w1', routineId:'r1', routineName:'Day A', startedAt:Date.now() - 9e7, finishedAt:Date.now() - 8.7e7, notes:'', exercises:[{ id:'x', exerciseId:'a', name:'Bench', unit:'kg', sets:[{ id:'s', unit:'kg', weight:40, reps:8, completed:true }] }] }];
       t.render(); });
-    const order = () => page.evaluate(() => [...document.querySelectorAll('#main [aria-label="Planned sessions"], #main [aria-label="Routines"], #main [aria-label="Last session"]')].map(el => el.getAttribute('aria-label')));
-    assert.deepEqual(await order(), ['Planned sessions', 'Routines', 'Last session']);
+    const order = () => page.evaluate(() => [...document.querySelectorAll('#main [aria-label="Planned sessions"], #main [aria-label="Templates"], #main [aria-label="Last session"]')].map(el => el.getAttribute('aria-label')));
+    assert.deepEqual(await order(), ['Planned sessions', 'Templates', 'Last session']);
     await page.evaluate(() => { const t = window.testAPI; window.kept = t.state.routines.filter(r => !r.plan); t.state.routines = []; t.render(); });
     assert.deepEqual(await order(), ['Last session']);
     await page.evaluate(() => { const t = window.testAPI; t.state.routines = window.kept; t.state.workouts = []; t.render(); });
@@ -69,7 +69,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     /* 4. Cancel, then Save; Add exercise is the footer's last button, at its far right, apart from both. */
     assert.equal(await page.locator('#routine-form .routine-tools .ov-tool-title', { hasText:'Add exercise' }).count(), 0, 'no separate Add exercise band');
     assert.deepEqual(await page.locator('#routine-form .form-footer button:visible').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label') || b.textContent.trim())),
-      ['Cancel', 'Save routine', 'Add exercise…']);
+      ['Cancel', 'Save template', 'Add exercise…']);
     assert.equal(await page.evaluate(() => {
       const f = document.querySelector('#routine-form .form-footer').getBoundingClientRect(), add = document.getElementById('routine-add-open').getBoundingClientRect();
       return Math.abs(f.right - add.right) < 1 && add.top < f.bottom;

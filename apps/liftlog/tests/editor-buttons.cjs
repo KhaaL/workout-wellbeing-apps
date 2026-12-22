@@ -35,7 +35,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const actionRows = () => page.locator('#detail-actions button').evaluateAll(bs => new Set(bs.map(b => Math.round(b.getBoundingClientRect().top))).size);
     assert.equal(await page.locator('#detail-edit').getAttribute('aria-label'), 'Edit session');
     assert.equal(await iconOnly(page.locator('#detail-edit')), true, 'Edit session is the pencil alone');
-    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Delete session', 'Copy to clipboard', 'Edit session']);
+    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Delete session', 'Copy to clipboard', 'Save as template…', 'Edit session']);
     assert.equal(await actionRows(), 1, 'one row at 390 px');
     await page.setViewportSize({ width:320, height:900 });
     assert.equal(await actionRows(), 1, 'one row at 320 px');
@@ -59,14 +59,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#detail-edit').getAttribute('aria-label'), 'Edit Push');
     assert.equal(await iconOnly(page.locator('#detail-edit')), true, 'the routine sheet\u2019s Edit is the pencil alone');
     await page.locator('#detail-edit').click();
-    assert.equal(await isSave(page.getByRole('button', { name:'Save routine', exact:true })), true);
+    assert.equal(await isSave(page.getByRole('button', { name:'Save template', exact:true })), true);
     assert.equal(await page.locator('#routine-form select#routine-add-select').count(), 0, 'no inline picker');
     await page.locator('#routine-add-open').click();
     const pick = page.getByRole('dialog', { name:'Add exercise' });
     await pick.locator('select').selectOption({ label:'Dip Machine' });
     await pick.getByRole('button', { name:'Add' }).click();
     await page.waitForFunction(() => window.testAPI.ui.routineDraft && window.testAPI.ui.routineDraft.items.some(it => it.exerciseId === 'c'));
-    await page.getByRole('button', { name:'Save routine', exact:true }).click();
+    await page.getByRole('button', { name:'Save template', exact:true }).click();
     await page.waitForFunction(() => window.testAPI.state.routines[0].items.length === 2);
 
     /* 4. The exercise editor and the set editor save with the floppy disk. */

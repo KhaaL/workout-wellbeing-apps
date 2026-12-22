@@ -1173,11 +1173,18 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
    is the trash alone and a set row's edit is the pencil: it stays last on the
    one row of actions. Its aria-label names it. */
 .detail-actions .btn-icon{ min-width:44px; padding-inline:10px; justify-content:center; }
-/* and below 400px Duplicate keeps its icon and gives up its label (its
-   aria-label still names it), as the timer toggle does */
+/* The two template buttons shorten on the narrowest phones, so the row of
+   actions stays one row; their aria-label is the long form. */
+.detail-actions .label-short{ display:none; }
+@media (max-width:360px){
+  .detail-actions .label-long, #detail-template svg, #detail-keep svg{ display:none; }
+  .detail-actions .label-short{ display:inline; }
+}
+/* and below 400px Duplicate and Copy to clipboard keep their icon and give up
+   their label (the aria-label still names them), as the timer toggle does */
 @media (max-width:400px){
-  #detail-dup span{ display:none; }
-  #detail-dup{ min-width:44px; padding-inline:10px; }
+  #detail-dup span, #detail-copy span{ display:none; }
+  #detail-dup, #detail-copy{ min-width:44px; padding-inline:10px; }
 }
 /* below 360px Copy to clipboard does the same, so a session's Delete, Copy
    and Edit stay on one row */
@@ -1554,7 +1561,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
     <div id="schema-body"></div>
   </div>
   <div class="dlg-actions">
-    <button type="button" class="btn" data-action="sample-routines">Sample routines file</button>
+    <button type="button" class="btn" data-action="sample-routines">Sample templates file</button>
     <button type="button" class="btn" data-action="sample-history">Sample history file</button>
     <button type="button" class="btn btn-primary" data-action="schema-close" autofocus>Close</button>
   </div>
@@ -1563,7 +1570,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 <dialog id="pair-dlg" class="dlg-wide" aria-labelledby="pair-title">
   <div class="dlg-body">
     <h2 id="pair-title">Either of</h2>
-    <p class="desc" id="pair-desc">Choose two exercises already in this routine. Starting either one asks whether to remove the other from that workout only.</p>
+    <p class="desc" id="pair-desc">Choose two exercises already in this template. Starting either one asks whether to remove the other from that workout only.</p>
     <div id="pair-existing" class="routine-pair-existing"></div>
     <div id="pair-picker" class="routine-pair-fields">
       <label class="field"><span class="cap">First exercise</span><select id="pair-first" data-change="pair-first"></select></label>
@@ -1590,7 +1597,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   </div>
   <div class="dlg-actions">
     <button type="button" class="btn" id="import-match-cancel">Cancel import</button>
-    <button type="button" class="btn btn-primary" id="import-match-ok">Import routines</button>
+    <button type="button" class="btn btn-primary" id="import-match-ok">Import templates</button>
   </div>
 </dialog>
 
@@ -2059,7 +2066,7 @@ const SHORTCUTS = [
   { keys:['t'], text:'Go to Workout' },
   { keys:['h'], text:'Go to History' },
   { keys:['e'], text:'Go to Exercises' },
-  { keys:['s'], text:'Start the first plan or routine · save current edit' },
+  { keys:['s'], text:'Start the first plan or template · save current edit' },
   { keys:['p'], text:'Previous exercise' },
   { keys:['n'], text:'Next exercise' },
   { keys:['space'], text:'Start / pause rest timer' },
@@ -4055,6 +4062,7 @@ function workoutController(){
     get fmtNum(){return fmtNum;},
     get inferMovementFamily(){return inferMovementFamily;},
     get isPlan(){return isPlan;},
+    get routineNoun(){return routineNoun;},
     get setTarget(){return setTarget;},
     get workEntries(){return workEntries;},
     get perImplement(){return perImplement;},
@@ -4148,6 +4156,8 @@ function routinesController(){
     get $(){return $;},
     get ITEM_LIMITS(){return ITEM_LIMITS;},
     get PAIR_KEYS(){return PAIR_KEYS;},
+    get canonicalExerciseId(){return canonicalExerciseId;},
+    get saveIconBtn(){return saveIconBtn;},
     get SORTABLES(){return SORTABLES;},
     get clamp(){return clamp;},
     get confirmDlg(){return confirmDlg;},
@@ -4205,6 +4215,7 @@ function openPairDialog(...args){return routinesController().openPairDialog(...a
 function closePairDialog(...args){return routinesController().closePairDialog(...args);}
 function addPair(...args){return routinesController().addPair(...args);}
 const isPlan=routinesController().isPlan;
+const routineNoun=routinesController().routineNoun;
 const stableRoutines=routinesController().stableRoutines;
 function localDay(...args){return routinesController().localDay(...args);}
 function validPlanDay(...args){return routinesController().validPlanDay(...args);}
@@ -4216,6 +4227,9 @@ function defaultRoutineId(...args){return routinesController().defaultRoutineId(
 function newRoutineDraft(...args){return routinesController().newRoutineDraft(...args);}
 function newPlanDraft(...args){return routinesController().newPlanDraft(...args);}
 function saveRoutineDraft(...args){return routinesController().saveRoutineDraft(...args);}
+function keepPlanAsTemplate(...args){return routinesController().keepPlanAsTemplate(...args);}
+function templateDraftFrom(...args){return routinesController().templateDraftFrom(...args);}
+function openSaveAsTemplate(...args){return routinesController().openSaveAsTemplate(...args);}
 function duplicateRoutine(...args){return routinesController().duplicateRoutine(...args);}
 function deleteRoutine(...args){return routinesController().deleteRoutine(...args);}
 function routineStep(...args){return routinesController().routineStep(...args);}
@@ -4446,7 +4460,7 @@ function applyFullBackup(obj, pauseCode = 'import'){
      history and default settings. Anything that names itself as another kind is
      turned away with the importer that does want it. */
   if (obj && (obj.kind === 'routines' || obj.kind === 'history')){
-    toast('That is a ' + obj.kind + ' file. Import it under Transfer routines & history.'); return;
+    toast('That is a ' + (obj.kind === 'routines' ? 'templates' : 'history') + ' file. Import it under Transfer templates & history.'); return;
   }
   const expected = localRevisionKey();
   let candidate;
@@ -4461,7 +4475,7 @@ function applyFullBackup(obj, pauseCode = 'import'){
   const runningText = running ? ' The workout in progress (' + (running.routineName || 'Workout') + ' \u00b7 ' +
     plural(workoutSets(running), 'set') + ' logged) moves to Recently deleted, where you can restore it.' : '';
   return coordinateRemote(async ctx => {
-    const ok = await confirmDlg('Restore backup?', 'This replaces local exercises, routines, history and settings.' + runningText + ' Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Restore backup', true);
+    const ok = await confirmDlg('Restore backup?', 'This replaces local exercises, templates, history and settings.' + runningText + ' Cloud sync is paused and will stay paused until you choose which copy to keep.', 'Restore backup', true);
     assertRemote(ctx);
     if (!ok){ toast('Restore cancelled. Cloud sync stays paused.'); return false; }
     if (expected !== localRevisionKey()){ toast('Local data changed during review. Restore cancelled.'); return false; }
@@ -4611,7 +4625,7 @@ function createStoragePanel(){
   storagePanel=WorkoutStorage.createStoragePanel({appName:'Liftlog',namespace:'liftlog.v1',remote:remoteEngine,persistence,
     confirm:(...args)=>confirmDlg(...args),toast:(...args)=>toast(...args),download:(raw,name)=>downloadBlob(new Blob([raw],{type:'application/json'}),name),
     since:sinceLabel,onChange:()=>render(),
-    backup:{contents:'exercises, routines, history and preferences',download:exportData,restore:obj=>applyFullBackup(obj,'import'),
+    backup:{contents:'exercises, templates, history and preferences',download:exportData,restore:obj=>applyFullBackup(obj,'import'),
       size:()=>{try{return new Blob([localStorage.getItem(LS_KEY)||'']).size;}catch(e){return 0;}},
       info:()=>{const info=lastBackupInfo();return {at:info.at,where:info.where==='remote storage'?'cloud':info.where?'file':null,stale:backupIsStale()};}},
     recovery:{restore:obj=>applyFullBackup(obj,'recovery'),
@@ -4696,9 +4710,9 @@ function routinesPayload(exercises, routines){
   };
 }
 function exportRoutines(){
-  if (!state.routines.length){ toast('No routines to export'); return; }
+  if (!state.routines.length){ toast('No templates to export'); return; }
   downloadJSON(routinesPayload(state.exercises, state.routines), dateStamp('liftlog-routines'));
-  toast('Routines exported');
+  toast('Templates exported');
 }
 /* ---------- routine import: matching exercises to the Library ----------
    Planned first, written second, so uncertain matches can be put to the user
@@ -4791,7 +4805,7 @@ function planRoutineImport(obj){
    choice whose exercise has gone since the review falls back to creating. */
 function applyRoutineImport(plan, choices){
   const resolved = new Map();
-  let addedR = 0, skippedR = plan.skipped, addedEx = 0, matchedEx = 0;
+  let addedR = 0, addedPlans = 0, skippedR = plan.skipped, addedEx = 0, matchedEx = 0;
   plan.matches.forEach(m => {
     const choice = choices && choices.has(m.src) ? choices.get(m.src) : m.target;
     let local = choice ? exerciseById(choice) : null;
@@ -4848,7 +4862,7 @@ function applyRoutineImport(plan, choices){
       return b && !more.length && x && y ? keptSupersetKey(x, y) : null; }).filter(Boolean);
     state.routines.push(normalizeKeptSupersets({ ...normalizePlanFields({ id:routineId, name:String(r.name).trim(), items,
       plan:r.plan === true, plannedFor:r.plannedFor }), keptSupersets:kept }));
-    addedR++;
+    addedR++; if (r.plan === true) addedPlans++;
   });
   /* A routine import may promote an ID that was previously known only from
      history. It is now its own live Library identity, so any older review
@@ -4856,7 +4870,7 @@ function applyRoutineImport(plan, choices){
   state.exerciseLinks = (state.exerciseLinks || []).filter(link => !exerciseById(link.sourceId));
   state.historySeparateIds = (state.historySeparateIds || []).filter(id => !exerciseById(id));
   save(); render();
-  toast('Imported ' + plural(addedR, 'routine') +
+  toast('Imported ' + ([addedR - addedPlans ? plural(addedR - addedPlans, 'template') : '', addedPlans ? plural(addedPlans, 'plan') : ''].filter(Boolean).join(' and ') || '0 templates') +
     (skippedR ? ' · skipped ' + skippedR + ' duplicate or invalid' : '') +
     (matchedEx ? ' · matched ' + plural(matchedEx, 'existing exercise', 's') : '') +
     (addedEx ? ' · added ' + plural(addedEx, 'new exercise', 's') : '') +
@@ -4887,7 +4901,7 @@ function importSupersetFlags(plan, choiceFor){
   }).filter(flag => flag.pairs.length);
 }
 function importSupersetFlagsHTML(flags){
-  return '<p><strong>Supersets worth a second look</strong> <span class="hint">(imported as written; you can split or keep them in the routine editor)</span></p><ul>' +
+  return '<p><strong>Supersets worth a second look</strong> <span class="hint">(imported as written; you can split or keep them in the template editor)</span></p><ul>' +
     flags.map(f => '<li>' + esc(f.name) + ': ' + f.pairs.map(p => esc(p.names.join(' + ')) + ' (' + esc(p.reasons.join('; ')) + ')').join(' · ') + '</li>').join('') + '</ul>';
 }
 function importMatchNote(m){
@@ -4983,7 +4997,7 @@ function importRoutines(file){
     const newer = newerFileMessage(obj);
     if (newer){ toast(newer); return; }
     const plan = planRoutineImport(obj);
-    if (!plan){ toast('No routines found in that file'); return; }
+    if (!plan){ toast('No templates found in that file'); return; }
     plan.unknownSetTypes = unknownSetTypeCount(obj);
     const review = plan.matches.filter(m => m.status === 'review');
     const flagged = importSupersetFlags(plan, m => m.target).length > 0;
@@ -5128,28 +5142,28 @@ function schemaHelpHTML(){
       'same shape. Every value is clamped or dropped on the way in, so a malformed field costs you that ' +
       'field, not the import. Unknown fields are ignored.</p>' +
 
-    '<h3 class="sh-h">Routines file</h3>' +
-    '<p class="desc">A routine references exercises by <code>exerciseId</code>. Each id is resolved against your ' +
+    '<h3 class="sh-h">Templates file</h3>' +
+    '<p class="desc">A template references exercises by <code>exerciseId</code>. Each id is resolved against your ' +
       'exercises first, then by name, and finally created from the file\u2019s own <code>exercises</code> array \u2014 ' +
-      'which is why routines travel with the exercises they need. When a name is only similar, or matches an exercise ' +
+      'which is why templates travel with the exercises they need. When a name is only similar, or matches an exercise ' +
       'recorded differently, the import asks which of your exercises to use before changing anything. ' +
-      'Routines whose name you already have are skipped. An item can carry a <code>setPlan</code> with one entry per set ' +
-      '(the sample\u2019s Upper body routine has two), and <code>implementCount</code> for a load spread over several implements. ' +
+      'Templates whose name you already have are skipped. An item can carry a <code>setPlan</code> with one entry per set ' +
+      '(the sample\u2019s Upper body template has two), and <code>implementCount</code> for a load spread over several implements. ' +
       'An exercise can name its muscle <code>group</code> (the sample\u2019s Calf Raise sets <code>none</code>).</p>' +
     rows([
       ['routines[]', 'required', 'The list. A bare top-level array is accepted too.'],
-      ['routines[].name', 'string, required', 'Skipped if missing, or if a routine of that name already exists (for a plan: that name on that day).'],
-      ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on the Workout tab, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a stable routine.'],
+      ['routines[].name', 'string, required', 'Skipped if missing, or if a template of that name already exists (for a plan: that name on that day).'],
+      ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on the Workout tab, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a template.'],
       ['routines[].plannedFor', 'optional string', 'A plan’s calendar day as <code>YYYY-MM-DD</code>. Missing or invalid means anytime; a past day stays listed as overdue until the plan is started or deleted.'],
-      ['routines[].keptSupersets', 'optional array', 'Superset warnings you chose to keep in this routine: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the routine’s supersets are dropped. The import review does not list a kept pair.'],
+      ['routines[].keptSupersets', 'optional array', 'Superset warnings you chose to keep in this template: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the template’s supersets are dropped. The import review does not list a kept pair.'],
       ['routines[].items[]', 'required', 'One entry per exercise; order is the order you train in.'],
       ['items[].exerciseId', 'string, required', 'Resolved by id, then name, then created from <code>exercises[]</code>. Uncertain matches are confirmed in a review before import.'],
       ['items[].sets', 'integer', 'Clamped to ' + L.sets[0] + '\u2013' + L.sets[1] + '. Default 3.'],
       ['items[].repsMin', 'integer', 'Lower rep target, clamped to ' + L.reps[0] + '\u2013' + L.reps[1] + '. Default 8. For a timed movement this is <em>seconds</em>. Legacy <code>reps</code> is accepted as both bounds.'],
       ['items[].repsMax', 'integer', 'Upper rep target, clamped to the same range. Values below <code>repsMin</code> are reordered.'],
       ['items[].targetRir', 'integer | null', 'Optional target reps in reserve, clamped to 0\u201310. When set, RIR is shown while logging this exercise.'],
-      ['items[].eitherOf', 'optional string', 'Exactly two different exercises in a routine share a key to form an either-of pair. They are placed together; logging the first set of one asks whether to remove the other from that workout only. Invalid or incomplete pairs become independent exercises.'],
-      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a routine share a key to form a superset. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and a superset at once. Invalid or incomplete supersets become independent exercises. Finished workouts do not record supersets.'],
+      ['items[].eitherOf', 'optional string', 'Exactly two different exercises in a template share a key to form an either-of pair. They are placed together; logging the first set of one asks whether to remove the other from that workout only. Invalid or incomplete pairs become independent exercises.'],
+      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a template share a key to form a superset. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and a superset at once. Invalid or incomplete supersets become independent exercises. Finished workouts do not record supersets.'],
       ['items[].weight', 'number | null', 'Planned load, or added load for a bodyweight exercise. <code>null</code> uses last time\u2019s figure.'],
       ['items[].setPlan', 'optional array', 'One entry per set, in order, each with its own load and target. When present it overrides <code>sets</code>, <code>repsMin</code>, <code>repsMax</code>, <code>targetRir</code> and <code>weight</code>, which stay as a summary for older versions. <code>sets</code> becomes the number of non-warm-up entries. Unknown entry types are dropped; a plan with no non-warm-up entry is dropped whole.'],
       ['setPlan[].type', 'enum', '<code>warmup</code> \u00b7 <code>working</code> \u00b7 <code>top</code> \u00b7 <code>backoff</code>. Warm-ups are tagged W and count toward neither volume nor records; top and back-off sets are tagged T and B. In a superset only non-warm-up sets alternate.'],
@@ -5184,8 +5198,8 @@ function schemaHelpHTML(){
       ['workouts[].finishedAt', 'same | null', 'Pulled up to <code>startedAt</code> if it would be earlier.'],
       ['workouts[].exercises[]', 'required', 'Per-exercise blocks, each with its own <code>sets[]</code>.'],
       ['exercises[].unit', 'enum', 'One of ' + units + '; decides how a set is read when <code>setType</code> is absent.'],
-      ['exercises[].targetRepsMin', 'number | null', 'Lower rep or seconds target copied from the routine when the workout starts. Legacy <code>targetReps</code> is accepted as both bounds.'],
-      ['exercises[].targetRepsMax', 'number | null', 'Upper rep or seconds target copied from the routine when the workout starts.'],
+      ['exercises[].targetRepsMin', 'number | null', 'Lower rep or seconds target copied from the template when the workout starts. Legacy <code>targetReps</code> is accepted as both bounds.'],
+      ['exercises[].targetRepsMax', 'number | null', 'Upper rep or seconds target copied from the template when the workout starts.'],
       ['exercises[].targetRir', 'integer | null', 'Optional prescribed reps in reserve, clamped to 0\u201310.'],
       ['exercises[].excludeFromProgression', 'optional object', '<code>{ reason, note? }</code>, reason one of ' + Object.keys(EXCLUDE_REASONS).map(k => '<code>' + k + '</code>').join(' \u00b7 ') + '. The exercise\u2019s sets still count for volume, records and history; the stall check and load suggestions skip this session of it. An invalid value is dropped.'],
       ['sets[].setType', 'enum', SET_TYPES.map(t => '<code>' + t + '</code>').join(' · ') + '. Decides which fields carry the measurement.'],
@@ -5199,7 +5213,7 @@ function schemaHelpHTML(){
       ['sets[].countForVolume', 'boolean', 'Default true. <code>false</code> marks a warm-up: performed, but out of the totals. <code>includeInVolume</code> is accepted as an alias.'],
       ['sets[].countForPR', 'boolean', 'Default true. <code>false</code> keeps a set out of records.'],
       ['sets[].firstSide / firstSideAt', 'optional enum / epoch ms', 'On a unilateral set: the side done first (<code>left</code> or <code>right</code>) and when. <code>completedAt</code> is when the second side, and so the set, was done. A schema 1.18 <code>leftDoneAt</code> reads as the left side first.'],
-      ['sets[].role', 'optional enum', '<code>top</code> or <code>backoff</code>, from a routine set plan. Working sets have none; warm-ups use <code>countForVolume</code>.'],
+      ['sets[].role', 'optional enum', '<code>top</code> or <code>backoff</code>, from a template set plan. Working sets have none; warm-ups use <code>countForVolume</code>.'],
       ['sets[].targetRepsMin / targetRepsMax / targetRir', 'optional number', 'The set\u2019s own target from a set plan. Without them a set uses its exercise\u2019s target.'],
       ['bodyweights[]', 'optional', 'Dated entries with <code>id</code>, <code>loggedAt</code>, <code>weight</code>, and <code>unit</code>. Used for bodyweight volume and progression.'],
       ['exerciseLinks[]', 'optional', 'Same progression series links from a historical <code>sourceId</code> to a current <code>targetId</code>. Load mode, equipment key and measurement must be compatible; movement family remains independent. Workout records are never rewritten.'],
@@ -5210,8 +5224,8 @@ function schemaHelpHTML(){
 
     '<p class="hint mt-3">Schema version <code>' + esc(EXPORT_SCHEMA) + '</code>. ' +
       'The two examples above are the files the buttons below download \u2014 they are generated by the same code ' +
-      'that writes a real export, so they always import cleanly. The downloaded routines file also lists your exercise ' +
-      'library with its ids, so a routine written from it imports onto your own exercises; a sample exercise with the ' +
+      'that writes a real export, so they always import cleanly. The downloaded templates file also lists your exercise ' +
+      'library with its ids, so a template written from it imports onto your own exercises; a sample exercise with the ' +
       'name of one of yours is replaced by it.</p>';
 }
 
@@ -5253,7 +5267,7 @@ function downloadSample(kind){
   if (kind === 'routines'){
     const { file, count } = sampleRoutinesDownload();
     downloadJSON(file, 'liftlog-sample-routines.json');
-    toast(count ? 'Sample routines file downloaded, with your ' + plural(count, 'exercise') : 'Sample routines file downloaded');
+    toast(count ? 'Sample templates file downloaded, with your ' + plural(count, 'exercise') : 'Sample templates file downloaded');
   } else {
     downloadJSON(sampleHistoryFile(), 'liftlog-sample-history.json');
     toast('Sample history file downloaded');
@@ -5453,7 +5467,7 @@ async function clearWorkoutData(){
   if(state.activeWorkout){toast('Finish or discard the saved workout before clearing workout data');return false;}
   const expected=localRevisionKey();
   const ok=await confirmDlg('Clear workout data?',
-    'Finished workouts will be removed from this device. Bodyweight entries, exercises, routines, settings and remote backup configuration are kept. A full recovery copy is saved and cloud uploads stay paused until you review the data.',
+    'Finished workouts will be removed from this device. Bodyweight entries, exercises, templates, settings and remote backup configuration are kept. A full recovery copy is saved and cloud uploads stay paused until you review the data.',
     'Clear workout data',true);
   if(!ok)return false;
   try{
@@ -5588,7 +5602,7 @@ function syncDetailSheet(){
     refillSheet(dlg, () => {
       $('#detail-title').textContent = sheet.title(item);
       $('#detail-sub').textContent = sheet.sub(item);
-      $('#detail-close').setAttribute('aria-label', 'Close ' + sheet.noun);
+      $('#detail-close').setAttribute('aria-label', 'Close ' + (typeof sheet.noun === 'function' ? sheet.noun(item) : sheet.noun));
       $('#detail-body').innerHTML = sheet.body(item);
       $('#detail-actions').innerHTML = sheet.actions(item);
     });
@@ -5841,8 +5855,8 @@ function loadCueTableHTML(routine){
     (open ? '<tr class="cue-actions-row"><td colspan="5">' + loadCueActionsHTML(cue, ex.name) + '</td></tr>' : '');
   }).join('');
   const footnotes = [
-    notes.has('rir') ? 'Check RIR first: the routine sets no RIR target, so confirm good technique and 1–2 reps in reserve before adding load.' : '',
-    notes.has('planned') ? 'Planned: the routine sets this weight, so sessions start there. Edit the routine to change it.' : '',
+    notes.has('rir') ? 'Check RIR first: the ' + routineNoun(routine) + ' sets no RIR target, so confirm good technique and 1–2 reps in reserve before adding load.' : '',
+    notes.has('planned') ? 'Planned: the ' + routineNoun(routine) + ' sets this weight, so sessions start there. Edit the ' + routineNoun(routine) + ' to change it.' : '',
     notes.has('held') ? 'RIR not logged: every set met the reps, but a suggestion needs RIR on each set.' : ''
   ].filter(Boolean);
   return '<table class="cue-table"><caption class="sr-only">Load suggestions for ' + esc(routine.name) + '</caption>' +
@@ -6677,7 +6691,7 @@ function exerciseOptions(selected, skip){
    ever for looking, and there is one editor per kind rather than two. */
 const DETAIL_SHEETS = {
   routine:{
-    view:'today', noun:'routine', find:id => routineById(id),
+    view:'today', noun:routineNoun, find:id => routineById(id),
     title:r => r.name, sub:r => (isPlan(r) ? 'Plan · ' + planDay(r).label + ' · ' : '') + routineSummary(r.items),
     body:routineDetailHTML, actions:routineDetailActions
   },
@@ -6700,14 +6714,14 @@ const DETAIL_SHEETS = {
      exercise's sheet in Exercises, Edit swaps that sheet for this one. */
   exerciseEdit:{
     view:'today', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
-    title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to this workout and every routine',
+    title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to this workout and every template and plan',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
     actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
       saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
   },
   exerciseEditLib:{
     view:'exercises', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
-    title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to every routine and to future workouts',
+    title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to every template, every plan and to future workouts',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
     actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
       saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
@@ -6789,7 +6803,7 @@ function routineItemTarget(it, e){
 /* Pairs keep the routine editor's bracket, so an either-of or a superset looks
    the same wherever the routine is drawn. */
 function routineDetailHTML(r){
-  if (!r.items.length) return '<div class="detail-section"><p class="muted small">No exercises yet. Edit the routine to add some.</p></div>';
+  if (!r.items.length) return '<div class="detail-section"><p class="muted small">No exercises yet. Edit the ' + routineNoun(r) + ' to add some.</p></div>';
   /* Guidance first: it is the part of the sheet that changes what you load
      next time, and it exists only when a target has actually been met. */
   const cues = loadCueTableHTML(r);
@@ -6818,7 +6832,8 @@ function routineDetailHTML(r){
 }
 function routineDetailActions(r){
   return detailBtn('detail-del', 'routine-del', r.id, 'Delete ' + r.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
-    (isPlan(r) ? '' : detailBtn('detail-plan', 'routine-plan-new', r.id, 'Plan a session from ' + r.name, IC.plus + '<span>Plan…</span>')) +
+    (isPlan(r) ? detailBtn('detail-keep', 'routine-keep', r.id, 'Keep ' + r.name + ' as a template', IC.plus + '<span class="label-long">Keep as template</span><span class="label-short">Template</span>')
+               : detailBtn('detail-plan', 'routine-plan-new', r.id, 'Plan a session from ' + r.name, IC.plus + '<span>Plan…</span>')) +
     detailBtn('detail-dup', 'routine-dup', r.id, 'Duplicate ' + r.name, IC.copy + '<span>Duplicate</span>') +
     detailBtn('detail-edit', 'routine-edit', r.id, 'Edit ' + r.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-icon') +
     detailBtn('detail-start', 'routine-start', r.id, 'Start ' + r.name, IC.play + '<span>Start</span>', 'btn-primary');
@@ -6861,9 +6876,9 @@ function exerciseDetailHTML(e){
   '</div>';
 
   const routines = state.routines.filter(r => r.items.some(it => it.exerciseId === e.id));
-  html += '<div class="detail-section"><h3>In routines</h3>' +
+  html += '<div class="detail-section"><h3>In templates and plans</h3>' +
     (routines.length ? '<ul class="detail-list">' + routines.map(r => '<li>' + esc(r.name) + '</li>').join('') + '</ul>'
-                     : '<p class="muted small">Not in any routine.</p>') + '</div>';
+                     : '<p class="muted small">Not in any template or plan.</p>') + '</div>';
   return html;
 }
 function exerciseDetailActions(e){
@@ -6875,7 +6890,9 @@ function exerciseDetailActions(e){
 }
 function workoutDetailActions(w){
   return detailBtn('detail-delete-workout','history-delete',w.id,'Delete session',IC.trash + '<span class="sr-only">Delete</span>','btn-danger') +
-    detailBtn('detail-copy', 'history-copy', w.id, 'Copy to clipboard', IC.copy + '<span>Copy to clipboard</span>') + detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span class="sr-only">Edit session</span>', 'btn-primary btn-icon');
+    detailBtn('detail-copy', 'history-copy', w.id, 'Copy to clipboard', IC.copy + '<span>Copy to clipboard</span>') +
+    (templateDraftFrom(w).items.length ? detailBtn('detail-template', 'history-template', w.id, 'Save as template…', IC.plus + '<span class="label-long">Save as template…</span><span class="label-short">Template…</span>') : '') +
+    detailBtn('detail-edit', 'history-edit', w.id, 'Edit session', IC.pen + '<span class="sr-only">Edit session</span>', 'btn-primary btn-icon');
 }
 
 /* ---------- ROUTINES ---------- */
@@ -6888,8 +6905,8 @@ function viewRoutines(){
   const head = '<div class="view-head"><div><h1>Workout</h1></div>' +
     (ui.routineDraft || noRoutines ? '' : '<div class="view-actions routine-actions">' +
       /* Start is this screen's main action, so New routine stays secondary */
-      '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
-      '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
+      '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New template</span></button>' +
+      '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
       startEmptyButton +
       '</div>') +
   '</div>';
@@ -6898,9 +6915,9 @@ function viewRoutines(){
   /* What is ahead comes first: plans, then routines, then the last session. */
   let html = '';
   if (!state.routines.length){
-    html += '<div class="empty"><h3>Nothing here yet</h3><p>Routines are ordered lists of exercises with targets. Create one, or import a routines file.</p>' +
-      '<div class="form-actions routine-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
-      '<label class="file-btn"><span>' + IC.up + ' Import routines</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
+    html += '<div class="empty"><h3>Nothing here yet</h3><p>Templates are ordered lists of exercises with targets. Create one, or import a templates file.</p>' +
+      '<div class="form-actions routine-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New template</span></button>' +
+      '<label class="file-btn"><span>' + IC.up + ' Import templates</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
       startEmptyButton + '</div></div>';
     return head + html + lastSessionHTML();
   }
@@ -6927,8 +6944,8 @@ function viewRoutines(){
       '<ul class="list mb-4" aria-label="Planned sessions">' + plans.map(({ r, day }) => row(r, day)).join('') + '</ul>';
   }
   if (routines.length){
-    html += (plans.length ? '<div class="section-title"><h2>Routines</h2><span class="rule"></span></div>' : '') +
-      '<ul class="list" aria-label="Routines">' + routines.map(r => row(r, null)).join('') + '</ul>';
+    html += (plans.length ? '<div class="section-title"><h2>Templates</h2><span class="rule"></span></div>' : '') +
+      '<ul class="list" aria-label="Templates">' + routines.map(r => row(r, null)).join('') + '</ul>';
   }
   return head + html + lastSessionHTML();
 }
@@ -7082,7 +7099,7 @@ function htmlRoutineEditor(){
   let html = '<section class="panel"><div class="pad">' +
     '<form data-form="routine-save" id="routine-form" tabindex="-1">' +
       '<div class="form-row is-top">' +
-        '<label class="field flex-2"><span class="cap">Routine name</span>' +
+        '<label class="field flex-2"><span class="cap">' + (d.plan ? 'Plan' : 'Template') + ' name</span>' +
         '<input type="text" data-bind="rdraft" data-field="name" value="' + esc(d.name) + '" placeholder="e.g. Upper Power" required></label>' +
         (d.plan ? '<label class="field"><span class="cap">Planned for</span>' +
           '<input type="date" id="routine-planned-for" data-bind="rdraft" data-field="plannedFor" value="' + esc(d.plannedFor || '') + '">' +
@@ -7177,10 +7194,10 @@ function htmlRoutineEditor(){
   const hasLibrary = state.exercises.some(e => !e.archived);
   html += '<div class="form-actions form-footer">' +
     '<button type="button" class="btn" data-action="routine-cancel">Cancel</button>' +
-    saveIconBtn('Save routine', 'type="submit"') +
+    saveIconBtn('Save ' + routineNoun(d), 'type="submit"') +
     '<span class="hint keyboard-only">Shortcut: <kbd>s</kbd> saves</span>' +
     '<button type="button" class="btn routine-add" id="routine-add-open" data-action="ritem-add" ' +
-      (hasLibrary ? 'title="Add an exercise from your library at the end of this routine"'
+      (hasLibrary ? 'title="Add an exercise from your library at the end"'
                   : 'disabled title="No exercises available. Add one in Exercises first."') + '>' +
       IC.plus + '<span>Add exercise…</span></button>' +
   '</div></form></div></section>';
@@ -7853,7 +7870,7 @@ function loadCueHTML(cue, ex){
   const checkRir = cue.targetRir == null;
   let action;
   if (cue.held) action = 'RIR was not logged on every set, so there is no suggestion. Log RIR on each set to get one.';
-  else if (n.planned) action = 'Sets start at the routine’s planned ' + n.planned + '. Raise it in the routine to progress.';
+  else if (n.planned) action = 'Sets start at the planned ' + n.planned + '. Raise it in the template or plan to progress.';
   else if (seededAtSuggestion(cue, ex)) action = 'Sets start at ' + n.next + ', up from ' + n.last + '. ' +
     (checkRir ? 'Check technique and 1–2 RIR; lower them if either slips.' : 'Lower them if technique slips.');
   else action = 'Suggested: ' + n.next + ' × ' + n.reps + '.' + (checkRir ? ' Check technique and 1–2 RIR first.' : '');
@@ -7913,7 +7930,7 @@ function htmlLoadCueManager(){
       (a.status.latest ? a.status.latest.date : 0) || a.name.localeCompare(b.name));
   if (!items.length) return '';
   return '<section class="cue-manager" aria-label="Load suggestions by exercise">' +
-    '<p class="muted small">Suggestions appear on the Workout tab and in the workout when a routine’s target is met. Stop or resume them per exercise here.</p>' +
+    '<p class="muted small">Suggestions appear on the Workout tab and in the workout when a template’s target is met. Stop or resume them per exercise here.</p>' +
     '<ul class="cue-manager-list">' + items.map(({id,name,status,pref}) => {
       const last = status.latest;
       const dismissed = !!(last && pref && pref.dismissedExposureKey === last.exposureKey);
@@ -8150,7 +8167,7 @@ function exerciseRowMeta(e, usedBy, last){
   const measure = e.unit === 'bw' ? 'bodyweight' : e.unit === 'time' ? 'timed'
     : e.loadMode === 'per_hand' ? 'per hand' : e.loadMode === 'machine_stack' ? 'machine stack' : '';
   return [e.category, e.straightSetsOnly ? 'straight sets only' : '', e.unilateral ? 'one side at a time' : '', measure,
-    usedBy ? plural(usedBy, 'routine') : '', last ? 'last done ' + relDays(last.date) : ''].filter(Boolean).join(' · ');
+    usedBy ? plural(usedBy, 'template') : '', last ? 'last done ' + relDays(last.date) : ''].filter(Boolean).join(' · ');
 }
 function viewExercises(){
   const active = state.exercises.filter(e => !e.archived), archived = state.exercises.filter(e => e.archived);
@@ -8166,9 +8183,9 @@ function viewExercises(){
       (ui.showArchivedExercises ? 'Hide archived' : 'Show archived (' + archived.length + ')') + '</button>' : '') + '</div>';
   if (ui.showExerciseForm) html += htmlExerciseForm();
   if (!state.exercises.length){
-    html += '<div class="empty"><h3>No exercises yet</h3><p>Add your first movement. Importing a routines file also creates any exercises it needs.</p>' +
+    html += '<div class="empty"><h3>No exercises yet</h3><p>Add your first movement. Importing a templates file also creates any exercises it needs.</p>' +
       '<div class="form-actions"><button type="button" class="btn btn-primary" data-action="ex-form-toggle">' + IC.plus + '<span>New exercise</span></button>' +
-      '<button type="button" class="btn" data-action="nav" data-view="settings">Import routines</button></div></div>';
+      '<button type="button" class="btn" data-action="nav" data-view="settings">Import templates</button></div></div>';
     return head + html;
   }
   const q = ui.exerciseFilter.trim().toLowerCase();
@@ -8177,7 +8194,7 @@ function viewExercises(){
   html += '<div data-results="exercises"><ul class="list" id="ex-list">';
   shown.forEach(e => {
     if (ui.mergeExerciseId === e.id){ html += htmlExerciseMergeRow(e); return; }
-    const usedBy = state.routines.filter(r => r.items.some(it => it.exerciseId === e.id)).length;
+    const usedBy = stableRoutines().filter(r => r.items.some(it => it.exerciseId === e.id)).length;
     const last = lastPerformance(e.id);
     /* The how-to link is in the sheet: a link cannot sit inside the button
        that is the row. */
@@ -8214,8 +8231,8 @@ function htmlExerciseMergeRow(source){
     (e.equipmentKey ? ' · ' + esc(e.equipmentKey) : ' · no equipment key'));
   return '<li class="list-row is-editing"><form data-form="ex-merge" id="ex-merge-form" tabindex="-1" data-source="' + esc(source.id) + '">' +
     '<h3 class="panel-title">Merge “' + esc(source.name) + '”</h3>' +
-    '<p class="hint mt-2">Routine and active-workout references move to the survivor. Finished workouts keep their original snapshots and join the same progression series for analytics.</p>' +
-    (exerciseHasHistory(source.id) ? '' : '<p class="hint mt-2">Nothing is logged under this exercise, so it can also merge into one recorded differently; its routines then follow the survivor’s load convention.</p>') +
+    '<p class="hint mt-2">Template and active-workout references move to the survivor. Finished workouts keep their original snapshots and join the same progression series for analytics.</p>' +
+    (exerciseHasHistory(source.id) ? '' : '<p class="hint mt-2">Nothing is logged under this exercise, so it can also merge into one recorded differently; its templates then follow the survivor’s load convention.</p>') +
     '<label class="field mt-3"><span class="cap">Surviving exercise</span><select name="merge-target"' + (compatible.length ? '' : ' disabled') + '>' +
       (compatible.length ? compatible.map(e => '<option value="' + esc(e.id) + '">' + label(e) + '</option>').join('') : '<option>No compatible active exercise</option>') + '</select></label>' +
     (ui.mergeExerciseError ? '<p class="error-text mt-2">' + esc(ui.mergeExerciseError) + '</p>' : '') +
@@ -8243,7 +8260,7 @@ function exerciseFieldsHTML(bind, v, ids){
     straightSetsSwitch(ids.straight, bind({ form:'exstraight', field:'straightSetsOnly' }), v.straightSetsOnly === true) +
     unilateralSwitch(ids.unilateral, bind({ form:'exunilateral', field:'unilateral' }), v.unilateral === true) +
     field('Notes (optional)', text('exnotes', 'notes', v.notes, ' placeholder="Machine settings: seat height, pin position, grip…"'),
-      'Machine and setup settings. Sets, rep ranges, RIR and starting load belong in the routine.') +
+      'Machine and setup settings. Sets, rep ranges, RIR and starting load belong in the template.') +
     instructionsField(bind({ form:'exinstructions', field:'instructions' }), v.instructions, ids.instructions) +
     /* type="text" with inputmode="url", not type="url": the native validator
        refuses a bare "example.com" and blocks the whole submit over an
@@ -8307,7 +8324,7 @@ function restField(attrs, value){
   return '<label class="field"><span class="cap">Rest after a set (seconds, optional)</span>' +
     '<input type="number" ' + attrs + ' min="' + REST_MIN + '" max="' + REST_MAX + '" step="15" inputmode="numeric" ' +
     'value="' + esc(value == null ? '' : String(value)) + '" placeholder="' + state.settings.defaultRest + ' (Settings)">' +
-    '<span class="hint">For movements that need longer or shorter rest in every routine.</span></label>';
+    '<span class="hint">For movements that need longer or shorter rest in every template.</span></label>';
 }
 /* The library editor's fields. Both editor sheets submit the form by id from
    their action row. */
@@ -8491,6 +8508,8 @@ const actions = {
     const r = routineById(d.id);
     if (r) editFromDetail(() => { ui.routineDraft = newPlanDraft(r); ui.routineError = ''; }, 'routine-planned-for');
   },
+  'routine-keep'(d){ keepPlanAsTemplate(d.id); },
+  'history-template'(d){ openSaveAsTemplate(state.workouts.find(w => w.id === d.id)); },
   'routine-dup'(d){ duplicateRoutine(d.id); },
   'routine-del'(d){ deleteRoutine(d.id); },
   'routine-cancel'(){ ui.routineDraft = null; ui.routineError=''; render(); },

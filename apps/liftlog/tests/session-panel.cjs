@@ -111,7 +111,7 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     await dialog.locator('#dlg-actions button').last().click();
     await page.waitForFunction(() => window.testAPI.state.activeWorkout.exercises.length === 4);
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises.some(e => e.name === 'Leg Extension')), false);
-    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 5, 'the saved routine keeps both');
+    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 5, 'the saved template keeps both');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[3].eitherOf), undefined, 'the started exercise is no longer paired');
     await page.screenshot({ path:'/tmp/liftlog-session-panel.png' });
 

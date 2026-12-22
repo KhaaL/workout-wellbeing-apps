@@ -137,20 +137,20 @@ const LiftlogSettings = (() => {
            It opens by itself when a recovery copy needs attention. */
         settingsDisclosure('storage', 'Backups & cloud storage', cloudSummaryText(), '<div id="storage-panel" class="setting-block"></div>',
           {defaultOpen:storageAttention()}) +
-        settingsDisclosure('transfer', 'Transfer routines & history', 'Import or export either data set',
+        settingsDisclosure('transfer', 'Transfer templates & history', 'Import or export either data set',
         '<div class="setting-block">' +
           '<div class="block-head">' +
-            '<h3>Transfer routines &amp; history</h3>' +
+            '<h3>Transfer templates &amp; history</h3>' +
             '<button type="button" class="icon-btn" data-action="schema-open" ' +
               'aria-label="File format and sample files" title="File format and sample files">' + IC.help + '</button>' +
           '</div>' +
-          '<p class="desc">Imports merge into this browser. Routine imports add missing exercises, and a routine can plan each set: warm-ups, working, top and back-off sets with their own load and target. Exercises carry a muscle group for spacing warnings. History reports new workouts, existing copies, invalid entries and ID conflicts separately; local workouts win conflicts.</p>' +
+          '<p class="desc">Imports merge into this browser. Template imports add missing exercises, and a template can plan each set: warm-ups, working, top and back-off sets with their own load and target. Exercises carry a muscle group for spacing warnings. History reports new workouts, existing copies, invalid entries and ID conflicts separately; local workouts win conflicts.</p>' +
           '<div class="transfer-grid">' +
             '<div class="transfer-group" role="group" aria-labelledby="transfer-routines-title">' +
-              '<h4 id="transfer-routines-title">Routines</h4>' +
+              '<h4 id="transfer-routines-title">Templates</h4>' +
               '<div class="transfer-actions">' +
-                '<button type="button" class="btn" data-action="export-routines" aria-label="Export routines">' + IC.down + '<span>Export</span></button>' +
-                '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
+                '<button type="button" class="btn" data-action="export-routines" aria-label="Export templates">' + IC.down + '<span>Export</span></button>' +
+                '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
               '</div>' +
             '</div>' +
             '<div class="transfer-group" role="group" aria-labelledby="transfer-history-title">' +
@@ -172,7 +172,7 @@ const LiftlogSettings = (() => {
         settingsDisclosure('danger', 'Advanced & destructive actions', 'Clear workout history',
         '<div class="setting-block">' +
           '<h3 class="danger-heading">Workout data</h3>' +
-          '<p class="desc">Removes finished workouts after saving a recovery copy. Bodyweight entries, exercises, routines and settings are kept. Finish or discard any saved workout first; cloud uploads stay paused for review.</p>' +
+          '<p class="desc">Removes finished workouts after saving a recovery copy. Bodyweight entries, exercises, templates and settings are kept. Finish or discard any saved workout first; cloud uploads stay paused for review.</p>' +
           '<button type="button" class="btn btn-danger" data-action="clear-workouts">' + IC.trash + '<span>Clear workout data…</span></button>' +
         '</div>') +
       '</section>';

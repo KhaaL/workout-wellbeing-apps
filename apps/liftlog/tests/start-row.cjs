@@ -1,4 +1,4 @@
-// Workout tab: New routine, Import and Start empty session share one row, with and without routines. node tests/start-row.cjs after npm run build.
+// Workout tab: New template, Import and Start empty session share one row, with and without templates. node tests/start-row.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -19,7 +19,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         t.state.workouts = []; t.state.activeWorkout = null;
         t.navigate('today');
       }, withRoutines);
-      const where = width + 'px ' + (withRoutines ? 'with' : 'without') + ' routines';
+      const where = width + 'px ' + (withRoutines ? 'with' : 'without') + ' templates';
 
       /* One row: the three controls overlap vertically, share a height and stay inside the screen. */
       const scope = withRoutines ? '.view-head' : '.empty';
@@ -33,7 +33,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       assert.equal(await page.locator('#main [data-action="start-empty"]').count(), 1, where + ': one Start empty session button');
       assert.ok(boxes.every(b => Math.abs(b.y - boxes[0].y) <= 1), where + ': same top ' + JSON.stringify(boxes));
       assert.ok(boxes.every(b => Math.abs(b.h - boxes[0].h) <= 1), where + ': same height ' + JSON.stringify(boxes));
-      assert.ok(boxes[0].x + boxes[0].w <= boxes[1].x && boxes[1].x + boxes[1].w <= boxes[2].x, where + ': New routine, Import, Start empty session in that order');
+      assert.ok(boxes[0].x + boxes[0].w <= boxes[1].x && boxes[1].x + boxes[1].w <= boxes[2].x, where + ': New template, Import, Start empty session in that order');
       assert.ok(boxes.every(b => b.x >= 0 && b.x + b.w <= width && !b.clipped), where + ': inside the screen, labels not clipped');
       assert.ok(boxes.every(b => b.w >= 44 && b.h >= 38), where + ': usable targets');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, where + ': no sideways scroll');
@@ -46,6 +46,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       assert.deepEqual(errors, [], where);
       await page.close();
     }
-    console.log('start-row: checks passed at 320, 390 and 1000px, with and without routines');
+    console.log('start-row: checks passed at 320, 390 and 1000px, with and without templates');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

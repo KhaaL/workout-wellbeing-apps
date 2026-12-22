@@ -45,14 +45,14 @@ async function dragAndHold(page, handle, y, ms, scroller){
 
     /* The routine editor scrolls the page. */
     const up = await dragAndHold(page, page.locator('#routine-form [data-drag]').last(), 80, 6000);
-    assert.ok(up.scrolled < -500, 'holding a routine item at the top scrolls the page up');
-    assert.equal(Math.round(up.end), Math.round(up.start), 'the dragged routine item stays under the pointer while the page scrolls');
-    assert.ok((await order()).indexOf('e15') < 12, 'the last routine item moves up past the rows scrolled into view');
+    assert.ok(up.scrolled < -500, 'holding a template item at the top scrolls the page up');
+    assert.equal(Math.round(up.end), Math.round(up.start), 'the dragged template item stays under the pointer while the page scrolls');
+    assert.ok((await order()).indexOf('e15') < 12, 'the last template item moves up past the rows scrolled into view');
 
     const down = await dragAndHold(page, page.locator('#routine-form [data-drag]').first(), 835, 2000);
-    assert.ok(down.scrolled > 500, 'holding a routine item at the bottom scrolls the page down');
-    assert.equal(Math.round(down.end), Math.round(down.start), 'the dragged routine item stays under the pointer while scrolling down');
-    assert.ok((await order()).indexOf('e0') > 2, 'holding the first routine item at the bottom carries it down the list');
+    assert.ok(down.scrolled > 500, 'holding a template item at the bottom scrolls the page down');
+    assert.equal(Math.round(down.end), Math.round(down.start), 'the dragged template item stays under the pointer while scrolling down');
+    assert.ok((await order()).indexOf('e0') > 2, 'holding the first template item at the bottom carries it down the list');
 
     /* The session sheet scrolls its own body. */
     await page.evaluate(() => {

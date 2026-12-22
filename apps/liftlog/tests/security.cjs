@@ -42,12 +42,12 @@ const fixture = () => ({
     const good = fixture();
     const cases = [
       ['missing collection', s => delete s.workouts],
-      ['missing routine items', s => delete s.routines[0].items],
+      ['missing template items', s => delete s.routines[0].items],
       ['null exercise', s => s.exercises.push(null)],
       ['array instead of settings', s => s.settings = []],
       ['blank name', s => s.exercises[0].name = ' '],
       ['duplicate exercise ID', s => s.exercises.push({...s.exercises[0]})],
-      ['duplicate routine ID', s => s.routines.push(structuredClone(s.routines[0]))],
+      ['duplicate template ID', s => s.routines.push(structuredClone(s.routines[0]))],
       ['duplicate item ID', s => s.routines[0].items.push({...s.routines[0].items[0]})],
       ['duplicate workout ID', s => s.workouts.push(structuredClone(s.workouts[0]))],
       ['duplicate set ID across workout blocks', s => s.workouts[0].exercises[1].sets[0].id = 'set'],

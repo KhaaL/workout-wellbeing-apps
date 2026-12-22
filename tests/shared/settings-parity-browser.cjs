@@ -8,7 +8,7 @@ const {chromium}=require('playwright');
 const site=require('./site-server.cjs');
 const SHARED='wellbeing.connection.v1';
 const APPS={
-  liftlog:{ns:'liftlog.v1',order:['Storage','Rest timer','Appearance','Backups & cloud storage','Transfer routines & history','App updates','Advanced & destructive actions']},
+  liftlog:{ns:'liftlog.v1',order:['Storage','Rest timer','Appearance','Backups & cloud storage','Transfer templates & history','App updates','Advanced & destructive actions']},
   'bike-cardio':{ns:'bike-cardio.v1',order:['Storage','Default targets & durations','Appearance','Backups & cloud storage','App updates']},
   tabata:{ns:'tabata.v1',order:['Storage','Quick presets','Appearance','Backups & cloud storage','App updates']},
   checkin:{ns:'checkin.v1',order:['Storage','Tracked items','Check-in timing','Appearance','Backups & cloud storage','App updates','Advanced & destructive actions']}
