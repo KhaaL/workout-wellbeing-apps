@@ -6,6 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const headers=require('./site-headers.cjs');
+const {finishWorkout}=require('./ui-navigation.cjs');
 const root=path.resolve(__dirname,'../..'),html=app=>fs.readFileSync(path.join(root,'dist',app,'index.html'),'utf8');
 const at=iso=>new Date(iso).getTime();
 (async()=>{
@@ -28,7 +29,7 @@ const at=iso=>new Date(iso).getTime();
     // An empty session opens the add-exercise sheet first.
     if(await lift.locator('dialog[open]').count())await lift.keyboard.press('Escape');
     assert.equal(await reminder.count(),0,'no reminder on the workout screen');
-    await lift.locator('[data-action="finish-workout"]').first().click();
+    await finishWorkout(lift);
     await lift.getByRole('button',{name:'Save anyway'}).click();
     await reminder.waitFor();
     assert.equal(await reminder.locator('xpath=ancestor::dialog').count(),1,'the line is in the saved workout\u2019s sheet');

@@ -41,7 +41,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* 4. The empty finish dialog: Cancel left, Save anyway right, Discard workout apart on its own line. */
     await page.evaluate(() => { const t = window.testAPI; t.ui.routineDraft = null; t.startRoutine('r'); t.navigate('today'); });
-    await page.locator('[data-action="finish-workout"]').first().click();
+    await page.locator('#overview-toggle-btn').click(); await page.locator('#overview-finish').click();
     const dlg = page.getByRole('dialog', { name:'No sets completed' });
     const boxes = await dlg.locator('button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return { t:b.textContent, x:Math.round(r.x), y:Math.round(r.y) }; }));
     const [cancel, save, discard] = ['Cancel', 'Save anyway', 'Discard workout'].map(t => boxes.find(b => b.t === t));
