@@ -313,7 +313,10 @@ kbd{
   flex:none; font-size:var(--fs-xs); color:var(--muted);
   font-variant-numeric:tabular-nums; white-space:nowrap;
 }
-.strip-num .ic{ width:14px; height:14px; flex:none; color:var(--muted); }
+.strip-name{ flex-basis:100%; font-weight:700; overflow-wrap:anywhere; }
+/* Names what a tap opens; the arrow points down, unlike the pager's. */
+.strip-open{ display:inline-flex; align-items:center; gap:2px; font-size:var(--fs-xs); font-weight:650; color:var(--accent); white-space:nowrap; }
+.strip-open .ic{ width:12px; height:12px; flex:none; transform:rotate(90deg); }
 /* one segment per exercise, weighted by its set count: position in the session
    is spatial, not a percentage */
 .seg-track{ display:flex; gap:2px; height:8px; margin-top:6px; }
@@ -618,6 +621,8 @@ button.ab-slot{ cursor:pointer; }
 .ov-action{ display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:52px; padding:0 var(--sp-1); border:0; border-bottom:1px solid var(--border);
   background:none; font:inherit; font-size:var(--fs-sm); font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
 .ov-action:last-child{ border-bottom:0; }
+.ov-leave h3{ margin:0; padding:var(--sp-4) var(--sp-4) var(--sp-2); font-size:var(--fs-sm); }
+.ov-leave .ov-tools{ margin-top:0; }
 .ov-action.is-danger{ color:var(--danger-strong); }
 .ov-action-aside{ margin-left:auto; font-size:var(--fs-xs); font-weight:400; color:var(--muted); text-align:right; }
 @media (hover:hover){ .ov-action:hover{ background:var(--surface); } }
@@ -862,9 +867,26 @@ button.ab-slot{ cursor:pointer; }
   line-height:1; pointer-events:none;
 }
 .superset-last::after{ content:"+"; font-size:13px; }
-/* the shell's title row carries Finish on a phone (syncShellActions) */
+/* On a phone the workout screen has no app header: the session strip is the
+   top bar. It names the exercise, and the session overview it opens holds
+   Finish and the way to the other screens. The strip pays the top inset the
+   header paid, and the exercise's own title stays for screen readers. */
+.strip-name,.ov-leave{ display:none; }
 @media (max-width:700px),(max-height:550px) and (pointer:coarse){
-  html.workout-screen .workout-head-actions{ display:none; }
+  html.workout-screen .app-header,html.workout-screen .workout-head-actions{ display:none; }
+  html.workout-screen .save-banner{ padding-top:env(safe-area-inset-top); }
+  html.workout-screen .session-strip{
+    margin:0 calc(50% - 50vw) var(--sp-3); border-inline:0; border-radius:0;
+    padding-top:calc(var(--sp-1) + env(safe-area-inset-top));
+  }
+  html.workout-screen .strip-name{ display:block; }
+  html.workout-screen .strip-pos{ display:none; }
+  html.workout-screen .workout-title-row .ex-name{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  /* what is left of the head is the exercise's links, if it has any */
+  html.workout-screen .workout-pad{ padding-block:0; }
+  html.workout-screen .workout-head > div:first-child{ flex:1; }
+  html.workout-screen .workout-title-row{ justify-content:flex-end; }
+  .ov-leave{ display:block; }
 }
 .item-name{ font-weight:600; font-size:var(--fs-sm); padding-bottom:9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* Routine editor rows share one line: the handle, the name, the plan and the
@@ -1507,6 +1529,9 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
     </button>
   </div>
   <div class="sheet-body" id="overview-dlg-body"></div>
+  <div class="dlg-actions">
+    <button type="button" class="btn" id="overview-finish" data-action="finish-workout"></button>
+  </div>
 </dialog>
 
 <dialog id="detail-dlg" class="dlg-sheet" aria-labelledby="detail-title">
@@ -2829,6 +2854,7 @@ function resetUI(){
 function navigate(view, detail){
   if (ui.view !== view){
     if (view === 'today') focusReadyMember();
+    ui.overviewOpen = false;
     ui.cueMenuId = null;
     ui.routineDraft = null; ui.routineError = '';
     ui.exerciseDraft = null; ui.showExerciseForm = false; ui.exerciseFormError = '';
@@ -5504,7 +5530,6 @@ function render(){
   document.documentElement.classList.toggle('session-active',
     !!state.activeWorkout && ui.view === 'today');
   appShell?.update(ui.view,!!state.activeWorkout,!!state.activeWorkout && ui.view==='today');
-  syncShellActions();
   if (switched){ window.scrollTo(0,0); if(!ui.focus) main.focus({preventScroll:true}); }
   /* An untouched timer shows the rest the current exercise will use, so the
      clock and the rest tag agree when an exercise sets its own length. */
@@ -5545,6 +5570,9 @@ function syncOverviewSheet(){
     refillSheet(dlg, () => {
       $('#overview-dlg-body').innerHTML = overviewSheetHTML(w);
       $('#overview-sub').textContent = overviewSubtitle(w);
+      const finish = $('#overview-finish');
+      finish.innerHTML = IC.flag + '<span>Finish workout</span>';
+      finish.classList.toggle('btn-primary', workoutReadyToFinish(w));
     });
     return true;
   }
@@ -5833,18 +5861,10 @@ function loadCueActionsHTML(cue, name){
     '<button type="button" class="btn btn-sm" data-action="cue-off" data-id="' + esc(cue.id) + '">Stop for ' + esc(name) + '</button>' +
   '</div>';
 }
-/* On a phone the workout's Finish sits in the shell's title row, top right;
-   wider screens hide that row and keep it beside the exercise name. Rebuilt
-   only when it changes, so a render never takes focus from it. */
-/* Finish is an outline button while planned sets remain, so it does not
+/* Finish sits in the session overview, and on a wide screen also beside the
+   exercise name. It is an outline button while planned sets remain, so it does not
    compete with Done, and turns primary once every exercise is done or skipped. */
-const shellFinish = ready => '<button type="button" class="btn' + (ready ? ' btn-primary' : '') + ' btn-sm" data-action="finish-workout" aria-label="Finish workout">' + IC.flag + '<span>Finish</span></button>';
 function workoutReadyToFinish(w){ return !!w && w.exercises.length > 0 && !w.exercises.some(hasWorkLeft); }
-function syncShellActions(){
-  const slot = appShell && appShell.actions; if (!slot) return;
-  const want = state.activeWorkout && ui.view === 'today' ? shellFinish(workoutReadyToFinish(state.activeWorkout)) : '';
-  if (slot.dataset.html !== want){ slot.innerHTML = want; slot.dataset.html = want; }
-}
 /* Check-in reminder: the sheet of a workout finished today, which opens after
    every Finish, holds one line linking to Check-in while today has no
    check-in. It reads Check-in's saved data on this device through
@@ -5902,7 +5922,8 @@ function htmlActiveWorkout(w){
   return html;
 }
 
-/* The where-am-I strip, sticky under the header for the whole session. It
+/* The where-am-I strip, sticky under the header for the whole session, and on
+   a phone the top bar itself, naming the exercise. It
    answers where you are, and it is also how you move: one segment per exercise
    weighted by its set count, and the two pager arrows that used to sit in the
    action bar. They moved here because the bar's bottom edge is a function of
@@ -5917,6 +5938,7 @@ function htmlSessionStrip(w){
   const cur = w.exercises[idx];
   const mins = sessionEstimate(w);
 
+  const name = '<span class="strip-name">' + (cur ? esc(cur.name) + sideMarkHTML(cur) : total ? 'Session complete' : 'No exercises yet') + '</span>';
   const where = cur ? '<span class="ex-of">Exercise ' + (idx+1) + ' of ' + total + '</span>'
     : total ? '<strong>Session complete</strong>'
     : '<span class="muted">No exercises yet</span>';
@@ -5929,12 +5951,13 @@ function htmlSessionStrip(w){
     return '<span class="' + cls + '" style="flex:' + n + '"><i style="width:' + fill + '%"></i></span>';
   }).join('');
 
-  /* On the last exercise, forward means wrap up rather than "next" — the
-     button says so in its label and carries the finish icon, so the arrow is
-     never a lie about what is on the other side of it. */
+  /* On the last exercise, forward means wrap up rather than "next", so the
+     button carries the finish icon. With every set done or skipped it
+     finishes the workout; until then it is not highlighted and opens the
+     overview, which shows what is still open. */
   const canPrev = Math.min(idx, total) > 0;
-  const atEnd = idx >= total;
-  const last = !!cur && idx + 1 >= total;
+  const last = total > 0 && idx + 1 >= total, ready = last && workoutReadyToFinish(w);
+  const forward = ready ? 'Finish workout' : last ? 'Wrap up: session overview' : 'Next exercise';
 
   return '<div class="session-strip">' +
     '<div class="strip-line">' +
@@ -5943,15 +5966,15 @@ function htmlSessionStrip(w){
         IC.chevL + '</button>' +
       '<button type="button" id="overview-toggle-btn" class="strip-num overview-toggle" ' +
         'data-action="toggle-overview" aria-haspopup="dialog" aria-expanded="' + ui.overviewOpen + '" ' +
-        'aria-controls="overview-dlg" aria-label="Session overview, ' + doneSets + ' of ' + planned + ' sets done">' +
-        '<span class="strip-text"><span class="strip-pos">' + where + '</span>' +
+        'aria-controls="overview-dlg" aria-label="Session overview. ' +
+        (cur ? esc(cur.name) + ', exercise ' + (idx+1) + ' of ' + total + ', ' : '') + doneSets + ' of ' + planned + ' sets done">' +
+        '<span class="strip-text">' + name + '<span class="strip-pos">' + where + '</span>' +
         '<span class="strip-count">' + doneSets + ' of ' + planned + ' sets' +
-          (mins != null ? ' · ~' + mins + ' min' : '') + '</span></span>' +
-        IC.chev + '</button>' +
-      '<button type="button" class="strip-step' + (last ? ' is-last' : '') + '" id="btn-next-ex" ' +
-        'data-action="next-exercise"' + (atEnd ? ' disabled' : '') +
-        ' aria-label="' + (last ? 'Wrap up' : 'Next exercise') + '"' +
-        ' title="' + (last ? 'Wrap up (n)' : 'Next exercise (n)') + '">' +
+          (mins != null ? '<span class="narrow-hide"> · ~' + mins + ' min</span>' : '') + '</span>' +
+          '<span class="strip-open">Overview' + IC.chev + '</span></span></button>' +
+      '<button type="button" class="strip-step' + (ready ? ' is-last' : '') + '" id="btn-next-ex" ' +
+        'data-action="next-exercise"' + (total ? '' : ' disabled') +
+        ' aria-label="' + forward + '" title="' + forward + ' (n)">' +
         (last ? IC.flag : IC.chev) + '</button>' +
     '</div>' +
     (total
@@ -5961,6 +5984,13 @@ function htmlSessionStrip(w){
   '</div>';
 }
 
+/* The strip's forward button and the N key. */
+function stepForward(){
+  const w = state.activeWorkout; if (!w || !w.exercises.length) return;
+  if (currentMemberIndex(w) + 1 < w.exercises.length) advanceExercise(false);
+  else if (workoutReadyToFinish(w)) confirmFinishWorkout();
+  else { ui.overviewOpen = true; ui.focus = 'overview-title'; render(); }
+}
 /* Collapsed to a button until there is something to say — it used to sit
    between the sets and the timer at full height, in the middle of the flow. */
 function noteIsOpen(w){ return ui.notesOpen === null ? !!(w.notes || '').trim() : ui.notesOpen; }
@@ -6479,10 +6509,15 @@ function overviewSheetHTML(w){
   /* The tools that change the session sit in their own band below the list,
      on a different background, so they never read as more exercises. Each is
      one full-width row whose label says what it does; a tool that cannot run
-     is left out. Discard comes last, in red, and asks first: it is kept out
-     of the header, away from Finish, because a mis-tap costs the session. */
+     is left out. Discard comes last, in red, and asks first; Finish has the
+     sheet's own bottom bar. On a phone the workout screen has no menu, so the
+     other screens are listed here. */
   html += '<div class="ov-tools ov-actions">' +
-    htmlSessionSuperset(w) + htmlAddExerciseTool() + sessionNoteActionHTML(w) + progressionActionHTML(w) +
+    htmlSessionSuperset(w) + htmlAddExerciseTool() + sessionNoteActionHTML(w) + progressionActionHTML(w) + '</div>' +
+  '<div class="ov-leave"><h3>Leave workout screen</h3><div class="ov-tools ov-actions">' +
+    [['history','History'], ['exercises','Exercises'], ['settings','Settings']].map(([view, label], i) =>
+      ovActionHTML(label, 'data-action="nav" data-view="' + view + '"', i ? '' : 'the workout keeps running')).join('') + '</div></div>' +
+  '<div class="ov-tools ov-actions">' +
     '<button type="button" class="ov-action is-danger" data-action="discard-workout" aria-label="Discard this workout">Discard workout…</button>' +
   '</div>';
   return html;
@@ -8385,7 +8420,7 @@ const actions = {
   },
   'add-warmups'(){ addWarmups(); },
   'edit-set'(d){ openSetEditor(d.id); },
-  'next-exercise'(){ advanceExercise(false); },
+  'next-exercise'(){ stepForward(); },
   'prev-exercise'(){ goToPreviousExercise(); },
   'toggle-overview'(){
     if (ui.overviewOpen){ closeOverview(); return; }
@@ -9280,7 +9315,7 @@ document.addEventListener('keydown', e => {
       if (state.activeWorkout && ui.view === 'today') goToPreviousExercise();
       break;
     case 'n':
-      if (state.activeWorkout && ui.view === 'today') advanceExercise(false);
+      if (state.activeWorkout && ui.view === 'today') stepForward();
       break;
     case ' ':
       if (state.activeWorkout){ e.preventDefault(); toggleTimer(); }

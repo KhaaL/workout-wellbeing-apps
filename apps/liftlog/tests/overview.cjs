@@ -26,11 +26,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       meta:(r.querySelector('.ov-meta') || {}).textContent, jump:!!r.querySelector('button.ov-open .ov-chev') })));
     assert.deepEqual(rows, [{ meta:'0/3 sets', jump:false }, { meta:'0/3 sets', jump:true }, { meta:'0/3 sets', jump:true }]);
 
-    /* 2. The tools are one band of full-width rows after the list, labelled by what they do, with Discard last; no second close button. */
+    /* 2. Full-width rows after the list, labelled by what they do: the tools, the other screens, then Discard last. Finish is the one button in the bottom bar. */
     const actions = await sheet.locator('.ov-tools .ov-action').evaluateAll(bs => bs.map(b => b.childNodes[0].textContent));
-    assert.deepEqual(actions, ['Superset…', 'Add exercise…', 'Add session note…', 'Exclude from progression…', 'Discard workout…']);
-    assert.equal(await sheet.locator('.ov-tools').count(), 1, 'one band');
-    assert.equal(await sheet.locator('.hint, .dlg-actions').count(), 0, 'no sentence beside a tool and no Back to workout button');
+    assert.deepEqual(actions, ['Superset…', 'Add exercise…', 'Add session note…', 'Exclude from progression…', 'History', 'Exercises', 'Settings', 'Discard workout…']);
+    assert.equal(await sheet.locator('.ov-tools').count(), 3, 'tools, other screens, Discard');
+    assert.equal(await sheet.locator('.hint').count(), 0, 'no sentence beside a tool');
+    assert.deepEqual((await sheet.locator('.dlg-actions button').allTextContents()).map(x => x.trim()), ['Finish workout'], 'Finish alone, no Back to workout button');
     assert.equal(await sheet.evaluate(el => { const list = [...el.querySelectorAll('.overview-row')].pop(), band = el.querySelector('.ov-tools');
       return getComputedStyle(band).backgroundColor !== getComputedStyle(list).backgroundColor && band.getBoundingClientRect().top - list.getBoundingClientRect().bottom >= 12; }),
       true, 'the band has its own background and a gap above it');

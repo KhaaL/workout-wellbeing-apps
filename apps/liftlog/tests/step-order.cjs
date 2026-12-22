@@ -30,7 +30,7 @@ const lib = names.map((name, i) => ({ id:'e' + i, name, category:'Other', unit:'
       await page.locator('#btn-next-ex').click();
       assert.equal(await at(), i, 'next lands on exercise ' + (i + 1));
     }
-    assert.equal(await page.locator('#btn-next-ex').getAttribute('aria-label'), 'Wrap up', 'the last exercise offers Wrap up');
+    assert.equal(await page.locator('#btn-next-ex').getAttribute('aria-label'), 'Wrap up: session overview', 'the last exercise offers Wrap up');
     for (let i = names.length - 2; i >= 0; i--){
       await page.locator('#btn-prev-ex').click();
       assert.equal(await at(), i, 'previous lands on exercise ' + (i + 1));
