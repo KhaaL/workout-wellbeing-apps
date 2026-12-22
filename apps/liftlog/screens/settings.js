@@ -118,7 +118,7 @@ const LiftlogSettings = (() => {
         '</div>' +
         '<div class="setting-block">' +
           '<h3>Unilateral exercises</h3><p class="desc">A unilateral exercise logs each set in two taps, one per side. ' +
-            'This side comes first.</p>' +
+            'This side comes first. Each side rests on its own clock.</p>' +
           '<div class="radio-row" role="radiogroup" aria-label="Unilateral exercises start on">' +
             [['left','Left side first'], ['right','Right side first']].map(([v,label]) =>
               '<label class="radio-pill"><input type="radio" name="unilateral-start" value="' + v + '" data-change="unilateral-start"' + (s.unilateralStart === v ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +

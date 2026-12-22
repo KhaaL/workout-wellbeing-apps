@@ -334,6 +334,16 @@ function askEitherRemoval(w, ex, partner){
     context.render();
   });
 }
+/* Starts the rest after a logged set, or after one side of it: that side's
+   own clock, which counts to its next set. A side with no set left has
+   nothing to rest for, so its clock ends. */
+function startRest(ex, side){
+  if (side && context.sideSetIndex(ex, side) === -1) context.endRest(side);
+  else if (context.state.settings.autoRest){
+    context.loadTimer(context.currentRestSeconds(ex), false, side);
+    context.startTimer();
+  }
+}
 /* onLogged, when given, runs once the set is logged, after any doubt dialog,
    with whether the log reset or started the rest clock. */
 function toggleSet(setId, checked, onLogged){
@@ -342,18 +352,16 @@ function toggleSet(setId, checked, onLogged){
   if (i === -1) return;
   const s = ex.sets[i];
   const w = context.state.activeWorkout;
-  /* Unilateral: the first tap logs the first side (Settings) and starts the
-     exercise's rest. The set stays open on this exercise (no superset
+  /* Unilateral: the first tap logs the first side (Settings) and starts
+     that side's rest. The set stays open on this exercise (no superset
      handover) until the second tap logs the other side and the set. Figures
      are checked on that second tap, once both sides are done. */
   if (!s.completed && !s.firstSideAt && context.isUnilateral(ex)){
     s.firstSideAt = Date.now(); s.firstSide = context.state.settings.unilateralStart;
     context.save({changed:['activeWorkout']});
     context.announce('Set ' + (i+1) + ': ' + s.firstSide + ' side done. ' + context.otherSide(s.firstSide) + ' side next.');
-    if (context.state.settings.autoRest){
-      context.loadTimer(context.currentRestSeconds(ex));
-      context.startTimer();
-    }
+    startRest(ex, s.firstSide);
+    context.dropFinishedSibling();
     context.ui.focus = 'sd-' + setId; context.render();
     return;
   }
@@ -390,10 +398,7 @@ function toggleSet(setId, checked, onLogged){
        clock: this one counts down while the partner is worked. Rest only
        separates sets of one exercise, so its last set ends its clock. */
     if (lastSet) context.endRest();
-    else if (context.state.settings.autoRest){
-      context.loadTimer(context.currentRestSeconds(ex));
-      context.startTimer();
-    }
+    else startRest(ex, secondSide(ex, s));
   }
   /* checking the last open box leaves nothing to log here, so move on rather
      than sit on a fully-done set list */
@@ -402,6 +407,10 @@ function toggleSet(setId, checked, onLogged){
   else { context.ui.focus = 'sd-' + setId; context.render(); }
   if (askPartner) askEitherRemoval(w, ex, askPartner);
   if (s.completed && typeof onLogged === 'function') onLogged(lastSet || !!context.state.settings.autoRest);
+}
+/* The side the second tap logged, else undefined. */
+function secondSide(ex, s){
+  return context.isUnilateral(ex) && s.firstSide ? context.otherSide(s.firstSide) : undefined;
 }
 /* A pick that fills a set's last field logs the set, as its done box would.
    The toast names what was logged and offers Undo for 6 seconds. */
@@ -423,7 +432,7 @@ function undoPickedLog(w, ex, setId, before, field, restTouched){
   ex.skipped = false;
   pointAt(w, at);
   context.save({changed:['activeWorkout']});
-  if (restTouched) context.endRest();
+  if (restTouched) context.endRest(secondSide(ex, s));
   context.ui.valuePicker = { setId, field };
   context.ui.focus = 'sd-' + setId;
   context.render();
@@ -534,13 +543,13 @@ function openSetEditor(setId){
 }
 
 /* Takes back a first-side tap: the set is open again from its first side,
-   and the rest that tap started goes back to a stopped, full rest. */
+   and the clock that tap started goes back to a stopped, full rest. */
 function undoFirstSide(setId){
   const ex=currentExercise(),set=ex?.sets.find(s=>s.id===setId);
   if(!set||set.completed||!set.firstSideAt)return;
   const side=set.firstSide;delete set.firstSideAt;delete set.firstSide;
   context.save({changed:['activeWorkout']});
-  context.loadTimer(context.currentRestSeconds(ex));
+  context.endRest(side);
   context.ui.focus='sd-'+setId;context.render();
   context.announce('The '+side+' side of set '+(ex.sets.indexOf(set)+1)+' is undone.');
 }
