@@ -6895,13 +6895,14 @@ function viewRoutines(){
   '</div>';
   if (ui.routineDraft) return head + htmlRoutineEditor();
 
-  let html = lastSessionHTML();
+  /* What is ahead comes first: plans, then routines, then the last session. */
+  let html = '';
   if (!state.routines.length){
     html += '<div class="empty"><h3>Nothing here yet</h3><p>Routines are ordered lists of exercises with targets. Create one, or import a routines file.</p>' +
       '<div class="form-actions routine-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New routine</span></button>' +
       '<label class="file-btn"><span>' + IC.up + ' Import routines</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import routines from a JSON file"></label>' +
       startEmptyButton + '</div></div>';
-    return head + html;
+    return head + html + lastSessionHTML();
   }
   /* Start sits on one row: the top routine, the one "s" starts too (the most
      pressing plan, else the first routine). Every other row opens its sheet,
@@ -6929,12 +6930,12 @@ function viewRoutines(){
     html += (plans.length ? '<div class="section-title"><h2>Routines</h2><span class="rule"></span></div>' : '') +
       '<ul class="list" aria-label="Routines">' + routines.map(r => row(r, null)).join('') + '</ul>';
   }
-  return head + html;
+  return head + html + lastSessionHTML();
 }
 function lastSessionHTML(){
   const last = sortedWorkouts()[0];
   if (!last) return '';
-  return '<section class="panel last-session mb-4" aria-label="Last session">' +
+  return '<section class="panel last-session mt-4" aria-label="Last session">' +
     '<div class="pad last-session-row">' +
       '<strong>Last session</strong>' +
       '<span class="small">' + esc(last.routineName) + '</span>' +

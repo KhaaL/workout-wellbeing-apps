@@ -25,6 +25,18 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#detail-start').isVisible(), true, 'the sheet starts it');
     await page.locator('#detail-close').click();
 
+    /* 1b. What is ahead comes first: Planned, Routines, then the last session. With no routines the last session still shows. */
+    await page.waitForFunction(() => !document.querySelector('#detail-dlg').open);
+    await page.evaluate(() => { const t = window.testAPI;
+      t.state.routines.push({ ...JSON.parse(JSON.stringify(t.state.routines[1])), id:'p1', name:'Day C', plan:true, plannedFor:null });
+      t.state.workouts = [{ id:'w1', routineId:'r1', routineName:'Day A', startedAt:Date.now() - 9e7, finishedAt:Date.now() - 8.7e7, notes:'', exercises:[{ id:'x', exerciseId:'a', name:'Bench', unit:'kg', sets:[{ id:'s', unit:'kg', weight:40, reps:8, completed:true }] }] }];
+      t.render(); });
+    const order = () => page.evaluate(() => [...document.querySelectorAll('#main [aria-label="Planned sessions"], #main [aria-label="Routines"], #main [aria-label="Last session"]')].map(el => el.getAttribute('aria-label')));
+    assert.deepEqual(await order(), ['Planned sessions', 'Routines', 'Last session']);
+    await page.evaluate(() => { const t = window.testAPI; window.kept = t.state.routines.filter(r => !r.plan); t.state.routines = []; t.render(); });
+    assert.deepEqual(await order(), ['Last session']);
+    await page.evaluate(() => { const t = window.testAPI; t.state.routines = window.kept; t.state.workouts = []; t.render(); });
+
     /* 2. The editor has one Pair exercises row; its menu offers Superset… and Either of…. */
     await page.waitForFunction(() => !document.querySelector('#detail-dlg').open);
     await page.getByRole('button', { name:'Day A', exact:true }).click();
@@ -101,6 +113,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('routine-rows: 21 checks passed');
+    console.log('routine-rows: 23 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
