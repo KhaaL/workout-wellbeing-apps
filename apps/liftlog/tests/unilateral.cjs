@@ -1,4 +1,4 @@
-// Unilateral exercises (in a superset: both sides, then the partner): Done logs the first side and starts the exercise's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
+// Unilateral exercises (in a superset: both sides, then the partner): Done logs the first side and starts that side's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -13,7 +13,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, currentMemberIndex, prepareBackup, saveNewExercise, switchSupersetMember,
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, currentMemberIndex, prepareBackup, saveNewExercise, switchSupersetMember, tickTimer, restoreTimer,
       get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
@@ -35,7 +35,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     });
     const tapDone = () => page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
 
-    /* 1. A warm-up takes two taps too: its own rest runs between the sides. */
+    /* 1. A warm-up takes two taps too: each side rests for the warm-up's own length. */
     await begin([{ id:'i0', exerciseId:'rdl', sets:2, repsMin:8, repsMax:10, weight:60, supersetOf:'s', setPlan:[warm, work, work] },
       { id:'i1', exerciseId:'row', sets:2, repsMin:8, repsMax:10, weight:40, supersetOf:'s' }]);
     let v = await look();
@@ -45,7 +45,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     v = await look();
     assert.deepEqual(v.sets[0], { done:false, first:'left' }, 'the first tap logs one side of the warm-up');
     assert.equal(v.half, true); assert.match(v.title, /^SL RDL \(R\)/); assert.equal(v.mark, 'W');
-    assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /^SL RDL set 1 \(R\) in$/, 'the clock counts down to the second side');
+    assert.equal(v.rest, 45, 'the warm-up\u2019s own rest'); assert.match(v.label, /^SL RDL set 2 \(L\) in$/, 'the clock counts down to the left side\u2019s next set');
     await tapDone();
     v = await look();
     assert.deepEqual(v.sets.map(s => s.done), [true, false, false], 'the second tap logs the warm-up');
@@ -54,14 +54,15 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.equal(v.mark, 'L', 'the current working row shows the side its next tap logs');
     assert.equal(await page.locator('#main .set-row:not(.is-done):not(.is-current) .set-mark .side').count(), 0, 'only the current row carries a side');
 
-    /* 2. The first tap: the exercise's own rest runs for the left side, the box is half filled, no handover. */
+    /* 2. The first tap: the left side's own rest starts and the bar shows the right side's, which ends first; the box is half filled, no handover. */
     await tapDone();
     v = await look();
     assert.equal(v.name, 'SL RDL', 'the first side does not hand over to the partner');
     assert.deepEqual(v.sets[1], { done:false, first:'left' });
     assert.equal(v.half, true); assert.match(v.aria, /right side of set 2 and finish the set/);
     assert.match(v.title, /^SL RDL \(R\)/); assert.equal(v.mark, 'R', 'the row switches to the other side');
-    assert.equal(v.rest, 75); assert.equal(v.running, true); assert.match(v.label, /^SL RDL set 2 \(R\) in$/);
+    assert.equal(v.rest, 45); assert.equal(v.running, true); assert.match(v.label, /^SL RDL set 2 \(R\) in$/, 'the right side still rests from its warm-up');
+    assert.deepEqual(await page.evaluate(() => { const c = window.testAPI.restTimers.get('exercise:rdl|left'); return [c.seconds, c.running]; }), [75, true], 'the left side rests for its set 3');
     assert.equal(await page.locator('#main .set-row:not(.is-done) .set-done-btn.is-half path[fill="currentColor"]').count(), 1, 'the half-filled icon');
     /* Superset option A: leaving and returning to the Workout tab keeps the second side on screen,
        although the partner is ready and this exercise is resting. */
@@ -72,16 +73,16 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     await page.locator('#main .set-row:not(.is-done) .set-edit-btn').first().click();
     await page.getByRole('button', { name:'Undo left side' }).click();
     v = await look();
-    assert.deepEqual(v.sets[1], { done:false, first:null }); assert.equal(v.half, false); assert.equal(v.running, false);
-    assert.equal(v.label, 'SL RDL rest', 'the stopped clock shows the rest length, not a countdown');
+    assert.deepEqual(v.sets[1], { done:false, first:null }); assert.equal(v.half, false);
+    assert.equal(await page.evaluate(() => window.testAPI.restTimers.has('exercise:rdl|left')), false, 'the left clock is stopped');
+    assert.equal(v.label, 'SL RDL set 2 (R) in', 'the right side\u2019s rest is untouched');
 
     /* 4. Both taps: one row logged, the same rest for the right side, then the superset hands over. */
     await tapDone(); await tapDone();
     v = await page.evaluate(() => { const t = window.testAPI, ex = t.state.activeWorkout.exercises[0], s = ex.sets[1];
       return { done:s.completed, order:s.firstSideAt > 0 && s.completedAt >= s.firstSideAt, logged:ex.sets.filter(x => x.completed).length,
-        rest:(t.timer.key === 'exercise:rdl' ? t.timer : t.restTimers.get('exercise:rdl')).seconds,
-        running:(t.timer.key === 'exercise:rdl' ? t.timer : t.restTimers.get('exercise:rdl')).running,
-        slot:document.querySelector('#timer-slots .ab-slot[data-key="exercise:rdl"] .ab-slot-next').textContent.replace(/\d+:\d\d$/, 'm:ss'),
+        rest:t.restTimers.get('exercise:rdl|right').seconds, running:t.restTimers.get('exercise:rdl|right').running,
+        slot:document.querySelector('#timer-slots .ab-slot[data-key="exercise:rdl|left"] .ab-slot-next').textContent.replace(/\d+:\d\d$/, 'm:ss'),
         now:t.state.activeWorkout.exercises[t.currentMemberIndex(t.state.activeWorkout)].name }; });
     assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, slot:'set 3 (L), left side, in m:ss', now:'Seated Row' },
       'the RDL rest runs in its own place in the bar while the row is up');
@@ -102,7 +103,28 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.match(v.title, /^SL RDL \(R\)/);
     await tapDone();
     v = await look();
-    assert.deepEqual(v.sets[0], { done:false, first:'right' }); assert.match(v.title, /^SL RDL \(L\)/); assert.match(v.label, /^SL RDL set 1 \(L\) in$/);
+    assert.deepEqual(v.sets[0], { done:false, first:'right' }); assert.match(v.title, /^SL RDL \(L\)/); assert.match(v.label, /^SL RDL set 2 \(R\) in$/);
+
+    /* 6b. One clock per side, about 40 s between taps, rest 75 s (passes run 1 s over, since a clock ends on a whole second): the bar shows the one that ends first. */
+    const bar = () => page.evaluate(() => { const t = window.testAPI;
+      return [document.querySelector('#timer-label').textContent, Math.round(t.timer.running ? (t.timer.endsAt - Date.now()) / 1000 : t.timer.remaining)]; });
+    const near = async (label, sec, why) => { const [l, r] = await bar(); assert.equal(l, label, why); assert.ok(Math.abs(r - sec) <= 3, why + ': ' + r + ' s, want ' + sec); };
+    const pass = sec => page.evaluate(sec => { const t = window.testAPI; for (const c of [t.timer, ...t.restTimers.values()]) if (c.running) c.endsAt -= sec * 1000; t.tickTimer(); }, sec);
+    await begin([{ id:'i0', exerciseId:'rdl', sets:3, repsMin:8, repsMax:10, weight:60 }]);
+    await tapDone(); await near('SL RDL set 2 (L) in', 75, 'the first tap starts the left side\u2019s rest');
+    await pass(40); await tapDone(); await near('SL RDL set 2 (L) in', 35, 'the second tap leaves the left clock running');
+    await page.locator('#timer-toggle').click();
+    assert.equal(await page.evaluate(() => [window.testAPI.timer, ...window.testAPI.restTimers.values()].some(c => c.running)), false, 'Pause stops both sides');
+    await page.locator('#timer-toggle').click();
+    assert.equal(await page.evaluate(() => [window.testAPI.timer, ...window.testAPI.restTimers.values()].filter(c => c.running).length), 2, 'Resume starts both sides');
+    await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = JSON.parse(JSON.stringify(t.state.activeWorkout)); t.restoreTimer(); t.render(); });
+    await near('SL RDL set 2 (L) in', 35, 'both clocks survive a reload');
+    await pass(36); await near('SL RDL set 2 (L) now', 0, 'the left side is ready');
+    await tapDone(); await near('SL RDL set 2 (R) in', 40, 'then the right side\u2019s rest is the shortest');
+    await pass(41); await near('SL RDL set 2 (R) now', 0, 'the right side is ready');
+    await tapDone(); await near('SL RDL set 3 (L) in', 35, 'and back to the left');
+    await pass(80); await tapDone();
+    assert.equal((await bar())[0], 'SL RDL rest', 'the last left set starts no rest, and a finished right clock is dropped');
 
     /* 7. Other exercises log in one tap. */
     await begin([{ id:'i0', exerciseId:'press', sets:2, repsMin:8, repsMax:10, weight:100 }]);
@@ -135,6 +157,6 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     assert.match(await page.locator('#main').textContent(), /Unilateral/, 'the library row is tagged');
 
     assert.deepEqual(errors, []);
-    console.log('unilateral: 9 checks passed');
+    console.log('unilateral: 10 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

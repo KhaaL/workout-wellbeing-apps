@@ -3101,7 +3101,11 @@ function confirmDlg(title, body, confirmLabel, danger){return WorkoutUI.confirm(
    `key` says which exercise it belongs to and `label` names it in the bar.
    Moving to another exercise sets that clock aside in `restTimers`, still
    counting, and brings the new exercise's own back (syncRestTimer). A clock
-   that was never touched is not kept: it is rebuilt at the rest length. */
+   that was never touched is not kept: it is rebuilt at the rest length.
+
+   A unilateral exercise has two clocks, one per side: a side's tap starts its
+   own, which counts to that side's next set. The bar shows the one with the
+   least time left, and its buttons act on both. */
 const timer = { key:'', label:'', group:'', seconds:90, total:90, remaining:90, running:false, endsAt:0, done:false, beepScheduled:false };
 const restTimers = new Map();
 
@@ -3156,7 +3160,34 @@ function restoreTimer(){
    'superset:' key finishes under its old label and is then dropped. */
 function restKey(w, idx){
   const ex = w && w.exercises[idx];
-  return ex ? 'exercise:' + ex.exerciseId : '';
+  if (!ex) return '';
+  const base = 'exercise:' + ex.exerciseId;
+  return isUnilateral(ex) ? sideKey(base, shownSide(ex, base)) : base;
+}
+/* Every clock an exercise can have: one, or one per side. */
+function restKeys(w, idx){
+  const ex = w.exercises[idx], base = 'exercise:' + ex.exerciseId;
+  return isUnilateral(ex) ? SIDES.map(side => sideKey(base, side)) : [base];
+}
+const sideKey = (key, side) => restBase(key) + '|' + side;
+const restBase = key => key.replace(/\|(left|right)$/, '');
+const keySide = key => (/\|(left|right)$/.exec(key) || [])[1] || '';
+/* The side whose clock the bar shows: the least time left, a finished clock
+   included. With neither clock started, the side the next tap logs. */
+function shownSide(ex, base){
+  const next = nextSide(ex) || state.settings.unilateralStart;
+  return [next, otherSide(next)].map(side => ({ side, t:clockFor(sideKey(base, side)) }))
+    .filter(x => x.t && !pristineTimer(x.t))
+    .sort((a, b) => timerLeft(a.t) - timerLeft(b.t))[0]?.side || next;
+}
+/* The other side's clock of the exercise in the bar, if it was started. */
+function siblingRest(){
+  const side = keySide(timer.key);
+  return side ? restTimers.get(sideKey(timer.key, otherSide(side))) || null : null;
+}
+function dropSiblingRest(){
+  const t = siblingRest();
+  if (t){ cancelRestBeep(t.key); restTimers.delete(t.key); }
 }
 function restLabel(w, idx){
   const ex = w && w.exercises[idx];
@@ -3180,17 +3211,18 @@ function currentRestKey(){
    this exercise's rest. The bar keeps its own clock while that one runs (the
    rest just started, say for a superset's last set), else it shows the running
    clock that ends first. `own` forces the on-screen exercise's clock, for the
-   moments a rest is started or reloaded for it. Clocks for exercises no longer
+   moments a rest is started or reloaded for it, and `side` picks which side's
+   clock of a unilateral exercise. Clocks for exercises no longer
    in the session are dropped once stopped. Returns whether the bar switched. */
-function syncRestTimer(own){
+function syncRestTimer(own, side){
   const w = state.activeWorkout;
   if (!w) return false;
   /* a superset shows every member's clock in its own place, so the bar's
      buttons always act on the member on screen */
   if (restSlots()) own = true;
-  const cur = currentRestKey();
+  const shown = currentRestKey(), cur = shown && side ? sideKey(shown, side) : shown;
   const label = cur ? restLabel(w, currentMemberIndex(w)) : '';
-  const keys = new Set(w.exercises.map((ex, i) => restKey(w, i)));
+  const keys = new Set(w.exercises.flatMap((ex, i) => restKeys(w, i)));
   restTimers.forEach((t, k) => { if (!keys.has(k) && !t.running){ cancelRestBeep(k); restTimers.delete(k); } });
   /* a clock saved before rest was per exercise has no owner: it is this one */
   if (!timer.key && cur){
@@ -3230,9 +3262,10 @@ function syncRestTimer(own){
    Returns whether the member on screen changed. */
 function clockFor(key){ return key === timer.key ? timer : restTimers.get(key); }
 function memberResting(w, i){
-  const t = clockFor(restKey(w, i));
+  const ex = w.exercises[i], side = nextSide(ex), key = restKey(w, i);
+  const t = clockFor(side ? sideKey(key, side) : key);
   if (t && t.running && timerLeft(t) > 0) return true;
-  return groupGapSeconds(w.exercises[i]) != null;
+  return groupGapSeconds(ex) != null;
 }
 function focusReadyMember(){
   const w = state.activeWorkout;
@@ -3247,10 +3280,11 @@ function focusReadyMember(){
   return true;
 }
 /* Reloads a full, stopped rest — for the exercise on screen, unless `keep`
-   says to reload whichever clock the bar is showing. */
-function loadTimer(sec, keep){
+   says to reload whichever clock the bar is showing. `side` reloads that
+   side's clock of a unilateral exercise. */
+function loadTimer(sec, keep, side){
   if (!state.activeWorkout){ cancelRestBeep(); restTimers.clear(); timer.key = timer.label = ''; }
-  else { if (!keep) syncRestTimer(true); cancelRestBeep(timer.key); }
+  else { if (!keep) syncRestTimer(true, side); cancelRestBeep(timer.key); }
   timer.seconds = sec || state.settings.defaultRest;
   timer.total = timer.seconds;
   timer.remaining = timer.seconds;
@@ -3259,12 +3293,21 @@ function loadTimer(sec, keep){
 }
 /* After an exercise's last set there is no next set to rest for, so its own
    clock goes back to a stopped, untouched state. An untouched clock is not
-   kept, so the bar moves on to a partner's running rest or the next exercise. */
-function endRest(){
+   kept, so the bar moves on to a partner's running rest or the next exercise.
+   `side` ends that side's clock only; without it both sides' clocks end. */
+function endRest(side){
   if(!state.activeWorkout)return;
-  loadTimer(currentRestSeconds());
+  loadTimer(currentRestSeconds(), false, side);
+  if (!side){ dropSiblingRest(); persistTimer(); }
 }
-function startTimer(){
+/* A side starting its set has no use for the other side's finished clock,
+   which would keep the bar at zero instead of this side's countdown. */
+function dropFinishedSibling(){
+  const t = siblingRest();
+  if (t && timerLeft(t) <= 0){ dropSiblingRest(); persistTimer(); }
+}
+function startTimer(){ runClock(timer); persistTimer(); drawTimer(); }
+function runClock(timer){
   if (timer.remaining <= 0){ timer.remaining = timer.seconds; timer.total = timer.seconds; timer.done = false; }
   /* The end lands on a whole second, so every clock in the bar changes its
      digits on the same tick; the rest is up to half a second shorter or
@@ -3274,33 +3317,39 @@ function startTimer(){
   if (timer.endsAt <= now) timer.endsAt = Math.ceil((now + 1) / 1000) * 1000;
   timer.remaining = (timer.endsAt - now) / 1000;
   timer.running = true;
-  timer.beepScheduled = scheduleRestBeep(timer.remaining);
-  persistTimer(); drawTimer();
+  timer.beepScheduled = scheduleRestBeep(timer.remaining, timer.key);
 }
-function pauseTimer(){
+function pauseTimer(){ pauseClock(timer); persistTimer(); drawTimer(); }
+function pauseClock(timer){
   if (timer.running){ timer.remaining = Math.max(0, (timer.endsAt - Date.now())/1000); }
   timer.running = false;
   cancelRestBeep(timer.key); timer.beepScheduled = false;
-  persistTimer(); drawTimer();
 }
 /* Extends the countdown only. `total` grows with it so the drain bar stays a
    fraction of a whole; `seconds` is left alone so the next rest still starts
    from the configured length. */
 function addThirty(){
+  const other = siblingRest();
+  extendClock(timer);
+  if (other && !other.done) extendClock(other);
+  persistTimer(); drawTimer();
+}
+function extendClock(timer){
   /* remaining is only updated while paused; a running clock counts from endsAt */
   if (timer.running) timer.remaining = timerLeft(timer);
   timer.remaining += 30;
   timer.total = Math.max(timer.total, timer.remaining);
   if (timer.running){
     timer.endsAt += 30000;
-    timer.beepScheduled = scheduleRestBeep(timer.remaining);
+    timer.beepScheduled = scheduleRestBeep(timer.remaining, timer.key);
   }
   timer.done = false;
-  persistTimer(); drawTimer();
 }
 function toggleTimer(){
   if (!state.activeWorkout) return;
-  if (timer.done){ loadTimer(currentRestSeconds()); startTimer(); return; }
+  if (timer.done){ dropSiblingRest(); loadTimer(currentRestSeconds(), false, keySide(timer.key)); startTimer(); return; }
+  const other = siblingRest();
+  if (other && !other.done && other.running === timer.running) (timer.running ? pauseClock : runClock)(other);
   timer.running ? pauseTimer() : startTimer();
   announce(timer.running ? 'Rest timer started' : 'Rest timer paused');
 }
@@ -3311,6 +3360,7 @@ function toggleTimer(){
 function resetTimer(){
   if (!state.activeWorkout) return;
   const own = timer.key === currentRestKey();
+  dropSiblingRest();
   loadTimer(own ? currentRestSeconds() : timer.seconds, !own);
   announce('Rest timer reset');
 }
@@ -3337,8 +3387,8 @@ function restOverride(block){
 }
 /* A unilateral exercise (split squat, single-leg RDL) is trained one side
    at a time. Every set, warm-ups included, logs in two taps: the first side,
-   then the other, which logs the set. Each tap starts the rest that set
-   carries: a warm-up's own rest, else the exercise's. The first side is the
+   then the other, which logs the set. Each tap starts that side's own clock
+   with the rest that set carries: a warm-up's own, else the exercise's. The first side is the
    same every set and every session (Settings). */
 function isUnilateral(block){
   const def = block && exerciseById(canonicalExerciseId(block.exerciseId));
@@ -3356,6 +3406,19 @@ function nextSide(block){
   if (half) return otherSide(half.firstSide);
   return block.sets.some(x => !x.completed) ? state.settings.unilateralStart : '';
 }
+/* The next set a side has to do, as an index, else -1: a set whose first side
+   is logged is still open for the other side only. */
+function sideSetIndex(block, side){
+  return block.sets.findIndex(x => !x.completed && !(x.firstSideAt && x.firstSide === side));
+}
+/* What a clock counts down to, as a set index (-1: no open set) and a side. A
+   side's running clock counts to that side's next set. One that is finished
+   or not started points at the next tap. */
+function clockTarget(block, t){
+  const side = isUnilateral(block) && slotClock(t) ? keySide(t.key) : '';
+  const set = side ? sideSetIndex(block, side) : -1;
+  return set >= 0 ? { set, side } : { set:block.sets.findIndex(x => !x.completed), side:nextSide(block) };
+}
 /* The rest after a set of `ex`; by default the exercise on screen. A
    warm-up set carries its own rest (Settings → Warm-up sets), which applies
    while it is the latest set logged and work is still open. */
@@ -3369,19 +3432,19 @@ function startGroupGap(){
   const w = state.activeWorkout;
   if (!w || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
   const ex = w.exercises[currentMemberIndex(w)];
-  if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === timer.key) return;
+  if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === restBase(timer.key)) return;
   /* members of a superset under way alternate without a group wait */
   if ((restSlots() || []).some(i => w.exercises[i] !== ex && w.exercises[i].sets.some(s => s.completed))) return;
   const left = groupGapSeconds(ex);
   if (left == null) return;
-  ui.groupGapFor = timer.key;
+  ui.groupGapFor = restBase(timer.key);
   loadTimer(left, true); timer.group = exerciseGroup(ex); startTimer();
   announce('Rest ' + fmtClock(left) + ' before ' + ex.name + ': ' + exerciseGroup(ex) + ' group worked under 3:00 ago.');
 }
 function currentRestSeconds(ex){
   const w = state.activeWorkout;
   if (ex === undefined) ex = w ? w.exercises[currentMemberIndex(w)] : null;
-  /* between the sides of a warm-up, that warm-up's own rest */
+  /* after the first side of a warm-up, that warm-up's own rest */
   const half = halfDoneSet(ex), halfWarm = half && isWarmup(half) ? normalizeRestSeconds(half.restSeconds) : null;
   const warm = halfWarm != null ? halfWarm : half ? null : warmupRest(ex);
   if (warm != null){ const gap = groupGapSeconds(ex); return gap != null ? Math.max(warm, gap) : warm; }
@@ -3554,10 +3617,13 @@ function timerLeft(t){
   return t.running ? Math.max(0, (t.endsAt - Date.now())/1000) : t.remaining;
 }
 function timerRemaining(){ return timerLeft(timer); }
-/* The other exercises' clocks that are still under way, for the bar's side list. */
+/* The other exercises' clocks that are still under way, for the bar's side
+   list. Of an exercise's two sides, the one with the least time left. */
 function otherRests(){
-  const w = state.activeWorkout, mine = new Set((restSlots() || []).map(i => restKey(w, i)));
-  return [...restTimers.values()].filter(t => !mine.has(t.key) && (t.running || (!t.done && t.remaining < t.total)));
+  const w = state.activeWorkout, seen = new Set([timer.key, ...(restSlots() || []).map(i => restKey(w, i))].map(restBase));
+  return [...restTimers.values()].filter(t => t.running || (!t.done && t.remaining < t.total))
+    .filter((t, i, all) => !seen.has(restBase(t.key)) &&
+      !all.some(o => o !== t && restBase(o.key) === restBase(t.key) && timerLeft(o) < timerLeft(t)));
 }
 /* Under this many seconds the bar turns amber — a peripheral "nearly up"
    signal, so the digits don't have to be read. */
@@ -3592,7 +3658,7 @@ function paintTimerTime(){
 function restPartner(key){
   const w = state.activeWorkout; if (!w || !key) return -1;
   const cur = currentMemberIndex(w);
-  const i = supersetRun(w, w.currentExerciseIndex).find(j => j !== cur && restKey(w, j) === key);
+  const i = supersetRun(w, w.currentExerciseIndex).find(j => j !== cur && restBase(restKey(w, j)) === restBase(key));
   return i == null ? -1 : i;
 }
 function partnerLinkHTML(i, name){
@@ -3602,7 +3668,7 @@ function partnerLinkHTML(i, name){
 /* What a clock counts down to: the next set of the exercise it belongs to,
    so a superset's two clocks never read as each other's. "Bench Press set 2
    in", then "… set 2 now" at zero; a unilateral exercise adds the side the
-   next tap logs. An exercise with no open set reads "Rest after Bench Press",
+   clock belongs to, or at zero the side the next tap logs. An exercise with no open set reads "Rest after Bench Press",
    and a clock that has not started reads "Bench Press rest": nothing counts
    down yet, so it shows the rest's length. A same-group wait counts down to
    the exercise on screen and names the group. Returns the label as HTML (the
@@ -3610,16 +3676,16 @@ function partnerLinkHTML(i, name){
    aria-label. */
 function nextSetLabel(t, opts = {}){
   const w = state.activeWorkout;
-  const named = w && t.key ? w.exercises.map((x, i) => i).filter(i => restKey(w, i) === t.key) : [];
+  const named = w && t.key ? w.exercises.map((x, i) => i).filter(i => restBase(restKey(w, i)) === restBase(t.key)) : [];
   const idx = named.find(i => w.exercises[i].sets.some(x => !x.completed)) ?? named[0];
   const block = idx != null ? w.exercises[idx] : null, name = block ? block.name : t.label;
   if (!name) return { html:'Rest', aria:'Rest time remaining' };
   const to = opts.partner === false ? -1 : restPartner(t.key);
   const nameHTML = to >= 0 ? partnerLinkHTML(to, name) : esc(name);
-  const open = block ? block.sets.findIndex(x => !x.completed) : -1;
+  const { set:open, side } = block ? clockTarget(block, t) : { set:-1, side:'' };
   if (open < 0) return { html:'Rest after ' + nameHTML, aria:'Rest time remaining after ' + name };
   if (pristineTimer(t)) return { html:nameHTML + ' rest', aria:name + ' rest length' };
-  const side = nextSide(block), when = t.done ? 'now' : 'in';
+  const when = t.done ? 'now' : 'in';
   const group = opts.group ? ' <span class="ab-group">(' + esc(opts.group) + ' group)</span>' : '';
   return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
     aria:'Time until ' + name + ' set ' + (open + 1) + (side ? ', ' + side + ' side' : '') + (opts.group ? ', ' + opts.group + ' group rest' : '') };
@@ -3632,8 +3698,7 @@ function nextSetLabel(t, opts = {}){
 function slotClock(t){ return !!t && (t.running || (!t.done && !pristineTimer(t))); }
 function restSlotHTML(i){
   const w = state.activeWorkout, ex = w.exercises[i], key = restKey(w, i), t = clockFor(key);
-  const cur = i === currentMemberIndex(w), open = ex.sets.findIndex(x => !x.completed);
-  const side = open < 0 ? '' : nextSide(ex);
+  const cur = i === currentMemberIndex(w), { set:open, side } = clockTarget(ex, t);
   const setText = open < 0 ? '' : 'set ' + (open + 1) + (side ? ' <span class="ex-side" aria-hidden="true">(' + SIDE_LETTER[side] + ')</span><span class="sr-only">, ' + side + ' side,</span>' : '');
   const counting = open >= 0 && slotClock(t), left = counting ? timerLeft(t) : 0;
   const next = open < 0 ? '<span class="ab-slot-next">done</span>'
@@ -3709,7 +3774,7 @@ function completeOtherRests(){
   restTimers.forEach(t => {
     if (!t.running || t.endsAt > Date.now()) return;
     t.running = false; t.remaining = 0; t.done = true; finished = true;
-    announce('Rest complete: ' + t.label + '.');
+    announce('Rest complete: ' + t.label + (keySide(t.key) ? ', ' + keySide(t.key) + ' side' : '') + '.');
     if (!t.beepScheduled) beep();
     t.beepScheduled = false; scheduledBlips.delete(t.key);
     buzz();
@@ -3992,6 +4057,8 @@ function workoutController(){
     get sortWorkouts(){return sortWorkouts;},
     get startTimer(){return startTimer;},
     get endRest(){return endRest;},
+    get dropFinishedSibling(){return dropFinishedSibling;},
+    get sideSetIndex(){return sideSetIndex;},
     get loggedSetText(){return loggedSetText;},
     get suggestedLoad(){return suggestedLoad;},
     get state(){return state;},
@@ -5074,7 +5141,7 @@ function schemaHelpHTML(){
       ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
       ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
       ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it in a superset shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
-      ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Every set, warm-ups included, logs in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts the rest (a warm-up\u2019s own, else the exercise\u2019s). Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
+      ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Every set, warm-ups included, logs in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts that side\u2019s own rest (a warm-up\u2019s own, else the exercise\u2019s). Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
     ]) +
     code(sampleRoutinesFile()) +
 

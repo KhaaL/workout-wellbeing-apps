@@ -7,22 +7,22 @@ const lib = [def('rdl', 'SL RDL', { unilateral:true, restSeconds:75, movementFam
 const item = (id, exerciseId) => ({ id, exerciseId, sets:2, repsMin:8, repsMax:10, weight:40, supersetOf:'s' });
 
 /* Each step, after one tap on Done (40 s apart): the exercise on screen, then the bar's clocks in order.
-   * marks the outlined clock (the member on screen); m:ss stands for a running time. */
+   * marks the outlined clock (the member on screen); m:ss stands for a running time. The rests are 75 s and 90 s. */
 const unilateralFirst = [
   ['SL RDL', '*SL RDL: set 1 (L) now', 'Seated Row: set 1 now'],
-  ['SL RDL', '*SL RDL: set 1 (R) in m:ss', 'Seated Row: set 1 now'],
+  ['SL RDL', '*SL RDL: set 2 (L) in m:ss', 'Seated Row: set 1 now'],
   ['Seated Row', 'SL RDL: set 2 (L) in m:ss', '*Seated Row: set 1 now'],
-  ['SL RDL', '*SL RDL: set 2 (L) in m:ss', 'Seated Row: set 2 in m:ss'],
-  ['SL RDL', '*SL RDL: set 2 (R) in m:ss', 'Seated Row: set 2 in m:ss'],
+  ['SL RDL', '*SL RDL: set 2 (L) now', 'Seated Row: set 2 in m:ss'],
+  ['SL RDL', '*SL RDL: set 2 (R) now', 'Seated Row: set 2 in m:ss'],
   ['Seated Row', 'SL RDL: done', '*Seated Row: set 2 in m:ss'],
 ];
 const unilateralSecond = [
   ['Seated Row', '*Seated Row: set 1 now', 'SL RDL: set 1 (L) now'],
   ['SL RDL', 'Seated Row: set 2 in m:ss', '*SL RDL: set 1 (L) now'],
-  ['SL RDL', 'Seated Row: set 2 in m:ss', '*SL RDL: set 1 (R) in m:ss'],
+  ['SL RDL', 'Seated Row: set 2 in m:ss', '*SL RDL: set 2 (L) in m:ss'],
   ['Seated Row', '*Seated Row: set 2 in m:ss', 'SL RDL: set 2 (L) in m:ss'],
-  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (L) in m:ss'],
-  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (R) in m:ss'],
+  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (L) now'],
+  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (R) now'],
 ];
 
 (async () => {
@@ -35,7 +35,7 @@ const unilateralSecond = [
       const errors = [];
       page.on('pageerror', e => errors.push(e.message));
       await page.route('https://liftlog.test/**', r => r.fulfill({ contentType:'text/html',
-        body:appWithTestAPI(`{ navigate, startRoutine, currentMemberIndex, restKey, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state} }`) }));
+        body:appWithTestAPI(`{ navigate, startRoutine, currentMemberIndex, restKey, tickTimer, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state} }`) }));
       await page.goto('https://liftlog.test/');
       await page.evaluate(({ lib, items }) => { const t = window.testAPI; t.state.exercises = lib;
         Object.assign(t.state.settings, { autoRest:true, defaultRest:90, unilateralStart:'left', effortMetric:'none' });
@@ -51,7 +51,7 @@ const unilateralSecond = [
       });
       for (let step = 0; step < want.length; step++) {
         if (step){
-          await page.evaluate(() => { const t = window.testAPI; for (const c of [t.timer, ...t.restTimers.values()]) if (c.running) c.endsAt -= 40000; });
+          await page.evaluate(() => { const t = window.testAPI; for (const c of [t.timer, ...t.restTimers.values()]) if (c.running) c.endsAt -= 40000; t.tickTimer(); });
           await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
         }
         assert.deepEqual(await look(), { row:want[step], buttonsActOnScreen:true, bigClockHidden:true, spoken:true }, name + ', after ' + step + ' taps');
