@@ -80,8 +80,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.evaluate(() => { const t = window.testAPI, w = JSON.parse(JSON.stringify(t.state.workouts[0])); w.exercises.forEach(x => x.sets.forEach(s => { s.completed = false; })); return t.templateDraftFrom(w).items.length; }), 0);
 
     /* 6. Keep as template copies the plan with its loads; the plan stays. */
-    await page.locator('#detail-close').click();
-    await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.navigate('today'); t.openDetail('routine', 'p1'); });
+    /* Closing one sheet and opening the next at once: the first one's close event arrives late and must leave the second open. */
+    await page.evaluate(() => { const t = window.testAPI; document.querySelector('#detail-close').click(); t.state.activeWorkout = null; t.navigate('today'); t.openDetail('routine', 'p1'); });
+    await page.evaluate(() => new Promise(done => setTimeout(done, 50)));
+    assert.equal(await page.locator('#detail-dlg').evaluate(d => d.open), true, 'the second sheet stays open');
     assert.ok(await page.evaluate(() => [...document.querySelectorAll('#detail-actions button')].every(b => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; })), 'the plan actions fit the phone');
     await page.setViewportSize({ width:320, height:640 });
     assert.equal(await page.evaluate(() => new Set([...document.querySelectorAll('#detail-actions button')].map(b => Math.round(b.getBoundingClientRect().top))).size), 2, 'at 320px: one row of actions, then Start');

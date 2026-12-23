@@ -5616,6 +5616,9 @@ function syncDetailSheet(){
    a render may just have issued from starting another one. */
 function wireSheet(dlg, isOpen, onClose){
   dlg.addEventListener('close', () => {
+    /* The event arrives after close() returns. If the sheet has opened again
+       by then, the event is about the earlier one. */
+    if (dlg.open) return;
     /* Closing a sheet abandons a drag rather than dropping it: the rows stay
        in the DOM behind a closed dialog, so without this the pointerup that
        follows an Escape would commit the order the row happened to be passing
