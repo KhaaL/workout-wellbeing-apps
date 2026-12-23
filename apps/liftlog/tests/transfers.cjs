@@ -32,11 +32,11 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const routines = () => page.evaluate(() => window.testAPI.state.routines.length);
     const before = await routines();
     const newer = { app:'liftlog', kind:'routines', schemaVersion:'1.99.0', version:99, exercises:[{ id:'fx', name:'Future Lift', unit:'kg' }],
-      routines:[{ id:'fr', name:'Future routine', items:[{ id:'fi', exerciseId:'fx', sets:1, repsMin:5, repsMax:5 }] }] };
+      routines:[{ id:'fr', name:'Future template', items:[{ id:'fi', exerciseId:'fx', sets:1, repsMin:5, repsMax:5 }] }] };
     await page.evaluate(f => window.testAPI.importRoutines(new File([JSON.stringify(f)], 'f.json')), newer);
     await page.waitForFunction(() => /newer Liftlog/.test(document.querySelector('#toast-region').textContent));
     assert.match(await toastText(), /That file is from a newer Liftlog \(1\.99\.0\)\. Update this app, then import it\./);
-    assert.equal(await routines(), before, 'no routine imported');
+    assert.equal(await routines(), before, 'no template imported');
     await page.evaluate(() => window.testAPI.importHistory(new File([JSON.stringify({ app:'liftlog', kind:'history', schemaVersion:'2.0.0', workouts:[] })], 'h.json')));
     await page.waitForFunction(() => /2\.0\.0/.test(document.querySelector('#toast-region').textContent));
 

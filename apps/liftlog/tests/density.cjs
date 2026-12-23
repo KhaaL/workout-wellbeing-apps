@@ -90,7 +90,7 @@ const ex = (id, name, category, family = 'other') => ({ id, name, category, unit
     assert.match(oneLine.meta, /^0\/\d+ sets$/);
     assert.deepEqual({ arrows:oneLine.arrows, wraps:oneLine.wraps }, { arrows:0, wraps:true });
 
-    /* The routine editor lines up Routine name and Planned for, and keeps the date inside the panel. */
+    /* The plan editor lines up Plan name and Planned for, and keeps the date inside the panel. */
     const fields = await page.evaluate(() => {
       const t = window.testAPI; t.state.activeWorkout = null; t.ui.overviewOpen = false; t.navigate('today');
       t.ui.routineDraft = t.newPlanDraft(t.state.routines[0]); t.render();

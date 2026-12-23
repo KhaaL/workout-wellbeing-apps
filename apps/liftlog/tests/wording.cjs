@@ -22,7 +22,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     const visible = loc => loc.evaluate(el => el.innerText.trim());
 
-    /* 1. Header buttons: New routine and New exercise are outlined, not filled. */
+    /* 1. Header buttons: New template and New exercise are outlined, not filled. */
     assert.equal(await page.locator('.view-head [data-action="routine-new"]').evaluate(b => b.classList.contains('btn-primary')), false);
     await page.evaluate(() => window.testAPI.navigate('exercises'));
     assert.equal(await page.locator('.view-head [data-action="ex-form-toggle"]').evaluate(b => b.classList.contains('btn-primary')), false);

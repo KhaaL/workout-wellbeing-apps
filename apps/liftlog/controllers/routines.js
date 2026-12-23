@@ -252,10 +252,10 @@ function unpairRoutineItems(groupId){
 /* One dialog serves both kinds of pair; only its words change. */
 const PAIR_KINDS = {
   eitherOf:{ title:'Either of', second:'Or this exercise', add:'Pair exercises',
-    desc:'Choose two exercises already in this routine. Completing either one removes the other from that workout only.',
+    desc:'Choose two exercises already in this template. Completing either one removes the other from that workout only.',
     current:'Current pairs', join:' or ', unpair:'Unpair', empty:'Add two unpaired exercises to create another pair.' },
   supersetOf:{ title:'Superset', second:'Alternate with', add:'Create superset',
-    desc:'Choose two exercises already in this routine. In a workout you alternate between them set by set, and each exercise rests on its own timer.',
+    desc:'Choose two exercises already in this template. In a workout you alternate between them set by set, and each exercise rests on its own timer.',
     current:'Current supersets', join:' + ', unpair:'Split', empty:'Add two unpaired exercises to create a superset.' }
 };
 /* …and both places that pair: the routine being edited, and the workout in
@@ -279,7 +279,7 @@ const PAIR_SCOPES = {
     unpair:key => context.unpairSessionExercises(key),
     opener:() => 'session-superset-open',
     copy:{ desc:'Choose two exercises with sets still to do. You alternate between them set by set, and each exercise rests on its own timer. ' +
-      'This workout only: the routine keeps its plan.', empty:'A superset needs two unpaired exercises with sets still to do.' }
+      'This workout only: the template or plan stays as it is.', empty:'A superset needs two unpaired exercises with sets still to do.' }
   }
 };
 const pairScope = () => PAIR_SCOPES[context.ui.pairScope] || PAIR_SCOPES.routine;
@@ -374,6 +374,8 @@ function addPair(){
    prescription, so History is where it lives on. The day is a local calendar
    date string, never a timestamp, so time zones cannot move it. */
 const isPlan = r => !!r && r.plan === true;
+/* The words on screen: a one-off plan, or a template. The data says routine. */
+const routineNoun = r => isPlan(r) ? 'plan' : 'template';
 const stableRoutines = () => context.state.routines.filter(r => !isPlan(r));
 function localDay(ts = Date.now()){
   const d = new Date(ts);
@@ -425,7 +427,7 @@ function newPlanDraft(r){
 }
 function saveRoutineDraft(){
   const d = context.ui.routineDraft; if (!d) return;
-  if (!d.name.trim()){ context.ui.routineError = 'Give the routine a name.'; context.render(); return; }
+  if (!d.name.trim()){ context.ui.routineError = 'Give the ' + routineNoun(d) + ' a name.'; context.render(); return; }
   if (d.items.length === 0){ context.ui.routineError = 'Add at least one exercise.'; context.render(); return; }
   d.items.forEach(normalizeRoutineItem);
   cleanRoutinePairs(d.items);
@@ -437,7 +439,93 @@ function saveRoutineDraft(){
   if (i !== -1) context.state.routines[i] = routine;
   else context.state.routines.push(routine);
   context.ui.routineDraft = null; context.ui.routineError = '';
-  context.save(); context.render(); context.toast(isPlan(routine) ? 'Plan saved for ' + planDay(routine).label : 'Routine saved');
+  context.save(); context.render(); context.toast(isPlan(routine) ? 'Plan saved for ' + planDay(routine).label : 'Template saved');
+}
+/* A name no template has yet: the name itself, else "(copy)", "(copy 2)"… */
+const templateNamed = name => stableRoutines().some(r => context.normalizedExerciseName(r.name) === context.normalizedExerciseName(name));
+function freeTemplateName(name){
+  if (!templateNamed(name)) return name;
+  for (let n = 1; ; n++){
+    const next = name + (n === 1 ? ' (copy)' : ' (copy ' + n + ')');
+    if (!templateNamed(next)) return next;
+  }
+}
+/* The plan stays as it is, for its day; the copy is the template. */
+function keepPlanAsTemplate(id){
+  const r = context.routineById(id); if (!isPlan(r)) return;
+  const copy = context.deepCopy(r);
+  delete copy.plan; delete copy.plannedFor;
+  copy.id = context.uid(); copy.name = freeTemplateName(r.name);
+  copy.items.forEach(it => { it.id = context.uid(); });
+  context.state.routines.push(copy);
+  if (context.ui.detail && context.ui.detail.kind === 'routine' && context.ui.detail.id === id) context.ui.detail = { kind:'routine', id:copy.id };
+  context.save(); context.render(); context.toast('Saved template “' + copy.name + '”');
+}
+/* What was done, as a template: the exercises with completed working sets, in
+   order, with their set counts, targets and pairings. Loads are left out, so a
+   workout starts from the latest results; warm-ups go with them, since a
+   warm-up is a load. Sets that had their own target or role keep them as a set
+   plan. An exercise with no target gets the range that was done. */
+function templateDraftFrom(w){
+  let missing = 0;
+  const items = [];
+  w.exercises.forEach(ex => {
+    const work = ex.skipped ? [] : ex.sets.filter(s => s.completed && !context.isWarmup(s)).slice(0, context.ITEM_LIMITS.sets[1]);
+    if (!work.length) return;
+    const exerciseId = context.canonicalExerciseId(ex.exerciseId);
+    if (!context.exerciseById(exerciseId)){ missing++; return; }
+    const done = work.map(s => context.toNum(ex.unit === 'time' ? s.durationSeconds : s.reps)).filter(v => v != null);
+    const targets = work.map(s => {
+      const t = setTarget(ex, s), low = context.toNum(t.targetRepsMin), high = context.toNum(t.targetRepsMax);
+      const none = low == null && high == null && done.length;
+      return { repsMin:none ? Math.min(...done) : low != null ? low : high, repsMax:none ? Math.max(...done) : high != null ? high : low, targetRir:t.targetRir };
+    });
+    const varied = work.some(s => s.role) || targets.some(t => JSON.stringify(t) !== JSON.stringify(targets[0]));
+    items.push(normalizeRoutineItem({ id:context.uid(), exerciseId, sets:work.length, ...targets[0], weight:null,
+      ...(varied ? { setPlan:work.map((s, i) => ({ type:s.role || 'working', ...targets[i] })) } : {}),
+      ...(ex.implementCount > 1 ? { implementCount:ex.implementCount } : {}),
+      ...(ex.eitherOf ? { eitherOf:ex.eitherOf } : {}), ...(ex.supersetOf ? { supersetOf:ex.supersetOf } : {}) }));
+  });
+  cleanRoutinePairs(items);
+  keepRoutinePairsAdjacent(items);
+  return { items, missing };
+}
+/* A dialog over the session's sheet, so it also works while another workout
+   is running and the Workout tab shows that. */
+function openSaveAsTemplate(w){
+  if (!w) return;
+  const { items, missing } = templateDraftFrom(w);
+  if (!items.length) return;
+  const named = w.routineId || (w.routineName && w.routineName !== 'Quick session');
+  const dlg = document.createElement('dialog'); dlg.className = 'numeric-editor'; dlg.setAttribute('aria-label', 'Save as template');
+  dlg.innerHTML = '<form novalidate><h2>Save as template</h2>' +
+    '<label class="field"><span class="cap">Template name</span><input type="text" id="template-name" autocomplete="off" placeholder="e.g. Upper Power" value="' +
+      context.esc(named && w.routineName ? freeTemplateName(w.routineName) : '') + '"></label>' +
+    '<p class="error-text" id="template-name-error" role="alert" hidden></p>' +
+    '<p class="desc mb-4">' + routineSummary(items) + '. Loads and warm-ups are left out, so each workout starts from your latest results.' +
+      (missing ? ' ' + context.plural(missing, 'exercise') + ' no longer in your library ' + (missing === 1 ? 'is' : 'are') + ' left out too.' : '') + '</p>' +
+    '<div class="editor-actions"><div class="editor-pair"><button type="button" class="btn" value="cancel">Cancel</button>' +
+    context.saveIconBtn('Save template', 'type="submit"') + '</div></div></form>';
+  const input = dlg.querySelector('input'), error = dlg.querySelector('.error-text');
+  let name = null;
+  dlg.querySelector('[value="cancel"]').addEventListener('click', () => dlg.close());
+  dlg.querySelector('form').addEventListener('submit', e => {
+    e.preventDefault(); e.stopPropagation();
+    const text = input.value.trim();
+    error.textContent = !text ? 'Give the template a name.' : templateNamed(text) ? 'Another template has this name.' : '';
+    error.hidden = !error.textContent;
+    if (error.textContent){ input.setAttribute('aria-invalid', 'true'); input.setAttribute('aria-describedby', 'template-name-error'); input.focus(); return; }
+    name = text; dlg.close();
+  });
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (name != null){
+      context.state.routines.push({ id:context.uid(), name, items });
+      context.ui.focus = 'detail-template';
+      context.save(); context.render(); context.toast('Saved template “' + name + '”');
+    } else { const back = document.getElementById('detail-template'); if (back) back.focus(); }
+  }, { once:true });
+  document.body.append(dlg); dlg.showModal(); input.focus(); input.select();
 }
 function duplicateRoutine(id){
   const r = context.routineById(id); if (!r) return;
@@ -452,12 +540,12 @@ function duplicateRoutine(id){
 }
 function deleteRoutine(id){
   const r = context.routineById(id); if (!r) return;
-  context.confirmDlg('Delete routine?','“' + r.name + '” will be removed. Past workouts in History are not affected.','Delete routine',true)
+  context.confirmDlg('Delete ' + routineNoun(r) + '?','“' + r.name + '” will be removed. Past workouts in History are not affected.','Delete ' + routineNoun(r),true)
     .then(ok => {
       if (!ok) return;
       context.state.routines = context.state.routines.filter(x => x.id !== id);
       if (context.ui.routineDraft && context.ui.routineDraft.id === id) context.ui.routineDraft = null;
-      context.save(); context.render(); context.toast('Routine deleted');
+      context.save(); context.render(); context.toast(isPlan(r) ? 'Plan deleted' : 'Template deleted');
     });
 }
 function routineStep(idx, dir){
@@ -486,6 +574,6 @@ function addRoutineItem(exId){
   d.items.push(context.newRoutineItem(exId));
   context.render();
 }
-    return {SET_PLAN_TYPES,normalizeSetPlan,workEntries,setTarget,cleanRoutinePairs,routineGroups,groupPlannedSets,keepRoutinePairsAdjacent,routineSummary,normalizeRoutineItem,normalizeWorkoutTargets,repRangeState,paintRepRange,parseRepRange,targetRangeLabel,pairRoutineItems,unpairRoutineItems,keptSupersetKey,normalizeKeptSupersets,flaggedSupersets,keepSuperset,pairScope,pairCandidates,refreshSecondPairPicker,renderPairWarning,splitSuperset,openPairDialog,closePairDialog,addPair,isPlan,stableRoutines,localDay,validPlanDay,normalizePlanFields,planDay,sortedPlans,routineKey,defaultRoutineId,newRoutineDraft,newPlanDraft,saveRoutineDraft,duplicateRoutine,deleteRoutine,routineStep,removeRoutineItem,addRoutineItem};
+    return {routineNoun,templateDraftFrom,openSaveAsTemplate,keepPlanAsTemplate,SET_PLAN_TYPES,normalizeSetPlan,workEntries,setTarget,cleanRoutinePairs,routineGroups,groupPlannedSets,keepRoutinePairsAdjacent,routineSummary,normalizeRoutineItem,normalizeWorkoutTargets,repRangeState,paintRepRange,parseRepRange,targetRangeLabel,pairRoutineItems,unpairRoutineItems,keptSupersetKey,normalizeKeptSupersets,flaggedSupersets,keepSuperset,pairScope,pairCandidates,refreshSecondPairPicker,renderPairWarning,splitSuperset,openPairDialog,closePairDialog,addPair,isPlan,stableRoutines,localDay,validPlanDay,normalizePlanFields,planDay,sortedPlans,routineKey,defaultRoutineId,newRoutineDraft,newPlanDraft,saveRoutineDraft,duplicateRoutine,deleteRoutine,routineStep,removeRoutineItem,addRoutineItem};
   }
 };

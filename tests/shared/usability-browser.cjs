@@ -74,7 +74,7 @@ const {confirmAction}=require('./confirm-dialog.cjs');
     await page.evaluate(()=>{const api=window.testAPI,w=api.state.activeWorkout;w.exercises.forEach(ex=>ex.sets.forEach(s=>{s.completed=true;s.reps=5;s.weight=20;}));const a=structuredClone(w);a.id='previous';a.startedAt-=86400000;a.finishedAt=a.startedAt+60000;const b=structuredClone(a);b.id='different';b.startedAt=w.startedAt-1000;b.routineId='different';api.state.workouts=[b,a];api.save({immediate:true});api.finishWorkout();});
     assert.equal(await page.locator('#detail-body').isVisible(),true);assert.equal(await page.locator('#finished-comparison').count(),0,'the finished workout shows no per-exercise comparison');
     // History pairs any workouts that share an exercise, most shared first, then the most recent.
-    const partners=await page.locator('#compareSecond option').allTextContents();assert.equal(partners.length,2,'a different routine sharing exercises is offered');
+    const partners=await page.locator('#compareSecond option').allTextContents();assert.equal(partners.length,2,'a different template sharing exercises is offered');
     assert.match(partners[0],/\d+ shared exercises/);assert.equal(await page.locator('#compareSecond').inputValue(),'different');
     await confirmAction(page,()=>page.getByRole('button',{name:'Delete session',exact:true}).click());assert.equal(await page.evaluate(()=>window.testAPI.state.workouts.length),2);
     await page.reload();await navigate(page,'history');await page.locator('#recent-changes summary').click();await page.getByRole('button',{name:'Restore Deleted session',exact:true}).click();assert.equal(await page.evaluate(()=>window.testAPI.state.workouts.length),3);

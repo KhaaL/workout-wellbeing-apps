@@ -1,4 +1,4 @@
-// The Routines tab imports a routines file without a trip to Settings. node tests/routines-import.cjs after npm run build.
+// The Workout tab imports a templates file without a trip to Settings. node tests/routines-import.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -21,28 +21,28 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const pickers = page.locator('#main input[data-change="import-routines"]');
 
     /* With no routines, the empty state carries the one import button. */
-    assert.equal(await pickers.count(), 1, 'the empty Routines tab shows one import button');
-    assert.equal(await page.locator('.empty .file-btn').textContent(), ' Import routines');
-    assert.equal(await page.locator('.view-head .view-sub, .view-head [data-action="routine-new"]').count(), 0, 'the empty header has no count line and no New routine button');
-    assert.equal(await page.locator('.empty [data-action="routine-new"]').count(), 1, 'the empty state keeps New routine');
+    assert.equal(await pickers.count(), 1, 'the empty Templates tab shows one import button');
+    assert.equal(await page.locator('.empty .file-btn').textContent(), ' Import templates');
+    assert.equal(await page.locator('.view-head .view-sub, .view-head [data-action="routine-new"]').count(), 0, 'the empty header has no count line and no New template button');
+    assert.equal(await page.locator('.empty [data-action="routine-new"]').count(), 1, 'the empty state keeps New template');
     await pickers.first().setInputFiles(file);
     await page.waitForFunction(() => window.testAPI.state.routines.length === 3);
-    assert.match(await page.locator('#toast-region').textContent(), /Imported 3 routines/);
+    assert.match(await page.locator('#toast-region').textContent(), /Imported 2 templates and 1 plan/);
 
-    /* With routines, Import is an outlined button the size of New routine, to its right. */
+    /* With templates, Import is an outlined button the size of New template, to its right. */
     const quiet = page.locator('.view-head .file-btn');
     assert.equal(await quiet.count(), 1, 'the header shows an import button');
     assert.equal((await quiet.textContent()).trim(), 'Import');
     const [q, n] = [await quiet.locator('span').boundingBox(), await page.locator('.view-head [data-action="routine-new"]').boundingBox()];
-    assert.ok(Math.abs(q.height - n.height) <= 1, 'the import button is the height of New routine');
-    assert.ok(q.x > n.x + n.width, 'the import button sits to the right of New routine');
+    assert.ok(Math.abs(q.height - n.height) <= 1, 'the import button is the height of New template');
+    assert.ok(q.x > n.x + n.width, 'the import button sits to the right of New template');
     await quiet.locator('input').setInputFiles(file);
     await page.waitForFunction(() => /skipped/.test(document.querySelector('#toast-region').textContent));
     assert.equal(await page.evaluate(() => window.testAPI.state.routines.length), 3, 'importing the same file again adds nothing');
 
     /* The editor replaces the header's actions. */
     await page.locator('.view-head [data-action="routine-new"]').click();
-    assert.equal(await page.locator('.view-head input[data-change="import-routines"]').count(), 0, 'the routine editor has no import button');
+    assert.equal(await page.locator('.view-head input[data-change="import-routines"]').count(), 0, 'the template editor has no import button');
 
     /* Settings' format reference opens and lists every field, the last one included. */
     await page.evaluate(() => { window.testAPI.navigate('settings'); document.querySelectorAll('details').forEach(d => { d.open = true; }); });
@@ -64,7 +64,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(ids.includes('mine-old') || ids.includes('ex-squat') || ids.includes('ex-plank'), false,
       'no archived exercise, and no sample exercise that one of yours replaces');
     const used = sent.routines.flatMap(r => r.items.map(it => it.exerciseId));
-    assert.equal(used.includes('mine-squat') && !used.includes('ex-squat'), true, 'sample routines point at your Back Squat');
+    assert.equal(used.includes('mine-squat') && !used.includes('ex-squat'), true, 'sample templates point at your Back Squat');
     assert.equal(sent.routines.some(r => (r.keptSupersets || []).includes('ex-split-squat|mine-plank')), true, 'a kept superset follows the swap');
     assert.match(await page.locator('#toast-region').textContent(), /with your 3 exercises/);
     /* Imported back, the routines land on your exercises: no second Back Squat or Plank. */

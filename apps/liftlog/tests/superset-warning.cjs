@@ -25,7 +25,7 @@ const withPlan = (id, exerciseId, extra = {}) => item(id, exerciseId, { sets:2, 
 const routines = () => [
   { id:'r1', name:'Split me', items:[item('i1', 'band-pa', { sets:1 }), withPlan('i2', 'bss', { supersetOf:'k1' }), item('i3', 'hip-thrust', { supersetOf:'k1' }), item('i4', 'pallof', { sets:2 })] },
   { id:'r2', name:'Keep me', items:[withPlan('j1', 'bss', { supersetOf:'k2' }), item('j2', 'hip-thrust', { supersetOf:'k2' })] },
-  { id:'r3', name:'Same pair, another routine', items:[item('l1', 'hip-thrust', { supersetOf:'k3' }), item('l2', 'bss', { supersetOf:'k3' })] },
+  { id:'r3', name:'Same pair, another template', items:[item('l1', 'hip-thrust', { supersetOf:'k3' }), item('l2', 'bss', { supersetOf:'k3' })] },
   { id:'r4', name:'Clean pair', items:[item('m1', 'db-bench', { supersetOf:'k4' }), item('m2', 'row', { supersetOf:'k4' })] }
 ];
 
@@ -91,16 +91,16 @@ const routines = () => [
     assert.equal(await flags.count(), 0, 'the warning goes');
     await save();
     assert.deepEqual((await state('state')).routines.find(r => r.id === 'r2').keptSupersets, ['bss|hip-thrust']);
-    await edit('r2'); assert.equal(await flags.count(), 0, 'it stays kept when the routine is opened again');
+    await edit('r2'); assert.equal(await flags.count(), 0, 'it stays kept when the template is opened again');
     await page.evaluate(() => { window.testAPI.ui.routineDraft = null; window.testAPI.render(); });
-    await edit('r3'); assert.equal(await flags.count(), 1, 'the same pair in another routine warns again');
+    await edit('r3'); assert.equal(await flags.count(), 1, 'the same pair in another template warns again');
     await page.evaluate(() => { window.testAPI.ui.routineDraft = null; window.testAPI.render(); });
     /* a kept pair that is split loses its keep; a new partner is a new pair */
     await edit('r2'); await page.evaluate(() => { const d = window.testAPI.ui.routineDraft; d.items.forEach(it => { delete it.supersetOf; }); d.items[1].exerciseId = 'leg-press'; d.items.forEach(it => { it.supersetOf = 'k9'; }); window.testAPI.render(); });
     assert.equal(await flags.count(), 1, 'another partner is another pair: it warns');
     await save();
     assert.equal((await state('state')).routines.find(r => r.id === 'r2').keptSupersets, undefined, 'a kept choice that names no superset any more is dropped');
-    console.log('PASS Keep superset is per pair and per routine');
+    console.log('PASS Keep superset is per pair and per template');
 
     /* The pair dialog warns before a superset is made, never blocks, and the choice to go on is the answer. */
     await reset();
@@ -122,7 +122,7 @@ const routines = () => [
     assert.equal(await page.evaluate(() => window.testAPI.ui.routineDraft.items.filter(it => it.supersetOf).length), 2);
     assert.deepEqual(await page.evaluate(() => window.testAPI.ui.routineDraft.keptSupersets), ['bss|hip-thrust'], 'going on from the dialog keeps it');
     assert.equal(await flags.count(), 0, 'no second warning for a pair already asked about');
-    console.log('PASS the routine pair dialog warns, then goes on when asked');
+    console.log('PASS the template pair dialog warns, then goes on when asked');
 
     /* A workout in progress: the same warning before the pairing is confirmed. */
     await reset();
@@ -140,7 +140,7 @@ const routines = () => [
     assert.match(await page.textContent('#pair-warning'), /Bulgarian Split Squat is straight-sets-only/, 'still the straight-sets exercise');
     await page.click('#pair-add'); await dialog.waitFor({ state:'hidden' });
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises.filter(ex => ex.supersetOf).length), 2, 'it pairs when you go on');
-    assert.equal(await page.evaluate(() => 'keptSupersets' in window.testAPI.state.activeWorkout), false, 'the routine and the workout record keep nothing extra');
+    assert.equal(await page.evaluate(() => 'keptSupersets' in window.testAPI.state.activeWorkout), false, 'the template and the workout record keep nothing extra');
     console.log('PASS the live workout pairing warns before it is confirmed');
 
     /* Import review: flagged supersets are listed per routine, the import goes on, nothing is rewritten. */
@@ -199,8 +199,8 @@ const routines = () => [
     await picker.setInputFiles(file([fileRoutines[1]], exercises.slice(2), '1.15.0'));
     await page.waitForFunction(() => window.testAPI.state.routines.length === 1);
     assert.equal(await review.evaluate(d => d.open), false, 'no dialog for a file with nothing to flag');
-    assert.ok((await state('state')).exercises.every(e => !e.straightSetsOnly), 'a 1.15 routines file imports as false');
-    console.log('PASS older routine files import unchanged');
+    assert.ok((await state('state')).exercises.every(e => !e.straightSetsOnly), 'a 1.15 templates file imports as false');
+    console.log('PASS older template files import unchanged');
 
     /* 8. Older backups: every exercise false, no errors; the new fields survive a round trip and bad values are refused. */
     await reset();

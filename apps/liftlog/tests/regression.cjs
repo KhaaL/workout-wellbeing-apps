@@ -22,7 +22,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.importRoutines(file(sample)); await wait();
       check(t.state.routines.length === 3 && t.state.exercises.length === 8, 'routine sample imports all definitions');
       check(t.state.routines[1].plan === true && /^\d{4}-\d{2}-\d{2}$/.test(t.state.routines[1].plannedFor) && !('plan' in t.state.routines[0]),
-        'the sample plan imports as a plan and the routine stays stable');
+        'the sample plan imports as a plan and the template stays stable');
       const r = t.state.routines[0];
       check(r.id === 'rt-lower' && t.state.exercises.some(ex => ex.id === 'ex-squat'),
         'routine import preserves safe source identities');
@@ -111,7 +111,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.setExerciseLink('old-back-squat', currentSquat.id);
       const normalized = t.normalizeRoutineItem({sets:2.9,reps:0,weight:-3});
       check(normalized.sets === 2 && normalized.repsMin === 0 && normalized.repsMax === 0 &&
-        !('reps' in normalized) && normalized.weight === null, 'legacy routine target normalization');
+        !('reps' in normalized) && normalized.weight === null, 'legacy template target normalization');
       const ordered = t.normalizeRoutineItem({sets:3,repsMin:12,repsMax:8,targetRir:12});
       check(ordered.repsMin === 8 && ordered.repsMax === 12 && ordered.targetRir === 10,
         'rep range is ordered and target RIR is clamped');
@@ -296,7 +296,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.waitForTimeout(3000); // let transient import toasts leave the layout
     await page.screenshot({path:'/tmp/liftlog-editor.png', fullPage:true});
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'mobile editor fits viewport');
-    await page.getByRole('button', {name:'Save routine', exact:true}).click();
+    await page.getByRole('button', {name:'Save template', exact:true}).click();
     await page.locator('[data-action="routine-start"]').first().click();
     let workout = await page.evaluate(() => window.testAPI.state.activeWorkout);
     assert.deepEqual(workout.exercises.map(e => e.name), ['Back Squat', 'Leg Press', 'Plank'], 'both alternatives start in session');
@@ -383,7 +383,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(workout.currentExerciseIndex, 1, 'advances to next exercise after first alternative');
     assert.equal(workout.exercises[1].sets[0].durationSeconds, null, 'a planned timed set starts blank');
     assert.equal(workout.exercises[1].targetRepsMin, 45, 'its target stays on the exercise as the hint');
-    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 3, 'saved routine retains both alternatives');
+    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 3, 'saved template retains both alternatives');
     await page.evaluate(() => {
       const t = window.testAPI;
       t.state.activeWorkout = null;
@@ -398,7 +398,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.deepEqual(workout.exercises.map(e => e.name), ['Leg Press', 'Plank'], 'confirming removes the first alternative from the session');
     assert.equal(workout.currentExerciseIndex, 1, 'advances correctly when removed partner was earlier');
     assert.equal(workout.exercises[0].sets[0].weight, 120);
-    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 3, 'saved routine still retains pair');
+    assert.equal(await page.evaluate(() => window.testAPI.state.routines[0].items.length), 3, 'saved template still retains pair');
     await page.screenshot({path:'/tmp/liftlog-workout.png'});
     await page.evaluate(() => {
       const payload = window.testAPI.backupPayload();
@@ -552,7 +552,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
             sets:[{id:'historic-set',completed:true,unit:'kg',weight:40,reps:8}]}
         ]}];
       t.state.activeWorkout = null;
-      t.state.routines.push({id:'cue-routine',name:'Cue routine',items:[
+      t.state.routines.push({id:'cue-routine',name:'Cue template',items:[
         {id:'cue-item',exerciseId:squat.id,sets:3,repsMin:5,repsMax:8,targetRir:2,weight:100}]});
       t.ui.view='today'; t.ui.detail={kind:'routine',id:'cue-routine'}; t.render();
     });
@@ -568,8 +568,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.match(await page.locator('#detail-body .detail-cues').innerText(), /Check RIR first[\s\S]*confirm good technique and 1–2 reps in reserve/,
       'missing target RIR gets a rep cue and one technique note rather than an unconditional load increase');
     assert.equal(await page.locator('#detail-body .detail-cues .cue-next').innerText(), 'Planned 100 kg',
-      'a planned routine weight replaces the suggested figure, since sessions start there');
-    assert.match(await page.locator('#detail-body .detail-cues').innerText(), /Planned: the routine sets this weight/, 'the planned note explains it');
+      'a planned template weight replaces the suggested figure, since sessions start there');
+    assert.match(await page.locator('#detail-body .detail-cues').innerText(), /Planned: the template sets this weight/, 'the planned note explains it');
     await page.evaluate(() => { const t=window.testAPI;
       t.state.routines.find(r => r.id==='cue-routine').items[0].weight=null; t.render(); });
     assert.match(await page.locator('#detail-body .detail-cues .cue-next').innerText(), /^102\.5 kg × 5–8$/,
@@ -604,7 +604,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('#detail-body .detail-cues [data-action="cue-menu"]').click();
     await page.locator('#detail-body .detail-cues [data-action="cue-off"]').click();
     assert.equal(await page.locator('#detail-body .detail-cues .cue-table tbody tr:not(.cue-actions-row)').count(), 0,
-      'turning suggestions off hides the routine cue');
+      'turning suggestions off hides the template cue');
     await page.locator('#detail-close').click();
     await navigateUI(page,'history');
     if (!await page.locator('[data-progression-analysis]').evaluate(el => el.open))
@@ -646,7 +646,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.keyboard.press('Escape');
     await navigateUI(page,'today');
     /* Start is on the top routine's row only; any other starts from its sheet. */
-    await page.getByRole('button', {name:'Cue routine', exact:true}).click();
+    await page.getByRole('button', {name:'Cue template', exact:true}).click();
     await page.locator('#detail-start').click();
     assert.equal(await page.locator('.load-cue.is-compact').count(), 1,
       'active workout shows the cue beside load entry');
@@ -673,7 +673,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.startRoutine('bw-ui-routine');
     });
     const addedLoad=page.getByLabel('Set 1 added load in kg');
-    assert.equal(await addedLoad.inputValue(),'10','bodyweight routine target seeds added load');
+    assert.equal(await addedLoad.inputValue(),'10','bodyweight template target seeds added load');
     await addedLoad.fill('15');
     assert.deepEqual(await page.evaluate(() => {
       const set=window.testAPI.state.activeWorkout.exercises[0].sets[0];
@@ -704,7 +704,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       bodyweights:window.testAPI.state.bodyweights.length,
       workouts:window.testAPI.state.workouts.length,
       active:window.testAPI.state.activeWorkout
-    })), {...beforeClear,workouts:0,active:null}, 'clear workout data preserves library, routines and settings');
+    })), {...beforeClear,workouts:0,active:null}, 'clear workout data preserves library, templates and settings');
 
     const remoteChecks = await page.evaluate(async () => {
       // Earlier file recovery deliberately paused sync. Isolate automatic mode.
@@ -818,7 +818,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.startRoutine('rt-ss');
       const w = t.state.activeWorkout;
       check(w.exercises[0].supersetOf === w.exercises[1].supersetOf && w.currentExerciseIndex === 0 && w.supersetSide === 0,
-        'a started routine opens on the first superset member');
+        'a started template opens on the first superset member');
       check(t.workoutPlannedSets(w) === 6, 'planned sets count every superset member');
       const log = () => t.toggleSet(t.currentExercise().sets.find(s => !s.completed).id);
       log();
@@ -847,7 +847,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       check(t.currentExercise().name === 'Row', 'the switcher selects the other member');
       t.state.activeWorkout.exercises.splice(2, 0, t.state.activeWorkout.exercises.splice(1, 1)[0]);
       check(t.settleSupersets(w2) && !w2.exercises.some(ex => ex.supersetOf), 'separated members end the superset for this session');
-      check(t.state.routines[0].items[0].supersetOf === 'ss', 'the saved routine keeps its superset');
+      check(t.state.routines[0].items[0].supersetOf === 'ss', 'the saved template keeps its superset');
       t.state.activeWorkout = null;
       t.startRoutine('rt-ss');
       t.state.activeWorkout.exercises[0].sets.forEach(s => { s.completed = true; });
@@ -926,11 +926,11 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const [seedUpper, seedLower] = seedRoutines;
       const seedSuperset = t.routineGroups(seedUpper.items).find(g => g.length === 2 && g[0].supersetOf);
       check(!!seedSuperset && seedSuperset.map(it => seedExs.find(e => e.id === it.exerciseId).name).sort().join(',') ===
-        'Bicep Curl Machine,Triceps Extension Machine', 'the seeded Upper Body routine supersets biceps and triceps');
+        'Bicep Curl Machine,Triceps Extension Machine', 'the seeded Upper Body template supersets biceps and triceps');
       const seedEither = t.routineGroups(seedLower.items).find(g => g.length === 2 && g[0].eitherOf);
       check(!!seedEither && seedEither.map(it => seedExs.find(e => e.id === it.exerciseId).name).sort().join(',') ===
-        'Leg Extension Machine,Leg Press Machine', 'the seeded Lower Body routine offers leg press or leg extension');
-      check(t.routineSummary(seedUpper.items) === '6 exercises · 15 planned sets', 'seeded superset counts both members in the routine summary');
+        'Leg Extension Machine,Leg Press Machine', 'the seeded Lower Body template offers leg press or leg extension');
+      check(t.routineSummary(seedUpper.items) === '6 exercises · 15 planned sets', 'seeded superset counts both members in the template summary');
       t.state.workouts = [];
       return checks;
     });
@@ -1026,7 +1026,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         w2.exercises[2].supersetOf === w2.exercises[3].supersetOf, 'the second member moves to just after the first');
       check(t.currentExercise().name === 'B' && w2.currentExerciseIndex === 2 && w2.supersetSide === 1,
         'the exercise on screen stays on screen as a superset member');
-      check(!t.state.routines[0].items.some(it => it.supersetOf), 'a session superset leaves the routine alone');
+      check(!t.state.routines[0].items.some(it => it.supersetOf), 'a session superset leaves the template alone');
       check(!t.pairSessionExercises(0, 2), 'a superset member cannot pair again');
       t.toggleSet(t.currentExercise().sets[0].id);
       check(t.currentExercise().name === 'D', 'the new superset alternates');
@@ -1225,7 +1225,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await importPressRow.getByText('planned load is left out').isVisible(), false, 'the note follows the choice');
     await importPressRow.locator('select').selectOption('lib-dbpress');
     await matchDialog.locator('.history-link-row', {hasText:'Incline Bench Press'}).locator('select').selectOption('lib-bench');
-    await matchDialog.getByRole('button', {name:'Import routines'}).click();
+    await matchDialog.getByRole('button', {name:'Import templates'}).click();
     await im.waitForFunction(() => window.testAPI.state.routines.length === 1);
     assert.deepEqual(await im.evaluate(() => window.testAPI.state.routines[0].items.slice(0, 5).map(it => it.exerciseId)),
       ['lib-squat', 'f-press', 'lib-bench', 'lib-plank', 'lib-pullup'], 'confirmed choices are applied');
@@ -1342,19 +1342,19 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       press('Discard workout'); await wait();
       check(t.state.routines.some(r => r.id === 'pl-any') && !t.state.activeWorkout, 'discarding a plan’s session keeps the plan');
       t.startRoutine('rt-b'); complete(); t.finishWorkout();
-      check(t.state.routines.some(r => r.id === 'rt-b'), 'a stable routine is never used up');
+      check(t.state.routines.some(r => r.id === 'rt-b'), 'a stable template is never used up');
       t.ui.routineDraft = { ...structuredClone(t.state.routines.find(r => r.id === 'rt-b')), plan:true, plannedFor:'2030-02-30' };
       t.saveRoutineDraft();
       check(t.ui.routineDraft && t.ui.routineError && !t.state.routines.find(r => r.id === 'rt-b').plan, 'an impossible plan day is refused');
       t.ui.routineDraft.plannedFor = '2030-03-04'; t.saveRoutineDraft();
       const converted = t.state.routines.find(r => r.id === 'rt-b');
-      check(converted.plan === true && converted.plannedFor === '2030-03-04', 'the editor turns a routine into a plan');
+      check(converted.plan === true && converted.plannedFor === '2030-03-04', 'the editor turns a template into a plan');
       t.ui.routineDraft = { ...structuredClone(converted), plan:false }; t.saveRoutineDraft();
       const back = t.state.routines.find(r => r.id === 'rt-b');
-      check(!('plan' in back) && !('plannedFor' in back), 'and back into a stable routine with no plan fields left');
+      check(!('plan' in back) && !('plannedFor' in back), 'and back into a stable template with no plan fields left');
       const draft = t.newPlanDraft(back);
       check(draft.id === null && draft.plan === true && draft.plannedFor === t.localDay() && draft.items[0].id !== 'b1' &&
-        back.items[0].id === 'b1' && !back.plan, 'Plan… copies a routine as today’s plan and leaves the routine alone');
+        back.items[0].id === 'b1' && !back.plan, 'Plan… copies a template as today’s plan and leaves the template alone');
       setup();
       const file = t.routinesPayload(t.state.exercises, [
         { id:'f1', name:'Day B', plan:true, plannedFor:day(-1), items:[item('x1')] },
@@ -1363,13 +1363,13 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         { id:'f4', name:'Loose', plan:true, plannedFor:'not a day', items:[item('x4')] }]);
       t.importRoutines(new File([JSON.stringify(file)], 'p.json', {type:'application/json'})); await wait(); await wait();
       check(!t.state.routines.some(r => r.id === 'f1') && t.state.routines.some(r => r.id === 'f2' && r.plannedFor === day(14)) &&
-        !t.state.routines.some(r => r.id === 'f3'), 'import dedupes a plan by name and day, and a routine by name');
+        !t.state.routines.some(r => r.id === 'f3'), 'import dedupes a plan by name and day, and a template by name');
       check(t.state.routines.find(r => r.id === 'f4').plannedFor === null, 'an imported plan with an invalid day becomes anytime');
       const round = t.prepareBackup(t.backupPayload());
       check(round.routines.find(r => r.id === 'f2').plan === true && round.routines.find(r => r.id === 'f2').plannedFor === day(14) &&
-        !('plan' in round.routines.find(r => r.id === 'rt-b')), 'a backup keeps plans and stable routines apart');
+        !('plan' in round.routines.find(r => r.id === 'rt-b')), 'a backup keeps plans and stable templates apart');
       const v13 = t.backupPayload(); v13.version = 13; v13.routines.forEach(r => { delete r.plan; delete r.plannedFor; });
-      check(t.prepareBackup(v13).version === 19 && t.prepareBackup(v13).routines.every(r => !r.plan), 'v13 data migrates, every routine stable');
+      check(t.prepareBackup(v13).version === 19 && t.prepareBackup(v13).routines.every(r => !r.plan), 'v13 data migrates, every template stable');
       setup(); t.navigate('today');
       return checks;
     });
@@ -1378,16 +1378,16 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const planned = pl.getByRole('list', {name:'Planned sessions'});
     assert.equal(await planned.locator('li').count(), 4, 'Workout lists every plan');
     assert.equal(await planned.locator('li').first().getByText('Overdue', {exact:true}).isVisible(), true, 'an overdue plan is marked');
-    assert.equal(await pl.getByRole('list', {name:'Routines'}).locator('li').count(), 1, 'the routine list holds stable routines only');
-    assert.equal(await pl.locator('.nav-btn[data-view="routines"]').count(), 0, 'there is no separate Routines tab');
+    assert.equal(await pl.getByRole('list', {name:'Templates'}).locator('li').count(), 1, 'the template list holds stable templates only');
+    assert.equal(await pl.locator('.nav-btn[data-view="routines"]').count(), 0, 'there is no separate Templates tab');
     assert.equal(await pl.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'Workout with plans fits phone width');
     await pl.screenshot({path:'/tmp/liftlog-plans-today.png', fullPage:true});
-    await pl.getByRole('list', {name:'Routines'}).getByRole('button', {name:'Day B', exact:true}).click();
+    await pl.getByRole('list', {name:'Templates'}).getByRole('button', {name:'Day B', exact:true}).click();
     await pl.getByRole('button', {name:'Plan a session from Day B'}).click();
     await pl.locator('#routine-planned-for').fill('2031-05-06');
     await pl.locator('#routine-form').getByRole('button', {name:'Save'}).click();
     assert.equal(await pl.evaluate(() => window.testAPI.state.routines.filter(r => r.name === 'Day B' && r.plannedFor === '2031-05-06').length), 1,
-      'Plan… in a routine’s sheet saves a dated copy');
+      'Plan… in a template’s sheet saves a dated copy');
     await pl.close();
     console.log(planChecks.map(s => 'PASS ' + s).join('\n') + '\nPASS plans on Today and Routines, and Plan… from a routine sheet');
 
@@ -1434,18 +1434,18 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const pushSheet = ds.getByRole('dialog', {name:'Push day'});
     const opened = await sheetState();
     sheetCheck(opened.open && opened.focus === 'detail-title' && opened.locked,
-      'tapping a routine opens its sheet, focused on the title, with the page locked behind it');
+      'tapping a template opens its sheet, focused on the title, with the page locked behind it');
     sheetCheck(await pushSheet.locator('input, select, textarea').count() === 0,
-      'the routine sheet is read-only');
+      'the template sheet is read-only');
     sheetCheck(JSON.stringify(await pushSheet.locator('.detail-item-name').evaluateAll(n => n.map(x => x.firstChild.textContent))) ===
-      JSON.stringify(['Bench Press','Dip','Cable Row','Plank']), 'the routine sheet lists every exercise in order');
+      JSON.stringify(['Bench Press','Dip','Cable Row','Plank']), 'the template sheet lists every exercise in order');
     sheetCheck(JSON.stringify(await pushSheet.locator('.detail-item-target').allTextContents()) ===
       JSON.stringify(['3 × 5–8 reps @ 80 kg · RIR 2','3 × 8–12 reps @ +10 kg','3 × 10–12 reps','2 × 45 s']),
       'targets read sets × range, load and RIR, with seconds for timed work');
     sheetCheck(await pushSheet.locator('.superset-pair').count() === 2, 'a superset keeps the editor bracket in the sheet');
     sheetCheck((await pushSheet.locator('.detail-item-last').first().innerText()).includes('80 kg × 8'),
       'the sheet shows what was lifted last time');
-    sheetCheck(await fitsWidth(), 'the routine sheet fits phone width');
+    sheetCheck(await fitsWidth(), 'the template sheet fits phone width');
     await ds.screenshot({path:'/tmp/liftlog-routine-sheet.png'});
     await ds.keyboard.press('Escape');
     /* a dialog's close event is queued, so this waits for it to land */
@@ -1457,7 +1457,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const rowBox = await ds.locator('.list-row.is-openable').boundingBox();
     await ds.mouse.click(rowBox.x + rowBox.width - 8, rowBox.y + rowBox.height - 8);
     sheetCheck((await sheetState()).open, 'the whole row opens the sheet, not only its text');
-    await pushSheet.getByRole('button', {name:'Close routine'}).click();
+    await pushSheet.getByRole('button', {name:'Close template'}).click();
     await ds.locator('[data-kind="routine"]').click();
     await pushSheet.getByRole('button', {name:'Duplicate Push day'}).click();
     sheetCheck(await ds.locator('#detail-title').innerText() === 'Push day (copy)' && (await sheetState()).focus === 'detail-dup',
@@ -1465,7 +1465,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await ds.getByRole('dialog', {name:'Push day (copy)'}).getByRole('button', {name:'Edit Push day (copy)'}).click();
     sheetCheck(!(await sheetState()).open && (await sheetState()).focus === 'routine-form' &&
       await ds.locator('[data-bind="rdraft"][data-field="name"]').inputValue() === 'Push day (copy)',
-      'Edit closes the sheet and opens the routine editor in the page');
+      'Edit closes the sheet and opens the template editor in the page');
     await ds.getByRole('button', {name:'Cancel', exact:true}).click();
 
     await navigateUI(ds,'exercises');
@@ -1479,7 +1479,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     sheetCheck((await benchSheet.innerText()).includes('Best e1RM') &&
       await benchSheet.locator('[aria-label="Recent sessions"] li').count() === 1 &&
       JSON.stringify(await benchSheet.locator('.detail-section').last().locator('li').allTextContents()) === JSON.stringify(['Push day','Push day (copy)']),
-      'the exercise sheet shows bests, recent sessions and the routines using it');
+      'the exercise sheet shows bests, recent sessions and the templates using it');
     sheetCheck(await fitsWidth(), 'the exercise sheet fits phone width');
     await benchSheet.getByRole('button', {name:'Archive Bench Press'}).click();
     sheetCheck(await ds.evaluate(() => document.getElementById('toast-region').matches(':popover-open')) &&
@@ -1531,14 +1531,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     sheetCheck(await cueSheet.locator('.detail-cues .cue-table tbody tr').count() === 1 &&
       (await cueSheet.locator('.detail-cues').innerText()).includes('Bench Press') &&
       await cueSheet.locator('.cue-next').innerText() === 'Planned 80 kg',
-      'the routine sheet leads with the load table for a met target, showing the planned weight sessions start at');
+      'the template sheet leads with the load table for a met target, showing the planned weight sessions start at');
     sheetCheck(await ds.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'the load table fits phone width');
     await cueSheet.getByRole('button', {name:'Actions for Bench Press'}).click();
     await cueSheet.getByRole('button', {name:'Hide until next session'}).click();
     sheetCheck(await cueSheet.locator('.detail-cues').count() === 0 && (await sheetState()).open,
       'dismissing a cue from the sheet removes it and keeps the sheet open');
     await ds.close();
-    console.log('PASS detail sheets: ' + sheetChecks.length + ' checks across routines, exercises and history');
+    console.log('PASS detail sheets: ' + sheetChecks.length + ' checks across templates, exercises and history');
 
     const touch = await browser.newPage({ viewport:{width:320,height:568}, isMobile:true, hasTouch:true });
     touch.on('pageerror', e => errors.push(e.message));
@@ -1586,7 +1586,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       'either-of dialog describes what starting one does in a session');
     await touch.close();
     assert.deepEqual(errors, []);
-    console.log([...result, ...progressionChecks, ...remoteChecks, 'clear workout data preserves library, routines and settings',
+    console.log([...result, ...progressionChecks, ...remoteChecks, 'clear workout data preserves library, templates and settings',
       'mobile editor pairing and in-session alternative completion', 'History progression flag and navigation',
       'no browser errors'].map(s => 'PASS ' + s).join('\n'));
   } finally { await browser.close(); }

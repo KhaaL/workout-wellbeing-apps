@@ -231,7 +231,7 @@ test('Liftlog shows the last session compactly, naming a shared load label once'
  assert.equal(d.api.lastSessionSummary([set(20,10,{countForVolume:false,countForPR:false}),set(40,10),set(40,10),set(35,9)],ex),'40 × 10, 40 × 10, 35 × 9 kg stack','warm-ups left out, label once');
  assert.match(d.api.lastSessionSummary([{completed:true,reps:10,unit:'bw',addedWeight:null}],{unit:'bw',loadMode:'bodyweight_added'}),/10 reps BW/,'bodyweight keeps the full summary');
 });
-test('Liftlog exercise instructions survive backups, routine files and merges; older data has none',()=>{
+test('Liftlog exercise instructions survive backups, template files and merges; older data has none',()=>{
  const d=lift(),s=d.api.state,ex=(id,name,instructions)=>({id,name,category:'Push',unit:'kg',loadMode:'total',equipmentKey:'',movementFamily:'vertical_push',archived:false,notes:'Seat 4',url:'',instructions});
  s.exercises.push(ex('press','Press','# Setup\n1. Brace'),ex('press-b','Press B','Source steps'),ex('press-c','Press C',''));
  const prepared=d.api.prepareBackup(JSON.parse(JSON.stringify(s)));

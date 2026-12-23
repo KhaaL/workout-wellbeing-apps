@@ -155,7 +155,7 @@ controls, timing, wake-lock lifecycle, recovery, cloud/file backups and offline 
 - **Comparisons:** Bike session summaries select an earlier matching ride and
   show three key readings first. Liftlog session summaries compare each
   exercise with its own most recent earlier session that used the same load
-  convention, from any routine; each row names that session. Expand
+  convention, from any template; each row names that session. Expand
   **Detailed comparison & notes** for the full table and caveats. History
   retains manual selection. Missing readings stay unknown and incompatible
   measurements have no delta.
@@ -168,7 +168,7 @@ History → Compare two workouts shows earlier/later measurements and difference
 Bike comparisons distinguish machines, context, targets, plans and interrupted
 rides; optional perceived effort is also exported to CSV. Liftlog offers any
 workout that shares an exercise, most shared exercises first, then the most
-recent. Whole-workout totals get differences only for the same routine and
+recent. Whole-workout totals get differences only for the same template and
 exercise list; shared exercises are compared by recorded load convention with
 historical units converted.
 Missing readings remain unknown; warm-ups are excluded from working totals.
@@ -386,7 +386,7 @@ Deployment credentials and personal workout data are not part of this package.
 
 ### First run with a connection
 
-A device that holds only an app's starting data (Liftlog's sample routines and
+A device that holds only an app's starting data (Liftlog's sample templates and
 workouts, or the other apps' empty state) is *pristine*. Each app's storage
 adapter says when its state is pristine; any edit ends it. A pristine device
 never uploads its starting data.
@@ -492,11 +492,18 @@ dark only. Phones use labeled
 bottom navigation; active workouts replace it with an action bar and a Menu button.
 Other screens provide Return to workout without resetting or pausing the session.
 Desktop keeps the same destinations in the header. Liftlog's Today destination is
-now labeled Workout. Liftlog has no separate Routines tab: with no session
-running, Workout lists the planned sessions and routines, each with Start and a
-row that opens its sheet (load suggestions, edit, plan, duplicate). New routine,
+now labeled Workout. Liftlog has no separate Templates tab: with no session
+running, Workout lists the planned sessions and templates, each with Start and a
+row that opens its sheet (load suggestions, edit, plan, duplicate). New template,
 Import, the last session and Start empty session are on the same screen. The
-`r` shortcut is gone; `s` starts the first plan or routine.
+`r` shortcut is gone; `s` starts the first plan or template.
+
+A **template** is a reusable session and stays after every workout; a **plan** is
+for one session and goes once that session is saved. **Save as template…** on a
+finished session copies its exercises, order, completed set counts, targets and
+pairings; loads and warm-ups are left out, so a workout starts from the latest
+results. **Keep as template** on a plan saves a permanent copy with the plan's
+loads, and the plan stays. Files and backups keep the key `routines` for both.
 
 Bike's Workout screen contains the upcoming plan and optional ride adjustments.
 Settings holds default targets/durations, sound, appearance, storage and updates.
@@ -512,7 +519,7 @@ actions. Direct row entry and Done remain available. Shared frequent controls ha
 When the last session met an exercise's full prescription (every working set at
 the top of the rep range, and the target RIR when one is set), Liftlog starts the
 next session's working sets at the suggested load: the last working load plus
-the Settings load step. A planned routine weight still wins; hidden or stopped
+the Settings load step. A planned template weight still wins; hidden or stopped
 suggestions seed the last load. Bodyweight work steps only a load that was
 already added.
 
@@ -535,11 +542,11 @@ referrer: Liftlog workout notes and Bike plan and ride notes. Instructions
 (Liftlog exercises, Tabata) show links as typed. Bike ride notes have the same
 Preview switch as the instruction editors.
 
-**Load suggestions** use the same words on the routine sheet, the workout
+**Load suggestions** use the same words on the template sheet, the workout
 and History → Progress. Each shows a state (Ready; Reps met, check RIR; RIR not
-logged), the last result as load × reps, and the next load with the routine's rep
-range. A planned routine weight replaces the suggested figure ("Planned 100 kg"),
-since sessions start there. When a routine sets a target RIR and the last session
+logged), the last result as load × reps, and the next load with the template's rep
+range. A planned template weight replaces the suggested figure ("Planned 100 kg"),
+since sessions start there. When a template sets a target RIR and the last session
 met the reps without RIR on every set, the exercise is listed as "RIR not logged"
 with no suggestion and never changes a load. The workout card says what this
 session's sets start at. Its ⋯ menu offers View last session, Hide until next
@@ -548,7 +555,7 @@ Progress → Load suggestions by exercise.
 
 Rest comes from Settings unless a library exercise sets its own (Exercises →
 Edit → Rest after a set). The override belongs to the movement, so it rests the
-same in every routine; the rest tag marks it "(this exercise)". Superset members
+same in every template; the rest tag marks it "(this exercise)". Superset members
 rest on separate timers, each for its own length: a logged set starts that
 exercise's rest and hands over to the partner, and the action bar lists the
 other rest still counting. Rest only separates sets of one exercise: an
@@ -556,14 +563,14 @@ exercise's last set starts no rest and stops any rest still counting for it,
 alone or in a superset. Before any set is logged, **More… → Swap**
 replaces the current exercise for that session only. The new one keeps the set
 count, and the rep range and target RIR when both are counted the same way;
-pairings carry over and the routine is unchanged.
+pairings carry over and the template is unchanged.
 
 Exercises → Edit has **Straight sets only** for a heavy or technical lift that
 needs full rest. A superset is flagged, never blocked, when either exercise has
 it, or when both share a muscle group other than `none`. The warning appears under
-the pair in the routine editor, in the pair dialog (routine and live workout)
-before the superset is made, and in the routine import review. **Keep superset**
-stores the choice for that pair in that routine (`keptSupersets`); **Split into
+the pair in the template editor, in the pair dialog (template and live workout)
+before the superset is made, and in the template import review. **Keep superset**
+stores the choice for that pair in that template (`keptSupersets`); **Split into
 straight sets** only removes the link between the two items.
 
 A small **+ 2 warm-up sets** button above the set list adds warm-ups before the
@@ -662,7 +669,7 @@ you preview, download or restore.
 Liftlog planned workouts open an exercise preview from Workout before starting.
 Exercises offers Archive/Unarchive on each row. Archived exercises are hidden from
 history exercise views, search, comparisons, trends and add-exercise pickers; stored
-workouts and existing routine prescriptions remain intact. Show archived in Exercises
+workouts and existing template prescriptions remain intact. Show archived in Exercises
 to unarchive a movement and restore its visibility.
 An exercise's sheet also offers Duplicate: the copy is named "… (copy)", keeps the
 definition (unit, load convention, notes, instructions, link, rest) and starts with no

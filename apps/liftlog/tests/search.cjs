@@ -41,7 +41,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await history.click();
     await page.keyboard.type(routine);
     assert.equal(await history.inputValue(), routine, 'History search keeps every character');
-    assert.ok(await page.locator('.hist-row').count() >= 1, 'the routine name finds its workouts');
+    assert.ok(await page.locator('.hist-row').count() >= 1, 'the template name finds its workouts');
     await page.keyboard.type('zzz');
     assert.equal(await page.locator('.hist-row').count(), 0);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'history-search');

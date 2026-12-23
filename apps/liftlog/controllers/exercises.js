@@ -149,7 +149,7 @@ function mergeExerciseInto(sourceId, targetId){
   if (!source || !target || sourceId === targetId) return 'Choose a different surviving exercise.';
   if (!canMergeExercises(source, target)) return '“' + source.name + '” has logged history under a different load convention or equipment, so it can only merge into an exercise recorded the same way.';
   const collision = context.state.routines.find(r => r.items.some(it => it.exerciseId === sourceId) && r.items.some(it => it.exerciseId === targetId));
-  if (collision) return '“' + collision.name + '” contains both exercises. Remove or reconcile one routine item first.';
+  if (collision) return '“' + collision.name + '” contains both exercises. Remove or reconcile one template item first.';
   if (context.state.activeWorkout && context.state.activeWorkout.exercises.some(ex => ex.exerciseId === sourceId) &&
       context.state.activeWorkout.exercises.some(ex => ex.exerciseId === targetId))
     return 'The ongoing workout contains both exercises. Finish it or remove one exercise before merging.';
@@ -210,7 +210,7 @@ function deleteExercise(id){
   const usedBy = context.state.routines.filter(r => r.items.some(it => it.exerciseId === id)).length;
   const sessions = context.exerciseSessionCount(id);
   const body = '“' + ex.name + '” will be removed from your exercises.' +
-    (usedBy ? ' It is used by ' + usedBy + ' routine' + (usedBy > 1 ? 's' : '') + ', which will show it as removed.' : '') +
+    (usedBy ? ' It is used by ' + usedBy + (usedBy > 1 ? ' templates or plans' : ' template or plan') + ', which will show it as removed.' : '') +
     (sessions ? ' Its ' + sessions + ' logged session' + (sessions > 1 ? 's stay' : ' stays') + ' in History; its instructions and history links go.' +
       (ex.archived ? '' : ' Archive hides it and keeps them.') : '');
   const buttons = [{ label:'Cancel', value:'cancel', autofocus:true }];
