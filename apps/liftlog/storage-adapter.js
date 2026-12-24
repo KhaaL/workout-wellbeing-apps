@@ -1,4 +1,4 @@
-/* Liftlog's schema remains in the app; this adapter supplies storage policy. */
+/* Liftlog's schema is in schema.js; this adapter supplies storage policy. */
 /* exported LiftlogStorage */
 const LiftlogStorage = (() => {
   const limits={workouts:10000,exercises:5000,routines:2000,bodyweights:20000};
