@@ -90,7 +90,21 @@ const EXPECTED={
           shown:getComputedStyle(t).display};});
       assert.equal(JSON.stringify(row),JSON.stringify({order:['shell-menu-button',''],label:'Menu',icon:true,shown:'flex'}),app+' title row: '+JSON.stringify(row));
     }
+    // Storage running out, shared by all apps on the site: the status card says so in the same words, and only then.
+    const notes=[];
+    for(const [app,key] of Object.entries({liftlog:'liftlog.v1','bike-cardio':'bike-cardio.state.v1',tabata:'tabata.state.v1',checkin:'checkin.state.v1'})){
+      if(app==='checkin')await small.evaluate(()=>localStorage.setItem('checkin.state.v1',JSON.stringify({app:'checkin',version:4,updatedAt:1,settings:{},items:[],entries:[]})));
+      await small.goto(origin+'/'+app+'/');if(app==='tabata')await small.reload();
+      assert.ok(await small.evaluate(key=>localStorage.getItem(key)?.length>50,key),app+' has saved data');
+      const settings=small.locator('.nav-btn[data-view="settings"]:visible').first(),note=small.locator('#storage-summary .storage-space');
+      await settings.click();await small.locator('#storage-summary h2').waitFor();assert.equal(await note.count(),0,app+': no storage warning with room to spare');
+      await small.evaluate(()=>{let used=0;for(const key of Object.keys(localStorage))used+=key.length+localStorage.getItem(key).length;localStorage.setItem('filler','x'.repeat(5*1024*1024-used-60));});
+      await small.locator('.nav-btn:not([data-view="settings"]):visible').first().click();await settings.click();await note.waitFor();
+      notes.push(await note.textContent());await small.evaluate(()=>localStorage.removeItem('filler'));
+    }
+    assert.equal(new Set(notes).size,1);assert.match(notes[0],/may not fit/);
     await phone.close();
+    console.log('PASS every app warns in the same words when browser storage runs low');
     console.log('PASS every app has the same phone title row: menu first, name beside it');
     assert.deepEqual(errors,[]);
     console.log('PASS every app offers the same backup modes, theme list and storage panel');

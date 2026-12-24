@@ -2076,7 +2076,6 @@ const SHORTCUTS = [
 /* ============================================================
    STORAGE
    ============================================================ */
-const BACKUP_MAX_BYTES = 8 * 1024 * 1024;
 const LS_KEY = 'liftlog.v1';
 const LS_RESCUE_KEY = 'liftlog.v1.unreadable';  /* holds data we could not load, so nothing is lost silently */
 const LS_REMOTE_RESTORE_KEY = 'liftlog.v1.before-remote-restore';
@@ -2118,7 +2117,7 @@ const EXPORT_SCHEMA = '1.19.0'; /* version of the documented import/export contr
                                   1.19: exercises[].unilateral, sets[].firstSide/firstSideAt, settings.unilateralStart */
 
 const localStore = LiftlogStorage.createLocal({
-  key:LS_KEY,rescueKey:LS_RESCUE_KEY,getState:()=>state,setState:value=>{state=value;},
+  key:LS_KEY,rescueKey:LS_RESCUE_KEY,recoveryKey:LS_REMOTE_RESTORE_KEY,getState:()=>state,setState:value=>{state=value;},
   /* The seed goes through the same migration and normalization as every load.
      Raw, it lacked fields a load fills in, so a second tab opened on a fresh
      install rewrote it, and the first tab's next save hit a conflict. */
@@ -4375,7 +4374,7 @@ function downloadBlob(blob, filename){
   setTimeout(() => URL.revokeObjectURL(url), 1500);
 }
 function readJSONFile(file, cb){
-  if (file.size > BACKUP_MAX_BYTES){ toast('The file is over 8 MiB, the import limit on a phone. Nothing was changed.'); return; }
+  if (file.size > WorkoutStorage.FILE_MAX_BYTES){ toast('The file is over 32 MiB, the import limit on a phone. Nothing was changed.'); return; }
   const reader = new FileReader();
   reader.onload = () => {
     let obj;
@@ -4403,8 +4402,12 @@ function backupPayload(){
 function exportData(){
   /* Stamped before the payload is built, so the file records when it was made:
      restoring it then reports its real age rather than "never backed up". */
+  const before = state.settings.lastFileBackupAt;
   state.settings.lastFileBackupAt = Date.now();
-  downloadJSON(backupPayload(), dateStamp('liftlog-backup'));
+  const payload = backupPayload(), problem = WorkoutStorage.exportProblem(payload, LiftlogStorage.limits);
+  downloadJSON(payload, dateStamp('liftlog-backup'));
+  /* a file that cannot be restored does not count as a backup */
+  if (problem){ state.settings.lastFileBackupAt = before; toast(problem); return; }
   save({ touch:false, remote:false });
   render();   /* the "last backup" line is on the page holding this button */
   toast('Backup exported');
@@ -5569,29 +5572,39 @@ function render(){
    Refilling destroys whatever was focused inside, and renders arrive from
    elsewhere too (a storage answer landing, a rest tick that finishes).
    Anything the render did not itself ask to focus is put back, through the
-   same ui.focus applyFocus() uses a few lines later. */
-function refillSheet(dlg, fill){
+   same ui.focus applyFocus() uses a few lines later.
+
+   Esc closes the dialog at once and its close event arrives later. A render
+   in between finds ui still asking for the sheet it was shown for, and must
+   leave it closed: the event then settles ui. Returns whether it is open. */
+function refillSheet(dlg, shownFor, fill){
+  if (!dlg.open && dlg.shownFor === shownFor) return false;
   const keep = (!ui.focus && dlg.contains(document.activeElement) && document.activeElement.id) || '';
   fill();
   if (keep) ui.focus = keep;
   if (!dlg.open) dlg.showModal();
+  dlg.shownFor = shownFor;
+  return true;
+}
+function hideSheet(dlg){
+  dlg.shownFor = null;
+  if (dlg.open) dlg.close();
+  return false;
 }
 function syncOverviewSheet(){
   const dlg = $('#overview-dlg');
   if (!dlg) return false;
   const w = state.activeWorkout;
   if (w && ui.overviewOpen){
-    refillSheet(dlg, () => {
+    return refillSheet(dlg, w, () => {
       $('#overview-dlg-body').innerHTML = overviewSheetHTML(w);
       $('#overview-sub').textContent = overviewSubtitle(w);
       const finish = $('#overview-finish');
       finish.innerHTML = IC.flag + '<span>Finish workout</span>';
       finish.classList.toggle('btn-primary', workoutReadyToFinish(w));
     });
-    return true;
   }
-  if (dlg.open) dlg.close();
-  return false;
+  return hideSheet(dlg);
 }
 function syncDetailSheet(){
   const dlg = $('#detail-dlg');
@@ -5599,17 +5612,15 @@ function syncDetailSheet(){
   const item = detailItem(ui.detail);
   if (item){
     const sheet = DETAIL_SHEETS[ui.detail.kind];
-    refillSheet(dlg, () => {
+    return refillSheet(dlg, ui.detail, () => {
       $('#detail-title').textContent = sheet.title(item);
       $('#detail-sub').textContent = sheet.sub(item);
       $('#detail-close').setAttribute('aria-label', 'Close ' + (typeof sheet.noun === 'function' ? sheet.noun(item) : sheet.noun));
       $('#detail-body').innerHTML = sheet.body(item);
       $('#detail-actions').innerHTML = sheet.actions(item);
     });
-    return true;
   }
-  if (dlg.open) dlg.close();
-  return false;
+  return hideSheet(dlg);
 }
 /* Esc, a click on the scrim and Android's back gesture close a dialog without
    going through an action, so ui has to be told. The guard keeps the close()
@@ -5619,6 +5630,7 @@ function wireSheet(dlg, isOpen, onClose){
     /* The event arrives after close() returns. If the sheet has opened again
        by then, the event is about the earlier one. */
     if (dlg.open) return;
+    dlg.shownFor = null;
     /* Closing a sheet abandons a drag rather than dropping it: the rows stay
        in the DOM behind a closed dialog, so without this the pointerup that
        follows an Escape would commit the order the row happened to be passing
@@ -5894,7 +5906,6 @@ function htmlCheckinReminder(w){
 function htmlActiveWorkout(w){
   const ex = currentExercise();
   const doneSets = workoutSets(w);
-  const planned = workoutPlannedSets(w);
   const allDone = w.exercises.length > 0 && w.currentExerciseIndex >= w.exercises.length;
 
   let html = htmlSessionStrip(w);
@@ -6472,7 +6483,6 @@ function warmupButtonHTML(ex){
    this is only the part that changes, so a reorder refills the body without
    the sheet itself blinking out and back. */
 function overviewSheetHTML(w){
-  const last = w.exercises.length - 1;
   const nowIdx = currentMemberIndex(w);
   let html = '';
 
@@ -7968,7 +7978,6 @@ function trendPanel(){
   const ex = historyExerciseById(ui.trendExId);
   if (!ex) return '';
   const m = exMetric(ex);
-  const metric = m.of;
   const metricName = m.name;
   const unit = m.unit;
 

@@ -133,7 +133,7 @@ globalThis.BikeStorage = (() => {
       return found?s:null;
     }
     let state, remote;
-    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',seed,legacy,prepare,
+    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',recoveryKey:namespace+'.before-remote-restore',seed,legacy,prepare,
       cacheKeys:['history','settings'],
       getState:()=>state,setState:value=>{state=value;},
       touch:()=>{state.updatedAt=Math.max(Date.now(),state.updatedAt+1);},

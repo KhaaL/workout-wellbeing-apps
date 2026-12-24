@@ -64,7 +64,7 @@ WorkoutStorage.applyCloudActions = function(buttons,mode,paused){
    know: the remote status, busy flag and saved revision. */
 WorkoutStorage.summaryInput = function({local,remote,status,busy,revision,fileAt,active}){
   const cfg=remote.loadRemoteConfig();
-  return {failed:local.failed,blocked:local.blocked,localPending:local.pending,configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),
+  return {space:()=>local.space?.(),failed:local.failed,blocked:local.blocked,localPending:local.pending,configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),
     online:navigator.onLine,status,errorCategory:remote.diagnosticsPayload().lastError?.category,busy:!!busy,pending:!!remote.readRemoteWork()?.pending,
     revision,cloudAt:cfg?.lastBackupAt,cloudRevision:cfg?.lastUploadedModifiedAt,fileAt,active:!!active,mode:remote.syncMode(cfg)};
 };
@@ -74,7 +74,8 @@ WorkoutStorage.fileBackupAt = function(namespace){try{return Number(localStorage
 WorkoutStorage.recordFileBackup = function(namespace){try{localStorage.setItem(namespace+'.last-file-backup',String(Date.now()));return true;}catch(e){return false;}};
 WorkoutStorage.renderStorageSummary = function(container,input,actions){
   if(!container)return;
-  const model=WorkoutStorage.storageSummary(input),signature=JSON.stringify(model);
+  // Read only while the card is on screen: it measures everything stored.
+  const model={...WorkoutStorage.storageSummary(input),spaceLow:!!input.space?.()?.low},signature=JSON.stringify(model);
   if(container.dataset.summary===signature)return;
   container.dataset.summary=signature;container.dataset.state=model.id;container.className='storage-summary';
   let heading=container.querySelector('h2');
@@ -85,6 +86,7 @@ WorkoutStorage.renderStorageSummary = function(container,input,actions){
   const date=value=>new Date(value).toLocaleString();const backup=document.createElement('p');backup.className='hint';backup.textContent=(model.pausedAt?'Paused '+date(model.pausedAt)+'. ':'')+(model.cloudAt?'Last verified cloud backup: '+date(model.cloudAt)+'.':model.configured?'No verified cloud backup yet.':'');
   if(model.fileAt){const file=document.createElement('span');file.textContent=' Last backup download: '+date(model.fileAt)+'.';backup.append(file);}
   live.append(title,detail);if(backup.textContent)live.append(backup);
+  if(model.spaceLow){const space=document.createElement('p');space.className='storage-space';space.textContent='Your data is getting large for this browser’s storage. Replacing it from a backup on this device may not fit; a device without data has room. Keep a recent backup off this device.';live.append(space);}
   const buttons=container.querySelector('.shared-actions'),focused=document.activeElement?.closest('.storage-summary')===container?document.activeElement.dataset.storageAction:null;buttons.replaceChildren();
   function button(id,label,primary){const b=document.createElement('button');b.type='button';b.className='btn'+(primary?' btn-primary':'');b.dataset.storageAction=id;b.textContent=label;b.addEventListener('click',()=>Promise.resolve().then(()=>actions[id]?.()).catch(error=>actions.error?.(error)));buttons.append(b);}
   if(model.action)button(model.action,model.actionLabel,true);

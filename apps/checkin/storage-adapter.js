@@ -17,7 +17,7 @@ const CheckinStorage = (() => {
   function create(options){
     let state,remote;
     const seed=()=>({app:'checkin',version:VERSION,updatedAt:0,settings:CheckinCore.settings(),items:CheckinCore.defaults(),entries:[]});
-    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',seed,prepare,getState:()=>state,setState:value=>{state=value;},
+    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',recoveryKey:namespace+'.before-remote-restore',seed,prepare,getState:()=>state,setState:value=>{state=value;},
       touch:()=>{state.updatedAt=Math.max(Date.now(),state.updatedAt+1);},onChange:()=>remote?.scheduleRemoteBackup(),onStatus:options.onLocalStatus});
     state=local.load();
     const backup=()=>({...WorkoutStorage.copy(state),kind:'backup',exportedAt:new Date().toISOString()});
@@ -52,5 +52,5 @@ const CheckinStorage = (() => {
     }
     return {get state(){return state;},local,remote,backup,restore,clearEntries,save:(remote=true)=>local.save({immediate:true,remote})};
   }
-  return {create,prepare};
+  return {create,prepare,limits};
 })();

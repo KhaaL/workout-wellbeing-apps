@@ -1,8 +1,9 @@
 import globals from 'globals';
 
-// Lint canonical JavaScript. The build copies it into dist/ only; code still
-// written inline in each app's HTML stays covered by the browser suites.
-const rules={
+// Lint canonical JavaScript. The build copies it into dist/ only. Code still
+// written inline in each app's HTML is linted there, with the same rules, by
+// scripts/lint-built.mjs.
+export const rules={
   'no-undef':'error',
   'no-unused-vars':['error',{args:'none',caughtErrors:'none'}],
   'no-dupe-args':'error',

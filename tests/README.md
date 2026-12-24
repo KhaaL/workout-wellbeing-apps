@@ -13,7 +13,10 @@ npm run test:browser
 
 `npm test` rebuilds all three apps and runs the workout, shared storage and Liftlog
 remote and safe-clear scenarios, plus Tabata timing/schema checks.
-`npm run test:browser` runs all browser suites. Set
+`npm run test:browser` runs all browser suites. The Liftlog suites run several
+at a time through `scripts/run-tests.mjs`, which finds every `.cjs` file in
+`apps/liftlog/tests/` and lists all failures. `npm run lint` checks the module
+files, then builds and checks the scripts inside each app's page. Set
 `BROWSER_PATH` to an existing Chromium executable to use that browser instead.
 All scenarios use synthetic records, isolated storage and mocked cloud requests.
 

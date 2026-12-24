@@ -353,7 +353,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
       revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active}),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
       backup:()=>remote.remoteBackup(),retry:()=>remote.remoteBackup(),review:()=>openStorageOptions('review'),resume:async()=>{await remote.remotePublishLocal();renderBackupControls();},error:error=>toast(error.message)});
   }
-  function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();downloadJSON(storage.backup(),`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(!WorkoutStorage.recordFileBackup('bike-cardio.v1'))toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
+  function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();const payload=storage.backup(),problem=WorkoutStorage.exportProblem(payload,{history:10000});downloadJSON(payload,`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(problem)toast(problem);else if(!WorkoutStorage.recordFileBackup('bike-cardio.v1'))toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
   function storageController(){
     return storageControllerInstance ||= BikeStorageController.create({
       get backupReminded(){return backupReminded;}, set backupReminded(value){backupReminded=value;},

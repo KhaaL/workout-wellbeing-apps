@@ -7,10 +7,16 @@ globalThis.WorkoutStorage = (() => {
       ?Object.fromEntries(Object.keys(entry).sort().map(key=>[key,ordered(entry[key])])):entry;
     return JSON.stringify(ordered(value));
   }
-  function enforceLimits(obj, counts = {}, maxBytes = 8 * 1024 * 1024) {
-    let nodes = 0;
+  /* The size limit is the content's, written without indentation. There is no
+     limit on the number of values: 200,000 of them, the earlier limit, was
+     about 770 workouts, so a valid backup could not be restored. */
+  const BACKUP_MAX_BYTES = 8 * 1024 * 1024;
+  /* A downloaded file is indented, which nearly doubles it, so the file itself
+     may be larger than its content is allowed to be. */
+  const FILE_MAX_BYTES = 32 * 1024 * 1024;
+  function enforceLimits(obj, counts = {}, maxBytes = BACKUP_MAX_BYTES) {
     const visit = (value, depth) => {
-      if (++nodes > 200000 || depth > 40) throw new Error('Backup exceeds mobile object/depth limits');
+      if (depth > 40) throw new Error('Backup exceeds the depth limit');
       if (value && typeof value === 'object') Object.values(value).forEach(v => visit(v, depth + 1));
     };
     visit(obj, 0);
@@ -18,6 +24,14 @@ globalThis.WorkoutStorage = (() => {
       if (Array.isArray(obj?.[key]) && obj[key].length > max) throw new Error('Backup exceeds ' + key + ' count limit (' + max + ')');
     if (new TextEncoder().encode(JSON.stringify(obj)).length > maxBytes) throw new Error('Backup exceeds 8 MiB limit');
   }
+  /* What to say after downloading a backup this app would refuse to restore, or ''. */
+  function exportProblem(payload, counts) {
+    try { enforceLimits(payload, counts); return ''; }
+    catch (error) { return 'Backup downloaded, but this app cannot restore it: ' + error.message + '.'; }
+  }
+  /* Browsers give a site about 5 million characters of localStorage, shared by
+     every app on it. No API reports the exact figure. */
+  const LOCAL_CAPACITY = 5 * 1024 * 1024;
   function createLocal(options) {
     const storage = options.storage || globalThis.localStorage;
     let timer = 0, pending = false, failed = false, blocked = false, conflict = false, existing = false, warning = '', baseline, observed;
@@ -94,10 +108,21 @@ globalThis.WorkoutStorage = (() => {
       clearTimeout(timer); timer = 0; pending = false; failed = false; blocked = false; conflict = false; existing = true; warning = '';
       options.setState(candidate); notify(); return true;
     }
+    /* A restore keeps the replaced data as a recovery copy, so it needs room
+       for the data twice. low: that room is running out. An earlier recovery
+       copy is replaced, so its room counts as free. */
+    function space() {
+      try {
+        let used = 0;
+        for (let i = 0; i < storage.length; i++) { const key = storage.key(i); if (key !== options.recoveryKey) used += key.length + (storage.getItem(key) || '').length; }
+        const own = (storage.getItem(options.key) || '').length, free = LOCAL_CAPACITY - used;
+        return {own, free, low:free < own * 1.25};
+      } catch (error) { return null; }
+    }
     // conflict: another tab saved over this tab's baseline. This tab's memory
     // is then stale, so it must not reach the cloud, where it would replace
     // the newer copy on the next sync.
-    return {load, save, flush, commit, rescue, get failed(){return failed;}, get blocked(){return blocked;}, get conflict(){return conflict;},
+    return {load, save, flush, commit, rescue, space, get failed(){return failed;}, get blocked(){return blocked;}, get conflict(){return conflict;},
       get pending(){return pending;}, get warning(){return warning;}, get existing(){return existing;}, set existing(value){existing = value;}};
   }
   /* Upgrade cleanup. Earlier versions could hold a paused workout for
@@ -126,5 +151,5 @@ globalThis.WorkoutStorage = (() => {
       throw new Error('This file moved a paused workout between devices, which this version no longer does. Restore a full backup file instead.');
   }
   // One cloud connection for every app on the site; see remote.js.
-  return {SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, enforceLimits, createLocal, clearRetiredHandoff, rejectRetiredHandoff};
+  return {SHARED_CONNECTION_KEY:'wellbeing.connection.v1', copy, stableStringify, BACKUP_MAX_BYTES, FILE_MAX_BYTES, enforceLimits, exportProblem, createLocal, clearRetiredHandoff, rejectRetiredHandoff};
 })();

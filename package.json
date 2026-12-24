@@ -4,7 +4,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "test": "npm run build && node tests/workout-core.test.cjs && node tests/bike-modules.test.cjs && node tests/shared/storage.test.cjs && node tests/shared/features.test.cjs && node tests/shared/undo.test.cjs && node tests/shared/updates.test.cjs && node tests/shared/storage-status.test.cjs && node tests/shared/themes.test.cjs && node tests/shared/markdown.test.cjs && node tests/shared/site.test.cjs && node tests/shared/connection.test.cjs && node tests/shared/activity.test.cjs && node apps/liftlog/tests/clear.cjs && node apps/liftlog/tests/remote.cjs && node tests/tabata.test.cjs && node tests/checkin.test.cjs",
-    "test:liftlog-browser": "npm run build && node apps/liftlog/tests/regression.cjs && node apps/liftlog/tests/security.cjs && node apps/liftlog/tests/recovery.cjs && node apps/liftlog/tests/resume.cjs && node apps/liftlog/tests/instructions.cjs && node apps/liftlog/tests/duplicate-exercise.cjs && node apps/liftlog/tests/edit-sheet.cjs && node apps/liftlog/tests/start-row.cjs && node apps/liftlog/tests/reorder-scroll.cjs && node apps/liftlog/tests/routines-import.cjs && node apps/liftlog/tests/step-order.cjs && node apps/liftlog/tests/session-panel.cjs && node apps/liftlog/tests/warmups.cjs && node apps/liftlog/tests/density.cjs && node apps/liftlog/tests/finish.cjs && node apps/liftlog/tests/set-plans.cjs && node apps/liftlog/tests/adjacency.cjs && node apps/liftlog/tests/superset-return.cjs && node apps/liftlog/tests/edit-exercise.cjs && node apps/liftlog/tests/set-doubts.cjs && node apps/liftlog/tests/superset-warning.cjs && node apps/liftlog/tests/overview.cjs && node apps/liftlog/tests/editor-buttons.cjs && node apps/liftlog/tests/list-rows.cjs && node apps/liftlog/tests/wording.cjs && node apps/liftlog/tests/routine-rows.cjs && node apps/liftlog/tests/rest-extend.cjs && node apps/liftlog/tests/rest-sync.cjs && node apps/liftlog/tests/typing.cjs && node apps/liftlog/tests/search.cjs && node apps/liftlog/tests/tap-guard.cjs && node apps/liftlog/tests/data-keeping.cjs && node apps/liftlog/tests/progression.cjs && node apps/liftlog/tests/superset-turns.cjs && node apps/liftlog/tests/recoverable.cjs && node apps/liftlog/tests/transfers.cjs && node apps/liftlog/tests/unilateral.cjs && node apps/liftlog/tests/session-copy.cjs && node apps/liftlog/tests/value-picker.cjs && node apps/liftlog/tests/session-editor.cjs && node apps/liftlog/tests/narrow-sets.cjs && node apps/liftlog/tests/superset-unilateral-rest.cjs && node apps/liftlog/tests/templates.cjs",
+    "test:liftlog-browser": "npm run build && node scripts/run-tests.mjs apps/liftlog/tests --skip clear.cjs --skip remote.cjs",
     "test:bike-browser": "npm run build && node tests/shared/browser.cjs && node tests/shared/external-history-browser.cjs && node tests/shared/bike-plans-browser.cjs && node tests/shared/bike-notes-browser.cjs && node tests/shared/bike-talk-test-browser.cjs && node tests/shared/bike-run-screen-browser.cjs && node tests/shared/bike-load-browser.cjs && node tests/shared/bike-machine-browser.cjs",
     "test:remote-tools-browser": "npm run build && node tests/shared/remote-tools-browser.cjs && node tests/shared/backup-cadence-browser.cjs",
     "test:updates-browser": "npm run build && node tests/shared/updates-browser.cjs",
@@ -13,7 +13,7 @@
     "test:app-ui-browser": "npm run build && node tests/shared/app-ui-browser.cjs && node tests/shared/storage-status-browser.cjs && node tests/shared/liftlog-library-browser.cjs && node tests/shared/theme-bars-browser.cjs && node tests/shared/markdown-headings-browser.cjs",
     "test:site-browser": "npm run build && node tests/shared/site-browser.cjs && node tests/shared/connection-browser.cjs && node tests/shared/first-run-browser.cjs && node tests/shared/settings-parity-browser.cjs && node tests/shared/activity-browser.cjs",
     "test:browser": "npm run test:site-browser && npm run test:liftlog-browser && npm run test:bike-browser && npm run test:remote-tools-browser && npm run test:updates-browser && npm run test:update-banner-browser && npm run test:app-ui-browser && npm run test:features-browser && npm run test:tabata-browser && npm run test:checkin-browser",
-    "lint": "eslint packages apps/bike-cardio/*.js apps/tabata/*.js apps/checkin/*.js apps/liftlog/*.js apps/liftlog/screens/*.js apps/*/controllers/*.js scripts/*.mjs eslint.config.mjs --max-warnings 0",
+    "lint": "eslint packages apps/bike-cardio/*.js apps/tabata/*.js apps/checkin/*.js apps/liftlog/*.js apps/liftlog/screens/*.js apps/*/controllers/*.js scripts/*.mjs eslint.config.mjs --max-warnings 0 && npm run build && node scripts/lint-built.mjs",
     "test:s3-cors": "python3 tests/s3-cors.test.py",
     "test:tabata-browser": "npm run build && node tests/tabata-browser.cjs && node tests/tabata-instructions-browser.cjs && node tests/tabata-pyramid-browser.cjs",
     "test:checkin-browser": "npm run build && node tests/checkin-browser.cjs"
@@ -21,7 +21,7 @@
   "devDependencies": {
     "eslint": "10.12.0",
     "globals": "17.13.0",
-    "playwright": "1.63.0"
+    "playwright": "1.66.0"
   },
   "engines": {
     "node": ">=22.13.0"
