@@ -211,7 +211,8 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 
 | Location | Purpose |
 |---|---|
-| `apps/liftlog/index.html` | Liftlog composition, remaining screens, event routing and schema migrations |
+| `apps/liftlog/index.html` | Liftlog composition, remaining screens and event routing |
+| `apps/liftlog/schema.js` | Liftlog's field values, saved data checks and upgrades from older versions |
 | `apps/liftlog/controllers/` | Workout, routine/plan and exercise controllers with live context getters |
 | `apps/liftlog/storage-adapter.js` | Liftlog storage policy, revisions and comparable backup identity |
 | `apps/liftlog/screens/settings.js` | Settings templates with explicit state and helper inputs |
