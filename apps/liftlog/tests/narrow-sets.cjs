@@ -19,7 +19,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const v = await page.evaluate(() => {
         const row = document.querySelectorAll('#main .set-row')[1], panel = document.querySelector('#main .ex-panel').getBoundingClientRect();
         const ctx = document.createElement('canvas').getContext('2d');
-        const fits = [...row.querySelectorAll('input')].map(i => { const cs = getComputedStyle(i); ctx.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+        const fits = [...row.querySelectorAll('input')].map(i => { const cs = getComputedStyle(i);
+          /* a target range is a placeholder, which is drawn smaller than a typed value */
+          ctx.font = cs.fontWeight + ' ' + getComputedStyle(i, i.value ? null : '::placeholder').fontSize + ' ' + cs.fontFamily;
           const text = i.value || i.placeholder; return text + ':' + (ctx.measureText(text).width <= i.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)); });
         const btns = [...row.querySelectorAll('button')].map(b => b.getBoundingClientRect());
         return { fits, inside:[...row.children].every(c => c.getBoundingClientRect().right <= panel.right + 0.5),
