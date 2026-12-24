@@ -56,14 +56,13 @@ jobs:
           # The Playwright container runs as an unprivileged user.
           RUNNER_TOOL_CACHE: ${{ runner.temp }}/python-tool-cache
       - run: npm ci
-      - name: Lint canonical JavaScript
+      - name: Lint modules and inline scripts
         run: npm run lint
       - name: S3 CORS generation and rollback checks
         run: npm run test:s3-cors
       - name: Build the site and test storage
         run: npm test
-      # Every Liftlog browser suite: regression, security and recovery first,
-      # then the workout-flow suites (about a minute in total).
+      # Every Liftlog browser suite, several at a time; all failures are listed.
       - name: Liftlog browser suites
         run: npm run test:liftlog-browser
       - name: Bike Cardio browser suite
