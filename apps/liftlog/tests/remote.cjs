@@ -115,7 +115,9 @@ await test('malformed/oversized data, count limits, missing ETag and NoSuchBucke
  const cases=[new Response('{bad',{headers:{etag:'"x"'}}),new Response(JSON.stringify({version:14}),{headers:{etag:'"x"'}}),new Response(JSON.stringify(fixture())),new Response('<Error><Code>NoSuchBucket</Code></Error>',{status:404}),new Response('',{status:404}),new Response('x',{headers:{'content-length':9*1024*1024}}),new Response('x'.repeat(8*1024*1024+1))];
  for(const response of cases){const d=setup();const before=JSON.stringify(d.api.state);let puts=0;d.ctx.fetch=async(url,o)=>{if(o.method==='PUT')puts++;return response;};await d.api.remoteBackup();assert.equal(JSON.stringify(d.api.state),before);assert.equal(puts,0);assert.equal(d.api.ui.remoteStatus,'error');}
  const d=setup();const huge=fixture();huge.workouts[0].notes='x'.repeat(8*1024*1024);assert.throws(()=>d.api.prepareBackup(huge),/8 MiB/);
- const count=fixture();count.extra=Array(200001).fill(1);assert.throws(()=>d.api.prepareBackup(count),/limits/);
+ const count=fixture();count.extra=Array(200001).fill(1);assert.doesNotThrow(()=>d.api.prepareBackup(count),'many small values are a long history, not a broken file');
+ const deep=fixture();deep.extra=JSON.parse('['.repeat(41)+']'.repeat(41));assert.throws(()=>d.api.prepareBackup(deep),/depth limit/);
+ const many=fixture();many.workouts=Array(10001).fill(many.workouts[0]);assert.throws(()=>d.api.prepareBackup(many),/count limit/);
  d.api.state.workouts[0].notes='x'.repeat(8*1024*1024);const s=new S3();s.attach(d);await d.api.remoteBackup();assert.equal(s.calls.filter(x=>x.method==='PUT').length,0);
 });
 await test('local quota failure: remote and file restores retain old usable state and recovery copy',async()=>{
@@ -148,7 +150,7 @@ await test('409 retries reread and snapshot failure never updates current object
 await test('recovery copy holds the exact previous backup; oversized files rejected before reading',async()=>{
  const d=setup();d.api.commitSnapshot(d.api.prepareBackup(fixture(500,'other')));
  assert.equal(d.api.prepareBackup(JSON.parse(d.api.rescue)).workouts[0].notes,'base');
- d.api.readJSONFile({size:9*1024*1024},()=>{throw Error('must not read');});assert.match(d.messages.at(-1),/over 8 MiB/);
+ d.api.readJSONFile({size:33*1024*1024},()=>{throw Error('must not read');});assert.match(d.messages.at(-1),/over 32 MiB/);
  const huge=d.api.backupPayload();huge.workouts[0].notes='x'.repeat(8*1024*1024);d.storage.set('liftlog.v1',JSON.stringify(huge));const re=device(d.storage);assert.equal(re.api.state.workouts[0].notes.length,8*1024*1024);assert.equal(re.storage.has('liftlog.v1.unreadable'),false);
 });
 await test('manual remote/file confirmations cannot discard edits or ignore configuration invalidation',async()=>{

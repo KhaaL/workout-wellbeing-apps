@@ -394,7 +394,7 @@
   });
 
   /* Settings: the shared status card and Backups & cloud storage panel. */
-  function exportBackup(){storage.local.flush();downloadJSON(storage.backup(),'checkin-backup-'+new Date().toISOString().slice(0,10)+'.json');if(!WorkoutStorage.recordFileBackup('checkin.v1'))toast('Backup downloaded; its date could not be saved.');renderStorage();}
+  function exportBackup(){storage.local.flush();const payload=storage.backup(),problem=WorkoutStorage.exportProblem(payload,CheckinStorage.limits);downloadJSON(payload,'checkin-backup-'+new Date().toISOString().slice(0,10)+'.json');if(problem)toast(problem);else if(!WorkoutStorage.recordFileBackup('checkin.v1'))toast('Backup downloaded; its date could not be saved.');renderStorage();}
   function openStorage(target){
     $('storage-options').open=true;
     const node=panel.open(target)||$('storage-options').querySelector('summary');node.scrollIntoView({block:'nearest'});node.focus();

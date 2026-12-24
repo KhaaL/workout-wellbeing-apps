@@ -5,7 +5,7 @@ WorkoutStorage.createRemote = function(app) {
     revision:remoteSnapshotTime, dataKey:backupDataKey, onStatus:setRemoteStatus,
     toast, confirm:confirmDlg} = app;
   const deepCopy = WorkoutStorage.copy;
-  const BACKUP_MAX_BYTES = 8 * 1024 * 1024;
+  const BACKUP_MAX_BYTES = WorkoutStorage.BACKUP_MAX_BYTES;
   const localRevisionKey = () => JSON.stringify(app.state);
   /* A pristine device holds only the app's starting data: nothing the person
      made. It never uploads, and on first connection it takes the cloud copy. */

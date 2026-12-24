@@ -20,7 +20,7 @@ const BikeStorageController = {
     if(context.currentView==='settings')storagePanel().refresh();
   }
   function mount(container){storagePanel().mount(container);persistence.refresh();}
-  async function readJSONUpload(file){if(file.size>8*1024*1024)throw new Error('File exceeds the 8 MiB import limit.');return JSON.parse(await file.text());}
+  async function readJSONUpload(file){if(file.size>WorkoutStorage.FILE_MAX_BYTES)throw new Error('File exceeds the 32 MiB import limit.');return JSON.parse(await file.text());}
   // A ride start asks once; the Settings button can ask again.
   async function requestPersistence(fromUser=false){await persistence.request(fromUser);panel?.refresh();}
   function maybeRemindBackup(){if(context.backupReminded||!context.storage.backupInfo().stale)return;context.backupReminded=true;context.toast('Your backup needs refreshing. Download a full backup under Backups & cloud storage.');}

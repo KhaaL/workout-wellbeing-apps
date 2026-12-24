@@ -102,7 +102,7 @@ WorkoutStorage.createStoragePanel = function(options) {
   const fileDescription=hint(''),backupAge=hint('',{id:'backupAge'});
   const fileBlock=block('Backup file',fileDescription,backupAge,actions(
     button('exportBackup','Download full backup',css.button,()=>{backup.download();refresh();}),
-    fileButton('importBackup','Restore from file','.json,application/json',async file=>{const raw=await readJSON(file,8*1024*1024);WorkoutStorage.rejectRetiredHandoff(raw);if(await backup.restore(raw))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
+    fileButton('importBackup','Restore from file','.json,application/json',async file=>{const raw=await readJSON(file,WorkoutStorage.FILE_MAX_BYTES);WorkoutStorage.rejectRetiredHandoff(raw);if(await backup.restore(raw))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
   function backupInfo(){
     if(backup.info)return backup.info();
     const file=Number(backup.fileAt?.())||0,cloud=Number(remote.loadRemoteConfig()?.lastBackupAt)||0,at=Math.max(file,cloud);

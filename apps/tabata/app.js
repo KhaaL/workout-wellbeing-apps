@@ -245,7 +245,7 @@
     checkpoint();requestWake();renderTimer();
   }
   // Settings: the shared status card and Backups & cloud storage panel.
-  function exportBackup(){checkpoint();downloadJSON(storage.backup(),'tabata-backup-'+new Date().toISOString().slice(0,10)+'.json');if(!WorkoutStorage.recordFileBackup('tabata.v1'))toast('Backup downloaded; its date could not be saved.');renderStorage();}
+  function exportBackup(){checkpoint();const payload=storage.backup(),problem=WorkoutStorage.exportProblem(payload,{history:10000});downloadJSON(payload,'tabata-backup-'+new Date().toISOString().slice(0,10)+'.json');if(problem)toast(problem);else if(!WorkoutStorage.recordFileBackup('tabata.v1'))toast('Backup downloaded; its date could not be saved.');renderStorage();}
   function openStorage(target){
     $('storage-options').open=true;
     const node=panel.open(target)||$('storage-options').querySelector('summary');node.scrollIntoView({block:'nearest'});node.focus();

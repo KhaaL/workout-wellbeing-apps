@@ -27,7 +27,7 @@ const TabataStorage = (() => {
   function create(options){
     let state,remote;
     const seed=()=>({app:'tabata',version:VERSION,updatedAt:0,settings:TabataTimer.settings(),history:[],active:null});
-    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',seed,prepare,getState:()=>state,setState:value=>{state=value;},
+    const local=WorkoutStorage.createLocal({key,rescueKey:namespace+'.unreadable',recoveryKey:namespace+'.before-remote-restore',seed,prepare,getState:()=>state,setState:value=>{state=value;},
       touch:()=>{state.updatedAt=Math.max(Date.now(),state.updatedAt+1);},onChange:()=>remote?.scheduleRemoteBackup(),onStatus:options.onLocalStatus});
     state=local.load();
     // Reopening always requires an explicit Resume, at the last saved checkpoint.
