@@ -70,7 +70,26 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       document.querySelector('#main .ex-notes').textContent]), ['Seat 5', 'Seat 5', '“Seat 5”']);
     await page.evaluate(() => { const t = window.testAPI; t.state.exerciseLinks = []; t.state.activeWorkout.exercises[0].exerciseId = 'press'; t.render(); });
 
-    /* 5. A block whose library entry is gone has nothing to edit. */
+    /* 5. A stored rest that is not a multiple of 15 seconds does not stop a notes edit from saving. */
+    await page.evaluate(() => { const t = window.testAPI; t.exerciseById('press').restSeconds = 100; t.render(); });
+    await menu(); await page.getByRole('button', { name:'Edit exercise…' }).click();
+    await again.locator('[data-field="notes"]').fill('Seat 6');
+    await again.getByRole('button', { name:'Save', exact:true }).click();
+    await page.waitForFunction(() => window.testAPI.exerciseById('press').notes === 'Seat 6', null, { timeout:3000 });
+    assert.deepEqual(await page.evaluate(() => [window.testAPI.exerciseById('press').restSeconds, document.querySelector('#detail-dlg').open,
+      document.querySelector('#main .ex-notes').textContent]), [100, false, '“Seat 6”']);
+
+    /* 6. A redraw while typing keeps the field, the caret and every letter. */
+    await menu(); await page.getByRole('button', { name:'Edit exercise…' }).click();
+    await again.locator('[data-field="notes"]').fill('');
+    await page.keyboard.type('Seat 7, ');
+    await page.evaluate(() => window.testAPI.render());
+    await page.keyboard.type('pin 3');
+    await again.getByRole('button', { name:'Save', exact:true }).click();
+    await page.waitForFunction(() => !document.querySelector('#detail-dlg').open);
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].notes), 'Seat 7, pin 3');
+
+    /* 7. A block whose library entry is gone has nothing to edit. */
     await page.evaluate(() => { const t = window.testAPI; t.state.exercises = t.state.exercises.filter(e => e.id !== 'press'); t.render(); });
     await menu();
     assert.equal(await page.getByRole('button', { name:'Edit exercise…' }).count(), 0);
@@ -78,6 +97,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('edit-exercise: 9 checks passed');
+    console.log('edit-exercise: 11 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
