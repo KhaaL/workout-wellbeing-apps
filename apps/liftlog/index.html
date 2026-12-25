@@ -1169,6 +1169,12 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
 @media (max-width:640px){
   .detail-actions .btn-primary:not(.btn-icon){ order:1; flex:1 0 100%; }
 }
+/* An editor's Cancel and Save share one row: half each on a phone, as in the
+   set editor's dialog, and at their own widths on the right otherwise. */
+.detail-actions .editor-pair{ display:flex; gap:var(--sp-2); }
+@media (max-width:640px){
+  .detail-actions .editor-pair{ display:grid; grid-template-columns:1fr 1fr; flex:1; }
+}
 /* Edit in a session's or an exercise's sheet is the pencil alone, as Delete
    is the trash alone and a set row's edit is the pencil: it stays last on the
    one row of actions. Its aria-label names it. */
@@ -1191,6 +1197,17 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
 @media (max-width:359px){
   #detail-copy span{ display:none; }
   #detail-copy{ min-width:44px; padding-inline:10px; }
+}
+/* An exercise has five actions, one more than the other sheets. They stay on
+   one row down to 320px, with Unarchive in place of Archive too. */
+@media (max-width:480px){
+  .detail-actions:has(#detail-merge){ gap:var(--sp-1); }
+  .detail-actions:has(#detail-merge) .btn{ min-width:44px; padding-inline:8px; }
+  .detail-actions:has(#detail-merge) #detail-dup span{ display:none; }
+}
+@media (max-width:359px){
+  .detail-actions:has(#detail-merge){ padding-inline:var(--sp-3); }
+  .detail-actions:has(#detail-merge) .btn{ padding-inline:6px; }
 }
 .detail-stats{ display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-4); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
 .detail-stats b{ font-weight:650; }
@@ -6013,6 +6030,9 @@ function exerciseOptions(selected, skip){
    Nothing is edited in the sheet. Edit closes it and opens the item's editor
    in the page, where each kind has always been edited — so the sheet is only
    ever for looking, and there is one editor per kind rather than two. */
+/* An editor sheet's footer: Cancel left, Save right, as in the set editor. */
+const editorPairHTML = save =>
+  '<div class="editor-pair"><button type="button" class="btn" data-action="detail-close">Cancel</button>' + save + '</div>';
 const DETAIL_SHEETS = {
   routine:{
     view:'today', noun:routineNoun, find:id => routineById(id),
@@ -6040,15 +6060,13 @@ const DETAIL_SHEETS = {
     view:'today', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
     title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to this workout and every template and plan',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
-    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
-      saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
+    actions:() => editorPairHTML(saveIconBtn('Save', 'type="submit" form="ex-edit-form"'))
   },
   exerciseEditLib:{
     view:'exercises', noun:'editor', find:id => ui.exerciseDraft && ui.exerciseDraft.id === id ? exerciseById(id) : null,
     title:e => 'Edit ' + e.name, sub:() => 'Library exercise · changes apply to every template, every plan and to future workouts',
     body:() => '<div class="detail-section">' + htmlExerciseEditForm() + '</div>',
-    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
-      saveIconBtn('Save', 'type="submit" form="ex-edit-form"')
+    actions:() => editorPairHTML(saveIconBtn('Save', 'type="submit" form="ex-edit-form"'))
   },
   /* A logged session's editor: Edit session in its sheet swaps that sheet for
      this one, and Save or Cancel swaps it back. */
@@ -6056,8 +6074,7 @@ const DETAIL_SHEETS = {
     view:'history', noun:'editor', find:id => { const w = editingWorkout(); return w && w.id === id ? w : null; },
     title:() => 'Edit session', sub:w => w.routineName + ' \u00b7 ' + fmtDate(w.startedAt),
     body:w => '<div class="detail-section">' + htmlWorkoutEditor(w) + '</div>',
-    actions:() => '<button type="button" class="btn" data-action="detail-close">Cancel</button>' +
-      saveIconBtn('Save session', 'type="button" data-action="history-edit-done"')
+    actions:() => editorPairHTML(saveIconBtn('Save session', 'type="button" data-action="history-edit-done"'))
   },
   workout:{
     view:'history', noun:'session', find:id => state.workouts.find(w => w.id === id),
