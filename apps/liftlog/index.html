@@ -7642,10 +7642,13 @@ function htmlHowTo(rawUrl, name, iconOnly){
   return '<a class="how-to" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" ' +
     'aria-label="How to perform ' + esc(name) + ' (opens in a new tab)"' + (iconOnly ? ' title="How to (opens in a new tab)"' : '') + '>' + IC.link + (iconOnly ? '' : '<span>How to</span>') + '</a>';
 }
-/* Blank keeps the Settings rest, which the placeholder shows. */
+/* Blank keeps the Settings rest, which the placeholder shows. The step is 1
+   because a stored rest is any whole second from 15 to 600: with step 15 the
+   browser called 100 invalid and refused to submit the editor, so an edit to
+   any other field, such as the notes, was never saved. */
 function restField(attrs, value){
   return '<label class="field"><span class="cap">Rest after a set (seconds, optional)</span>' +
-    '<input type="number" ' + attrs + ' min="' + REST_MIN + '" max="' + REST_MAX + '" step="15" inputmode="numeric" ' +
+    '<input type="number" ' + attrs + ' min="' + REST_MIN + '" max="' + REST_MAX + '" step="1" inputmode="numeric" ' +
     'value="' + esc(value == null ? '' : String(value)) + '" placeholder="' + state.settings.defaultRest + ' (Settings)">' +
     '<span class="hint">For movements that need longer or shorter rest in every template.</span></label>';
 }
@@ -7653,8 +7656,11 @@ function restField(attrs, value){
    their action row. */
 function htmlExerciseEditForm(){
   const d = ui.exerciseDraft;
+  /* Every field has an id, so a redraw while typing gives the field its focus
+     and caret back (refillSheet). These three get theirs from `ids`. */
+  const ownId = ['straightSetsOnly', 'unilateral', 'instructions'];
   return '<form data-form="ex-save" id="ex-edit-form" class="ex-form" tabindex="-1">' +
-      exerciseFieldsHTML(n => 'data-bind="edraft" data-field="' + n.field + '"', { ...d, group:normalizeGroup(d.group), loadMode:normalizeLoadMode(d.loadMode, d.unit),
+      exerciseFieldsHTML(n => (ownId.includes(n.field) ? '' : 'id="ex-edit-' + n.field + '" ') + 'data-bind="edraft" data-field="' + n.field + '"', { ...d, group:normalizeGroup(d.group), loadMode:normalizeLoadMode(d.loadMode, d.unit),
         straightSetsOnly:d.straightSetsOnly === true, unilateral:d.unilateral === true }, { families:'ex-families-edit', straight:'ex-edit-straight', unilateral:'ex-edit-unilateral', instructions:'ex-edit-instructions', isNew:false }) +
     '</form>';
 }

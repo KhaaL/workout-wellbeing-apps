@@ -36,7 +36,7 @@ const LiftlogSettings = (() => {
         '<label class="field"><span class="cap">Warm-up ' + (i + 1) + ' (% load)</span>' +
           '<input type="number" name="wu-percent" min="' + WARMUP_PERCENT_BOUNDS[0] + '" max="' + WARMUP_PERCENT_BOUNDS[1] + '" step="1" inputmode="numeric" required value="' + esc(String(step.percent)) + '"></label>' +
         '<label class="field"><span class="cap">Rest after (s)</span>' +
-          '<input type="number" name="wu-rest" min="' + REST_MIN + '" max="' + REST_MAX + '" step="15" inputmode="numeric" required value="' + esc(String(step.rest)) + '"></label>' +
+          '<input type="number" name="wu-rest" min="' + REST_MIN + '" max="' + REST_MAX + '" step="1" inputmode="numeric" required value="' + esc(String(step.rest)) + '"></label>' +
         (steps.length > 1 ? '<button type="button" class="btn btn-sm btn-quiet" data-action="warmup-step-remove" data-idx="' + i + '" aria-label="Remove warm-up ' + (i + 1) + '">' + IC.trash + '<span class="sr-only">Remove</span></button>' : '') +
       '</div>';
       return '<div class="setting-block">' +
