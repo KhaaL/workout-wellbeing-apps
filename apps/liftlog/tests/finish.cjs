@@ -36,10 +36,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     }
     const strip = page.locator('.session-strip');
     assert.match(await strip.innerText(), /^Bench Press\s+0 of 6 sets\s+Overview\s*$/, 'the strip names the exercise and what a tap opens');
-    /* The other screens are in the overview, and leaving closes it with the workout still running. */
+    /* The other screens are in the overview's More…, and leaving closes it with the workout still running. */
     for (const [name, view] of [['History', 'history'], ['Exercises', 'exercises'], ['Settings', 'settings']]){
       await page.locator('#overview-toggle-btn').click();
-      await page.locator('#overview-dlg').getByRole('button', { name:new RegExp('^' + name) }).click();
+      await page.locator('#overview-more').click();
+      await page.getByRole('button', { name:'Go to ' + name }).click();
+      await page.waitForFunction(v => window.testAPI.ui.view === v, view);   /* the menu acts once its close event arrives */
       assert.deepEqual(await page.evaluate(() => [window.testAPI.ui.view, !!document.querySelector('dialog[open]'), !!window.testAPI.state.activeWorkout]), [view, false, true], name + ' opens from the overview');
       assert.equal((await top()).header, true, 'other screens keep the app header');
       await page.getByRole('button', { name:'Return to workout' }).click();
@@ -120,7 +122,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.ok(wide.header && wide.panelFinish && wide.strip[1] > 0, 'wide layout unchanged: ' + JSON.stringify(wide));
     assert.match(await strip.innerText(), /^Exercise 1 of 2/);
     await page.locator('#overview-toggle-btn').click();
-    assert.equal(await page.locator('.ov-leave').isVisible(), false, 'no second navigation where the header has one');
+    await page.locator('#overview-more').click();
+    const more = page.getByRole('dialog', { name:'More for this session' });
+    assert.equal(await more.getByRole('button', { name:/^Go to/ }).count(), 0, 'no second navigation where the header has one');
+    await more.getByRole('button', { name:'Cancel' }).click();
     await page.locator('#overview-dlg').getByRole('button', { name:'Close session overview' }).click();
     await page.setViewportSize({ width:390, height:844 });
     assert.deepEqual(errors, []);

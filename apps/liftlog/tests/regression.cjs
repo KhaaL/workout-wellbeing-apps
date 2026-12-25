@@ -226,9 +226,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       'exercise list is alphabetical regardless of stored order');
     await page.locator('#ex-list .ex-row').filter({hasText:'Leg Press'}).locator('.list-open').click();
     const legPressSheet = page.getByRole('dialog', {name:'Leg Press'});
-    await legPressSheet.getByRole('button', {name:'Archive Leg Press'}).click();
-    assert.equal(await legPressSheet.getByRole('button', {name:'Unarchive Leg Press'}).count(), 1,
+    await legPressSheet.getByRole('button', {name:'More for Leg Press'}).click();
+    await page.getByRole('button', {name:'Archive', exact:true}).click();
+    await legPressSheet.getByRole('button', {name:'More for Leg Press'}).click();
+    assert.equal(await page.getByRole('button', {name:'Unarchive', exact:true}).count(), 1,
       'archiving from the sheet keeps it open and offers Unarchive');
+    await page.getByRole('dialog', {name:'More for Leg Press'}).getByRole('button', {name:'Cancel'}).click();
     await legPressSheet.getByRole('button', {name:'Close exercise'}).click();
     assert.equal(await page.locator('#ex-list .ex-row').filter({hasText:'Leg Press'}).count(), 0,
       'archived exercises leave the normal Exercises view');
@@ -1050,14 +1053,15 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       ['B', 'A', 'C', 'D'], 'a finished exercise moves with the arrow keys on its grip');
     assert.equal(await so.evaluate(() => document.activeElement && document.activeElement.id), 'ov-grip-1', 'focus stays on the grip');
     assert.equal(await so.locator('#overview-dlg-body [data-action="overview-up"], #overview-dlg-body [data-action="overview-down"]').count(), 0, 'no arrow buttons');
-    await so.locator('#session-superset-open').click();
+    await so.locator('#overview-more').click();
+    await so.getByRole('button', {name:'Superset…'}).click();
     const soDialog = so.getByRole('dialog', {name:'Superset'});
     await soDialog.getByLabel('First exercise').selectOption({label:'B · #1'});
     await soDialog.getByLabel('Alternate with').selectOption({label:'D · #4'});
     await soDialog.getByRole('button', {name:'Create superset'}).click();
     assert.equal(await so.locator('#overview-dlg-body .superset-pair').count(), 2, 'a superset made in the sheet is bracketed');
     assert.equal(await so.evaluate(() => document.getElementById('overview-dlg').open &&
-      document.activeElement && document.activeElement.id), 'session-superset-open', 'the sheet stays open, focus back on Superset…');
+      document.activeElement && document.activeElement.id), 'overview-more', 'the sheet stays open, focus back on More…');
     assert.equal(await so.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
       [...document.querySelectorAll('#overview-dlg-body .overview-row')].every(r => r.scrollWidth <= r.clientWidth)), true,
       'the session sheet fits phone width');
@@ -1481,11 +1485,13 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       JSON.stringify(await benchSheet.locator('.detail-section').last().locator('li').allTextContents()) === JSON.stringify(['Push day','Push day (copy)']),
       'the exercise sheet shows bests, recent sessions and the templates using it');
     sheetCheck(await fitsWidth(), 'the exercise sheet fits phone width');
-    await benchSheet.getByRole('button', {name:'Archive Bench Press'}).click();
+    await benchSheet.getByRole('button', {name:'More for Bench Press'}).click();
+    await ds.getByRole('button', {name:'Archive', exact:true}).click();
+    await ds.waitForFunction(() => document.querySelector('#detail-sub').textContent.includes('archived'));
     sheetCheck(await ds.evaluate(() => document.getElementById('toast-region').matches(':popover-open')) &&
       (await ds.locator('#toast-region').innerText()).includes('Exercise archived'),
       'a toast raised from a sheet is restacked above it');
-    sheetCheck((await sheetState()).open && (await sheetState()).focus === 'detail-archive' &&
+    sheetCheck((await sheetState()).open && (await sheetState()).focus === 'detail-more' &&
       await ds.locator('#detail-sub').innerText() === 'Push · archived',
       'archiving keeps the sheet open, marked archived, focus on the same control');
     await benchSheet.getByRole('button', {name:'Edit Bench Press'}).click();

@@ -10,7 +10,7 @@ async function navigate(page,view){
   const nav=page.locator('.nav-btn[data-view="'+view+'"]');
   if(await nav.isVisible()){await nav.click();return;}
   const label=await nav.locator('.nav-label').textContent();
-  if(await page.locator('#overview-toggle-btn').count()){await (await openOverview(page)).locator('[data-action="nav"][data-view="'+view+'"]').click();return;}
+  if(await page.locator('#overview-toggle-btn').count()){await openOverview(page);await page.locator('#overview-more').click();await page.getByRole('button',{name:'Go to '+label,exact:true}).click();return;}
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   await page.getByRole('dialog',{name:'Workout menu'}).getByRole('button',{name:label,exact:true}).click();
 }

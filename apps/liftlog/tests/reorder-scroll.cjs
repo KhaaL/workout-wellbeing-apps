@@ -62,7 +62,7 @@ async function dragAndHold(page, handle, y, ms, scroller){
     const body = page.locator('#overview-dlg-body');
     const top = (await body.boundingBox()).y;
     const sheet = await dragAndHold(page, page.locator('#overview-dlg-body [data-drag]').last(), top + 10, 4000, '#overview-dlg-body');
-    assert.ok(sheet.scrolled < -500 && sheet.at < 1, 'holding a session exercise at the top scrolls the sheet to its start');
+    assert.ok(sheet.scrolled < -300 && sheet.at < 1, 'holding a session exercise at the top scrolls the sheet to its start');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].exerciseId), 'e15',
       'the last session exercise lands first');
 

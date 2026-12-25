@@ -25,7 +25,7 @@ const fixture={version:14,settings:{lastModifiedAt:1},exercises:[
   await page.screenshot({path:'/tmp/liftlog-planned-preview.png',animations:'disabled'});
   await page.locator('#detail-close').click();assert.equal(await planned.evaluate(node=>node===document.activeElement),true,'close returns to planned workout');
   await navigate(page,'exercises');assert.equal(await page.locator('#archive-ex-row').count(),0,'an active row has no Archive button; it is in the sheet');
-  await page.locator('#open-exercise-row').click();await page.locator('#detail-archive').click();
+  await page.locator('#open-exercise-row').click();await page.locator('#detail-more').click();await page.getByRole('button',{name:'Archive',exact:true}).click();
   await page.waitForFunction(()=>testAPI.state.exercises.find(e=>e.id==='row').archived);
   if(await page.locator('#detail-dlg').evaluate(d=>d.open))await page.locator('#detail-close').click();
   assert.equal(await page.locator('#open-exercise-row').count(),0);

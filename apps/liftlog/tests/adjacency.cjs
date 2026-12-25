@@ -172,7 +172,8 @@ const lib = [
 
     /* Exclude all, live, with a reason and a note. */
     await page.evaluate(() => { const t = window.testAPI; t.ui.overviewOpen = true; t.render(); });
-    await page.locator('[data-action="exclude-all"]').click();
+    await page.locator('#overview-more').click();
+    await page.getByRole('button', { name:'Exclude all from progression…' }).click();
     const ask = page.getByRole('dialog', { name:'Exclude all exercises from progression?' });
     await ask.locator('[name="reason"]').selectOption('illness');
     await ask.locator('[name="note"]').fill('fever');
@@ -180,7 +181,9 @@ const lib = [
     await page.waitForFunction(() => window.testAPI.state.activeWorkout.exercises.every(ex => ex.excludeFromProgression));
     assert.deepEqual(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises.map(ex => ex.excludeFromProgression)),
       [{ reason:'illness', note:'fever' }, { reason:'illness', note:'fever' }]);
-    await page.locator('[data-action="include-all"]').click();
+    await page.locator('#overview-more').click();
+    await page.getByRole('button', { name:'Count all in progression again' }).click();
+    await page.waitForFunction(() => !document.querySelector('dialog.numeric-editor'));
     assert.ok(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises.every(ex => !ex.excludeFromProgression)), 'reversible');
 
     /* History: performed order, the same-group note and the exclusion marker; Edit session sets the flag per exercise. */

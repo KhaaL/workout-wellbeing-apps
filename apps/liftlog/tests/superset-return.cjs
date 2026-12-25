@@ -27,7 +27,8 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     await page.locator('#main .set-done-btn').first().click();
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the bench rests');
     await page.locator('#overview-toggle-btn').click();
-    await page.locator('#session-superset-open').click();
+    await page.locator('#overview-more').click();
+    await page.getByRole('button', { name:'Superset…' }).click();
     await page.locator('#pair-first').selectOption({ label:'Bench Press · #1' });
     await page.locator('#pair-second').selectOption({ label:'Seated Row · #2' });
     await page.locator('#pair-add').click();

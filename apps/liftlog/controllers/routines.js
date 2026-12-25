@@ -277,7 +277,7 @@ const PAIR_SCOPES = {
     free:ex => context.hasWorkLeft(ex) && !ex.eitherOf && !ex.supersetOf,
     pair:(a, b) => context.pairSessionExercises(a, b),
     unpair:key => context.unpairSessionExercises(key),
-    opener:() => 'session-superset-open',
+    opener:() => 'overview-more',
     copy:{ desc:'Choose two exercises with sets still to do. You alternate between them set by set, and each exercise rests on its own timer. ' +
       'This workout only: the template or plan stays as it is.', empty:'A superset needs two unpaired exercises with sets still to do.' }
   }

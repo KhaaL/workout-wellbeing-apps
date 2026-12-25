@@ -41,7 +41,7 @@ const server=http.createServer((req,res)=>{
       if(app==='liftlog'){
         await page.waitForTimeout(300);
         assert.equal(await banner.isVisible(),false,'liftlog: no banner during a workout');
-        await page.locator('dialog[open] [data-action="discard-workout"]').click();
+        await page.locator('#overview-more').click();await page.getByRole('button',{name:'Discard workout…',exact:true}).click();
         await page.getByRole('button',{name:'Discard workout',exact:true}).click();
         await page.waitForFunction(()=>!JSON.parse(localStorage.getItem('liftlog.v1')).activeWorkout);
       }

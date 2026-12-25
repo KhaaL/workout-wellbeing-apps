@@ -1,4 +1,4 @@
-// The session overview: exercise rows that open on tap, and the tools in their own band below. node tests/overview.cjs after npm run build.
+// The session overview: exercise rows that open on tap, Add exercise below them, and the rest in More…. node tests/overview.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -26,12 +26,22 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       meta:(r.querySelector('.ov-meta') || {}).textContent, jump:!!r.querySelector('button.ov-open .ov-chev') })));
     assert.deepEqual(rows, [{ meta:'0/3 sets', jump:false }, { meta:'0/3 sets', jump:true }, { meta:'0/3 sets', jump:true }]);
 
-    /* 2. Full-width rows after the list, labelled by what they do: the tools, the other screens, then Discard last. Finish is the one button in the bottom bar. */
+    /* 2. Add exercise follows the list; the bottom bar has More… and Finish. More… lists the rest, Discard last. */
     const actions = await sheet.locator('.ov-tools .ov-action').evaluateAll(bs => bs.map(b => b.childNodes[0].textContent));
-    assert.deepEqual(actions, ['Superset…', 'Add exercise…', 'Add session note…', 'Exclude from progression…', 'History', 'Exercises', 'Settings', 'Discard workout…']);
-    assert.equal(await sheet.locator('.ov-tools').count(), 3, 'tools, other screens, Discard');
-    assert.equal(await sheet.locator('.hint').count(), 0, 'no sentence beside a tool');
-    assert.deepEqual((await sheet.locator('.dlg-actions button').allTextContents()).map(x => x.trim()), ['Finish workout'], 'Finish alone, no Back to workout button');
+    assert.deepEqual(actions, ['Add exercise…']);
+    assert.deepEqual((await sheet.locator('.dlg-actions button').allTextContents()).map(x => x.trim()), ['More…', 'Finish workout']);
+    const more = page.getByRole('dialog', { name:'More for this session' });
+    for (const [width, height] of [[320, 568], [700, 390], [360, 900]]){
+      await page.setViewportSize({ width, height });
+      assert.equal(new Set(await sheet.locator('.dlg-actions button').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().top))).size, 1, 'one row at ' + width + ' px');
+      await page.locator('#overview-more').click();
+      assert.deepEqual(await more.locator('button').allTextContents(), ['Superset…', 'Add session note…', 'Exclude all from progression…',
+        'Go to History', 'Go to Exercises', 'Go to Settings', 'Discard workout…', 'Cancel']);
+      await more.getByRole('button', { name:'Cancel' }).scrollIntoViewIfNeeded();
+      assert.equal(await more.getByRole('button', { name:'Cancel' }).evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true, 'the whole menu is reachable at ' + height + ' px');
+      await more.getByRole('button', { name:'Cancel' }).click();
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'overview-more', 'Cancel returns the focus');
+    }
     assert.equal(await sheet.evaluate(el => { const list = [...el.querySelectorAll('.overview-row')].pop(), band = el.querySelector('.ov-tools');
       return getComputedStyle(band).backgroundColor !== getComputedStyle(list).backgroundColor && band.getBoundingClientRect().top - list.getBoundingClientRect().bottom >= 12; }),
       true, 'the band has its own background and a gap above it');
@@ -50,7 +60,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#session-add-open').count(), 0, 'nothing left to add, so the row is gone');
 
     /* 3b. The session note opens below the exercise and closes with Done. */
-    await sheet.getByRole('button', { name:'Add session note…' }).click();
+    await page.locator('#overview-more').click();
+    await more.getByRole('button', { name:'Add session note…' }).click();
     await page.waitForFunction(() => !document.querySelector('#overview-dlg').open);
     assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes', 'the note field takes the focus');
     await page.fill('#wnotes', 'Seat at 4');
@@ -58,7 +69,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes the note');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.notes), 'Seat at 4');
     await page.locator('#overview-toggle-btn').click();
-    assert.equal(await sheet.getByRole('button', { name:'Session note…' }).count(), 1, 'a session with a note says Session note…');
+    await page.locator('#overview-more').click();
+    assert.equal(await more.getByRole('button', { name:'Session note…' }).count(), 1, 'a session with a note says Session note…');
+    await more.getByRole('button', { name:'Cancel' }).click();
 
     /* 4. Tapping a row's name opens that exercise. */
     await sheet.locator('#ov-jump-2').click();
@@ -67,6 +80,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('overview: 14 checks passed');
+    console.log('overview: 15 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

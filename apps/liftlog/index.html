@@ -614,16 +614,13 @@ button.ab-slot{ cursor:pointer; }
 .overview-row .ov-meta{ min-width:0; white-space:normal; color:var(--muted); font-size:var(--fs-xs); font-weight:400; font-variant-numeric:tabular-nums; }
 /* Finished with, but still a row like the others — dimmed, not different. */
 .overview-row.is-settled .ov-title{ color:var(--muted); }
-/* The tools below the list: a band on its own background, set apart by a gap
-   instead of a heading. Discard has a band of its own. */
+/* Add exercise below the list: a band on its own background, set apart by a
+   gap instead of a heading. The other tools are in the bottom bar's More…. */
 .ov-tools{ background:var(--surface-2); margin-top:var(--sp-4); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
 .ov-actions{ padding:0 var(--sp-4); margin-bottom:var(--sp-4); }
 .ov-action{ display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:52px; padding:0 var(--sp-1); border:0; border-bottom:1px solid var(--border);
   background:none; font:inherit; font-size:var(--fs-sm); font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
 .ov-action:last-child{ border-bottom:0; }
-.ov-leave h3{ margin:0; padding:var(--sp-4) var(--sp-4) var(--sp-2); font-size:var(--fs-sm); }
-.ov-leave .ov-tools{ margin-top:0; }
-.ov-action.is-danger{ color:var(--danger-strong); }
 .ov-action-aside{ margin-left:auto; font-size:var(--fs-xs); font-weight:400; color:var(--muted); text-align:right; }
 @media (hover:hover){ .ov-action:hover{ background:var(--surface); } }
 .routine-tools, .hedit-tools{ border:1px solid var(--border); border-radius:var(--radius); }
@@ -869,9 +866,9 @@ button.ab-slot{ cursor:pointer; }
 .superset-last::after{ content:"+"; font-size:13px; }
 /* On a phone the workout screen has no app header: the session strip is the
    top bar. It names the exercise, and the session overview it opens holds
-   Finish and the way to the other screens. The strip pays the top inset the
+   Finish and, in More…, the way to the other screens. The strip pays the top inset the
    header paid, and the exercise's own title stays for screen readers. */
-.strip-name,.ov-leave{ display:none; }
+.strip-name{ display:none; }
 @media (max-width:700px),(max-height:550px) and (pointer:coarse){
   html.workout-screen .app-header,html.workout-screen .workout-head-actions{ display:none; }
   html.workout-screen .save-banner{ padding-top:env(safe-area-inset-top); }
@@ -886,7 +883,6 @@ button.ab-slot{ cursor:pointer; }
   html.workout-screen .workout-pad{ padding-block:0; }
   html.workout-screen .workout-head > div:first-child{ flex:1; }
   html.workout-screen .workout-title-row{ justify-content:flex-end; }
-  .ov-leave{ display:block; }
 }
 .item-name{ font-weight:600; font-size:var(--fs-sm); padding-bottom:9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* Routine editor rows share one line: the handle, the name, the plan and the
@@ -1197,17 +1193,6 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
 @media (max-width:359px){
   #detail-copy span{ display:none; }
   #detail-copy{ min-width:44px; padding-inline:10px; }
-}
-/* An exercise has five actions, one more than the other sheets. They stay on
-   one row down to 320px, with Unarchive in place of Archive too. */
-@media (max-width:480px){
-  .detail-actions:has(#detail-merge){ gap:var(--sp-1); }
-  .detail-actions:has(#detail-merge) .btn{ min-width:44px; padding-inline:8px; }
-  .detail-actions:has(#detail-merge) #detail-dup span{ display:none; }
-}
-@media (max-width:359px){
-  .detail-actions:has(#detail-merge){ padding-inline:var(--sp-3); }
-  .detail-actions:has(#detail-merge) .btn{ padding-inline:6px; }
 }
 .detail-stats{ display:flex; flex-wrap:wrap; gap:var(--sp-1) var(--sp-4); font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
 .detail-stats b{ font-weight:650; }
@@ -1554,6 +1539,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   </div>
   <div class="sheet-body" id="overview-dlg-body"></div>
   <div class="dlg-actions">
+    <button type="button" class="btn" id="overview-more" data-action="overview-menu" aria-haspopup="dialog" aria-label="More for this session">More…</button>
     <button type="button" class="btn" id="overview-finish" data-action="finish-workout"></button>
   </div>
 </dialog>
@@ -5861,20 +5847,11 @@ function overviewSheetHTML(w){
     '</div>';
   });
 
-  /* The tools that change the session sit in their own band below the list,
-     on a different background, so they never read as more exercises. Each is
-     one full-width row whose label says what it does; a tool that cannot run
-     is left out. Discard comes last, in red, and asks first; Finish has the
-     sheet's own bottom bar. On a phone the workout screen has no menu, so the
-     other screens are listed here. */
-  html += '<div class="ov-tools ov-actions">' +
-    htmlSessionSuperset(w) + htmlAddExerciseTool() + sessionNoteActionHTML(w) + progressionActionHTML(w) + '</div>' +
-  '<div class="ov-leave"><h3>Leave workout screen</h3><div class="ov-tools ov-actions">' +
-    [['history','History'], ['exercises','Exercises'], ['settings','Settings']].map(([view, label], i) =>
-      ovActionHTML(label, 'data-action="nav" data-view="' + view + '"', i ? '' : 'the workout keeps running')).join('') + '</div></div>' +
-  '<div class="ov-tools ov-actions">' +
-    '<button type="button" class="ov-action is-danger" data-action="discard-workout" aria-label="Discard this workout">Discard workout…</button>' +
-  '</div>';
+  /* Adding an exercise extends the list, so it follows the list, in a band of
+     its own background that never reads as one more exercise. The less
+     frequent actions are in the bottom bar's More… (openOverviewMenu). */
+  const add = htmlAddExerciseTool();
+  if (add) html += '<div class="ov-tools ov-actions">' + add + '</div>';
   return html;
 }
 /* One row of the overview's action band: the label, and a short aside. */
@@ -5882,17 +5859,26 @@ function ovActionHTML(label, attrs, aside){
   return '<button type="button" class="ov-action" ' + attrs + '>' + esc(label) +
     (aside ? '<span class="ov-action-aside">' + esc(aside) + '</span>' : '') + '</button>';
 }
-/* The session note opens below the exercise; this row is the way in. */
-function sessionNoteActionHTML(w){
-  return ovActionHTML((w.notes || '').trim() ? 'Session note…' : 'Add session note…', 'data-action="open-session-note"');
-}
-/* Leave every exercise out of progression for a session that does not show
-   your level, or count them all again. History's editor has the same choice
-   as a tool row (progressionToolHTML). */
-function progressionActionHTML(w){
-  const all = w.exercises.length && w.exercises.every(ex => ex.excludeFromProgression);
-  return all ? ovActionHTML('Count all in progression again', 'data-action="include-all" data-scope="live"')
-    : w.exercises.length ? ovActionHTML('Exclude from progression…', 'data-action="exclude-all" data-scope="live" aria-label="Exclude all exercises from progression"', 'sleep, illness, injury') : '';
+/* The session's less frequent actions, one tap behind More… beside Finish. An
+   action that cannot run is left out. On a phone the workout screen has no
+   app header, so the other screens are listed here. Discard comes last, in
+   red, and asks first. */
+function openOverviewMenu(){
+  const w = state.activeWorkout; if (!w) return;
+  const items = [], add = (label, run, hint, cls) => items.push({ label, run, hint, cls });
+  if (canPairSession(w)) add('Superset…', () => actions['pair-open']({ scope:'session', kind:'supersetOf' }), 'This workout only.');
+  /* the note opens below the exercise */
+  add((w.notes || '').trim() ? 'Session note…' : 'Add session note…', () => actions['open-session-note']());
+  /* for a session that does not show your level; History's editor has the
+     same choice as a tool row (progressionToolHTML) */
+  if (w.exercises.length && w.exercises.every(ex => ex.excludeFromProgression))
+    add('Count all in progression again', () => actions['include-all']({ scope:'live' }));
+  else if (w.exercises.length) add('Exclude all from progression…', () => actions['exclude-all']({ scope:'live' }), 'Sleep, illness, injury.');
+  if (!$('.app-header').getClientRects().length)
+    [['history','History'], ['exercises','Exercises'], ['settings','Settings']].forEach(([view, label], i) =>
+      add('Go to ' + label, () => navigate(view), i === 2 ? 'The workout keeps running on these screens.' : ''));
+  add('Discard workout…', () => discardWorkout(), '', 'btn-danger');
+  actionMenu('Session', $('#overview-more'), items, 'More for this session');
 }
 /* A short list of actions in a dialog, as the exercise's More… menu is.
    Each item runs after the dialog closes; Cancel returns focus to the opener.
@@ -5923,12 +5909,11 @@ function toolRowHTML(title, hint, button, id){
 }
 /* Pairing two exercises into a superset mid-session, through the same dialog
    the routine editor uses. Only offered once there are two exercises to pair. */
-function htmlSessionSuperset(w){
-  if (w.exercises.length < 2) return '';
+function canPairSession(w){
+  if (w.exercises.length < 2) return false;
   const can = pairCandidates('session').length > 0;
   const has = w.exercises.some(ex => ex.supersetOf);
-  if (!can && !has) return '';
-  return ovActionHTML('Superset…', 'id="session-superset-open" data-action="pair-open" data-scope="session" data-kind="supersetOf"', 'this workout only');
+  return can || has;
 }
 /* Where the session is, in the sheet's own words — the strip behind it is
    covered while the sheet is open. */
@@ -5970,8 +5955,8 @@ function htmlActionBar(){
 
 /* Lives in the session-overview drawer: adding a movement mid-session is
    occasional, and it used to cost ~90px of permanent height right where the
-   timer needed to be. The picker opens in a dialog, as Superset… does, so the
-   band holds buttons only. */
+   timer needed to be. The picker opens in a dialog, so the band holds a
+   button only. */
 function htmlAddExerciseTool(){
   if (!state.activeWorkout || !addExerciseOptions()) return '';
   return ovActionHTML('Add exercise…', 'id="session-add-open" data-action="add-exercise-open"', 'at the end');
@@ -6224,9 +6209,8 @@ function exerciseDetailHTML(e){
 }
 function exerciseDetailActions(e){
   return detailBtn('detail-del', 'ex-del', e.id, 'Delete ' + e.name, IC.trash + '<span class="sr-only">Delete</span>', 'btn-danger') +
-    detailBtn('detail-merge', 'ex-merge', e.id, 'Merge ' + e.name, 'Merge…') +
+    detailBtn('detail-more', 'ex-menu', e.id, 'More for ' + e.name, 'More…', '', 'aria-haspopup="dialog"') +
     detailBtn('detail-dup', 'ex-dup', e.id, 'Duplicate ' + e.name, IC.copy + '<span>Duplicate</span>') +
-    detailBtn('detail-archive', 'ex-archive', e.id, (e.archived ? 'Unarchive ' : 'Archive ') + e.name, e.archived ? 'Unarchive' : 'Archive', '', 'data-archived="' + (!e.archived) + '"') +
     detailBtn('detail-edit', 'ex-edit', e.id, 'Edit ' + e.name, IC.pen + '<span class="sr-only">Edit</span>', 'btn-primary btn-icon');
 }
 function workoutDetailActions(w){
@@ -7792,6 +7776,7 @@ const actions = {
     ui.focus = 'overview-title';
     render();
   },
+  'overview-menu'(){ openOverviewMenu(); },
   'close-overview'(){ closeOverview(); },
   'open-overview'(){ ui.overviewOpen = true; ui.focus = 'add-ex-select'; render(); },
   /* The note saves as it is typed; closing flushes that save and hides the field. */
@@ -7916,6 +7901,14 @@ const actions = {
     if (box && preview) WorkoutMarkdown.togglePreview(el, box, preview);
   },
   'ex-archived-toggle'(){ ui.showArchivedExercises = !ui.showArchivedExercises; render(); },
+  /* Merge and Archive, the rarer changes to an exercise */
+  'ex-menu'(d, el){
+    const e = exerciseById(d.id); if (!e) return;
+    actionMenu(e.name, el, [
+      { label:'Merge…', hint:'Join it with another exercise that measures the same thing.', run:() => actions['ex-merge']({ id:e.id }) },
+      { label:e.archived ? 'Unarchive' : 'Archive', hint:e.archived ? 'Show it in lists again.' : 'Hide it from lists. Its history stays.',
+        run:() => actions['ex-archive']({ id:e.id, archived:String(!e.archived) }) }], 'More for ' + e.name);
+  },
   'ex-archive'(d){if(!ui.detail)ui.focus=d.archived==='true'?'ex-archived-toggle':detailRowId('exercise', d.id);setExerciseArchived(d.id, d.archived === 'true');},
   'ex-merge'(d){
     const e = exerciseById(d.id); if (!e) return;

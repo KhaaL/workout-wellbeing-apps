@@ -67,7 +67,9 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     /* 4. The timer bar holds the timer only: the session note opens from the overview. */
     assert.equal(await page.locator('#timer-panel #session-note-btn, #timer-panel [data-action="toggle-session-note"]').count(), 0, 'no note button in the bar');
     await page.locator('#overview-toggle-btn').click();
-    await page.locator('#overview-dlg').getByRole('button', { name:'Add session note…' }).click();
+    await page.locator('#overview-more').click();
+    await page.getByRole('button', { name:'Add session note…' }).click();
+    await page.locator('#wnotes').waitFor();
     assert.equal(await page.locator('#wnotes').isVisible(), true, 'the overview row opens the note field');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes');
     await page.fill('#wnotes', 'Felt strong, seat one notch down');

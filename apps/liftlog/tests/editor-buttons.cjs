@@ -84,6 +84,16 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       assert.equal(await page.locator('#detail-actions').evaluate(d => d.scrollWidth <= d.clientWidth), true, 'nothing overflows at ' + width + ' px');
     }
     await page.setViewportSize({ width:390, height:900 });
+    /* Merge and Archive are behind More…; Merge opens its form in the list. */
+    assert.deepEqual(await footer(page.locator('#detail-actions')), ['Delete Chest Press', 'More for Chest Press', 'Duplicate Chest Press', 'Edit Chest Press']);
+    const more = page.getByRole('dialog', { name:'More for Chest Press' });
+    await page.locator('#detail-more').click();
+    assert.deepEqual(await more.locator('button').allTextContents(), ['Merge…', 'Archive', 'Cancel']);
+    await more.getByRole('button', { name:'Merge…' }).click();
+    await page.locator('#ex-merge-form').waitFor();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'ex-merge-form', 'the merge form takes the focus');
+    await page.locator('[data-action="ex-merge-cancel"]').click();
+    await page.evaluate(() => window.testAPI.openDetail('exercise', 'a'));
     await page.locator('#detail-edit').click();
     assert.equal(await isSave(page.getByRole('dialog', { name:'Edit Chest Press' }).getByRole('button', { name:'Save', exact:true })), true);
     assert.deepEqual(await footer(page.locator('#detail-actions')), ['Cancel', 'Save'], 'exercise editor: Cancel, then Save');
@@ -98,6 +108,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.deepEqual(await footer(page.locator('dialog.numeric-editor .editor-pair')), ['Cancel', 'Save changes'], 'set editor: Cancel, then Save');
 
     assert.deepEqual(errors, []);
-    console.log('editor-buttons: 25 checks passed');
+    console.log('editor-buttons: 28 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
