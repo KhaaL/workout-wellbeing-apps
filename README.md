@@ -26,7 +26,8 @@ Every tap saves at once, with Undo in the toast.
   within 10 minutes corrects it. Only **×** removes the symptom from the day.
   A symptom with no tap is not recorded, and Check-in never counts it as
   absent.
-- **Times and the day's scores:** long-press a score to pick its time.
+- **Times and the day's scores:** tap the time button in a symptom's row to change
+  its times and scores, or long-press a score to pick its time.
   Long-press a symptom's name for the day's scores in time order: edit, delete
   or add. Tap the name for its history across days.
 - **Ongoing symptoms:** a symptom whose latest score in the 7 days before a day
@@ -141,7 +142,7 @@ controls, timing, wake-lock lifecycle, recovery, cloud/file backups and offline 
   identifier matches the machine. Update or delete either; applying one
   affects the next ride only. Both collections are included in full backups;
   older backups start with empty collections.
-- **Bike planned sessions:** Workout → **Import plan** takes a plan
+- **Bike planned sessions:** Workout → Planned sessions → **Import plan** takes a plan
   pasted from a coaching chat (JSON; **Copy plan format** gives the chat the
   format). **Use** sets up the next ride from it; the ride logs each effort's
   resistance, a cadence rule sets the next effort, and the summary records watts

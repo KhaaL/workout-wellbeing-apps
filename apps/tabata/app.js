@@ -169,21 +169,23 @@
   function soundCue(kind){
     return kind==='prepare'?beep(660,.12):kind==='work'?whistle():boxingBell(kind==='rest'?1:3);
   }
+  // Only a failure shows on screen; screen readers get every status.
+  function wakeNote(text,problem,retry){$('wakeStatus').textContent=text;$('wakeRow').classList.toggle('sr-only',!problem);$('retryWake').hidden=!retry;}
   async function releaseWake(){
     const previous=wake;wake=null;if(previous)try{await previous.release();}catch(error){}
-    if(!active()){$('wakeStatus').textContent='Screen stay-awake is off.';$('retryWake').hidden=true;}
+    if(!active()){wakeNote('Screen stay-awake is off.',false,false);}
   }
   async function requestWake(){
-    if(!active()||!active().config.keepAwake||document.hidden){await releaseWake();$('wakeStatus').textContent=active()?.config.keepAwake?'Stay-awake waits until this app is visible.':'Screen stay-awake is off.';$('retryWake').hidden=true;return;}
+    if(!active()||!active().config.keepAwake||document.hidden){await releaseWake();wakeNote(active()?.config.keepAwake?'Stay-awake waits until this app is visible.':'Screen stay-awake is off.',false,false);return;}
     if(wake&&!wake.released||wakePending)return;
-    if(!navigator.wakeLock){$('wakeStatus').textContent='Stay-awake unavailable. Check your device’s auto-lock setting.';$('retryWake').hidden=true;return;}
+    if(!navigator.wakeLock){wakeNote('Stay-awake unavailable. Check your device’s auto-lock setting.',true,false);return;}
     wakePending=true;
     try{
       const requested=await navigator.wakeLock.request('screen');
       if(!active()||!active().config.keepAwake||document.hidden){await requested.release();return;}
-      wake=requested;$('wakeStatus').textContent='Screen stay-awake is on.';$('retryWake').hidden=true;
-      requested.addEventListener('release',()=>{if(wake!==requested)return;wake=null;$('wakeStatus').textContent='Stay-awake was released. Check auto-lock or retry.';$('retryWake').hidden=!active()||document.hidden;});
-    }catch(error){$('wakeStatus').textContent='Stay-awake unavailable. Check auto-lock or retry.';$('retryWake').hidden=!active();}
+      wake=requested;wakeNote('Screen stay-awake is on.',false,false);
+      requested.addEventListener('release',()=>{if(wake!==requested)return;wake=null;wakeNote('Stay-awake was released. Check auto-lock or retry.',true,!!active()&&!document.hidden);});
+    }catch(error){wakeNote('Stay-awake unavailable. Check auto-lock or retry.',true,!!active());}
     finally{wakePending=false;}
   }
   function checkpoint(remote=false){

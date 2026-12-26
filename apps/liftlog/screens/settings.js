@@ -101,7 +101,7 @@ const LiftlogSettings = (() => {
             'data-change="default-rest" value="' + s.defaultRest + '"></label>' +
           '</div>' +
           '<div class="switch-row">' +
-            '<label for="sw-autorest"><strong>Auto-start after each set</strong><br><span class="hint">Starts the rest clock when you log a set</span></label>' +
+            '<label for="sw-autorest"><strong>Auto-start after each set</strong></label>' +
             '<span class="switch"><input type="checkbox" id="sw-autorest" data-change="setting" data-field="autoRest"' + (s.autoRest ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
           '<div class="switch-row">' +
@@ -109,9 +109,8 @@ const LiftlogSettings = (() => {
             '<span class="switch"><input type="checkbox" id="sw-sound" data-change="setting" data-field="sound"' + (s.sound ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
           '<div class="switch-row">' +
-            '<label for="sw-vibrate"><strong>Vibrate when rest ends</strong><br><span class="hint">' +
-              (navigator.vibrate ? 'For when you are not looking at the screen'
-                                 : 'This browser cannot vibrate. iPhones do not let web apps vibrate.') + '</span></label>' +
+            '<label for="sw-vibrate"><strong>Vibrate when rest ends</strong>' +
+              (navigator.vibrate ? '' : '<br><span class="hint">This browser cannot vibrate. iPhones do not let web apps vibrate.</span>') + '</label>' +
             '<span class="switch"><input type="checkbox" id="sw-vibrate" data-change="setting" data-field="vibrate"' +
               (s.vibrate ? ' checked' : '') + (navigator.vibrate ? '' : ' disabled') + '><span class="track" aria-hidden="true"></span></span>' +
           '</div>' +
@@ -126,7 +125,7 @@ const LiftlogSettings = (() => {
         '</div>' +
         warmupSettingsHTML() +
         '<div class="setting-block">' +
-          '<h3>Appearance</h3><p class="desc">Theme follows your system by default. Color themes apply instantly and are remembered on this device.</p>' +
+          '<h3>Appearance</h3>' +
           '<label class="field theme-field"><span class="cap">Theme</span><select id="themeChoice" data-change="theme">' +
             THEMES.map(t => '<option value="' + t.id + '"' + (s.theme === t.id ? ' selected' : '') + '>' + t.label + '</option>').join('') +
           '</select></label>' +

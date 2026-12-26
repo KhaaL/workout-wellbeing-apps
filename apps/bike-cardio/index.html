@@ -108,7 +108,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
 <div id="storageNotice" class="notice" role="alert" hidden></div>
 <main id="main" tabindex="-1">
 <section id="setup">
-  <div class="view-head"><h1>Workout</h1><div class="view-actions"><button id="importPlan" type="button" class="btn">Import plan</button><button id="openHistory" class="text-button" hidden>History</button></div></div>
+  <div class="view-head"><h1>Workout</h1><div class="view-actions"><button id="openHistory" class="text-button" hidden>History</button></div></div>
   <div id="restoreCard" class="card" hidden><h2>Session saved</h2><p id="restoreText"></p><div class="stack"><button id="restoreSession" class="primary">Review &amp; resume</button><button id="endSaved" class="secondary">End saved session</button></div></div>
   <div id="planned-sessions"></div>
   <div id="saved-setups"></div>
@@ -158,7 +158,7 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
   <div class="card stack"><label class="check"><input type="checkbox" id="voice" checked>Voice cues</label><label class="check"><input type="checkbox" id="beeps" checked>Beeps</label><button id="testSound" class="secondary">Test sound</button><p class="small">If a watch records your rides too, start its indoor cycling recording before riding. Mount your phone where it is easy to read.</p></div>
   <section class="card"><h2>Appearance</h2><label class="field">Theme<select id="themeChoice"></select></label></section>
   <details id="storage-options" class="card"><summary>Backups &amp; cloud storage</summary><div id="storagePanel"></div></details>
-  <details><summary>App updates</summary><p class="small">When opened from an HTTPS website, use Chrome’s menu → Add to home screen / Install app. Open once online before using it offline. A downloaded HTML file also works for manual HR without a network. Strap support needs an HTTPS page in Android Chrome.</p><p id="offlineStatus" class="status"></p><div id="appUpdateControls"></div></details>
+  <details><summary>App updates</summary><p class="small">To install, open the browser menu and choose Install app or Add to home screen. Open the app online once before using it offline.</p><p id="offlineStatus" class="status"></p><div id="appUpdateControls"></div></details>
 </section>
 <section id="run" hidden>
   <header class="row run-header"><div><h1 id="phaseTitle" class="phase-title"></h1><span id="screenStatus" class="status visually-hidden" role="status">Screen stay-awake: checking</span></div></header>
@@ -317,7 +317,6 @@ fieldset.field legend{font-size:inherit;margin:0 0 7px;padding:0}.segments.compa
     save:rows=>{const checked=storage.prepare({...storage.backup(),plans:rows});return write('bike-cardio.plans.v1',checked.plans,{atomic:true});},
     selected:()=>selectedPlan,select:usePlan,confirm:WorkoutUI.confirm,notify:toast,
     lastRidden:id=>Math.max(0,...records.filter(r=>r.config.plan?.id===id).map(r=>r.startedAt))||null});
-  $('importPlan').addEventListener('click',planUI.openAdd);
   /* A chosen plan sets up the next ride; its numbers assume its cue style. */
   function usePlan(plan){selectedPlan=plan||null;if(plan)setBikeCue(plan.resistanceCues);planUI.render();renderPlan();if(plan)$('planTitle').scrollIntoView({block:'nearest'});}
   const presetUI=BikePresets.mount($('saved-setups'),{get:kind=>storage.state[kind]||[],

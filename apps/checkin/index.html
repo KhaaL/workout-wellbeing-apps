@@ -54,7 +54,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .ongoing-list:not(:empty){margin-bottom:16px}.ongoing-head strong{margin-right:auto}
 .remove-btn{flex:none;width:44px;height:44px;margin:-8px -6px -8px 0;border:0;background:none;color:var(--muted);font-size:24px;line-height:1;border-radius:var(--radius)}
 .name-btn{border:0;background:none;padding:6px 0;margin:-6px 0;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted var(--muted);text-underline-offset:4px;min-height:44px}.legend-btn{font-weight:650}.legend-btn span{color:var(--muted)}
-.ongoing-head .name-btn{margin-right:auto}.start-btn{border:0;background:var(--surface-2);color:var(--muted);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;padding:4px 8px;border-radius:999px;min-height:32px}
+.ongoing-head .name-btn{margin-right:auto}.start-btn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:var(--radius);min-height:36px}
 .start-dialog h2{margin:0}
 .timeline-list{list-style:none;margin:8px 0;padding:0}.timeline-row{display:grid;grid-template-columns:minmax(0,1fr) 68px 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
 .timeline-row input,.timeline-row select,.timeline-add input,.timeline-add select{min-height:44px;padding:6px 4px;min-width:0;width:100%;font:inherit}
@@ -125,7 +125,7 @@ button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.tren
 <ul id="symptomRows" class="ongoing-list" aria-label="Recorded and ongoing symptoms"></ul>
 <div id="symptomChips" class="symptoms"></div>
 <form id="quickAdd" class="add-row quick-add" hidden><label class="field">Other symptom<input id="quickName" type="text" maxlength="60" autocomplete="off" enterkeyhint="done" list="otherSymptoms" required></label><datalist id="otherSymptoms"></datalist><button id="quickCancel" class="btn" type="button">Cancel</button><button class="btn btn-primary" type="submit">Record</button></form>
-<p class="hint">Tap a symptom to record it as 1, then pick its score from 1 (mild) to 5 (severe) in its row. Tapping again later adds a new score at that time. Long-press a score to set its time, or a name to see the day’s scores. Trying scores never removes it; × does. A symptom recorded in the last 7 days stays until you mark it Gone.</p></fieldset>
+<p class="hint">Tap a symptom, then pick 1 (mild) to 5 (severe).</p></fieldset>
 <details id="noteBox"><summary>Note</summary><label class="field">Note for this day<textarea id="note" rows="3" maxlength="1000"></textarea></label></details>
 </div>
 <p id="dayEmpty" class="hint">Nothing recorded for this day. Tap a score or a symptom to start.</p>
@@ -154,7 +154,7 @@ button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.tren
 <div id="storage-summary"></div>
 <div class="panel settings-panel stack">
 <section class="stack" aria-labelledby="itemsTitle"><h2 id="itemsTitle">Tracked items</h2>
-<p class="hint">Items marked “On Today” always show on Today. Others show while recorded or ongoing; “+ Other” on Today suggests and adds them, archived ones included. Archived items leave Today and keep their history.</p>
+<p class="hint">Archived items keep their history.</p>
 <ul id="itemRows" class="item-list" aria-label="Tracked items"></ul>
 <form id="addItemForm" class="add-row"><label class="field">New symptom<input id="newItemName" type="text" maxlength="60" autocomplete="off" required></label><button class="btn" type="submit">Add symptom</button></form>
 <p id="itemsStatus" class="hint" role="status"></p>

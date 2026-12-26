@@ -100,8 +100,12 @@ const BikePlanUI = {
     }
     function render() {
       const plans = sorted(), current = options.selected();
-      const card = el('section', {className:'card', id:'plansCard'}, el('div', {className:'row'}, el('h2', {textContent:'Planned sessions'})));
-      if (!plans.length) card.append(el('p', {className:'small', textContent:'No planned sessions yet. Import plan, at the top of this screen, takes a plan pasted from a coaching chat. Its Copy plan format button gives the chat the format to answer in.'}));
+      // Saving a plan re-renders the card, so focus moves to the new button.
+      const refocus = document.activeElement?.id === 'importPlan';
+      const add = el('button', {type:'button', id:'importPlan', className:'btn', textContent:'Import plan'});
+      add.addEventListener('click', openAdd);
+      const card = el('section', {className:'card', id:'plansCard'}, el('div', {className:'row'}, el('h2', {textContent:'Planned sessions'}), add));
+      if (!plans.length) card.append(el('p', {className:'small', textContent:'No planned sessions.'}));
       const list = el('ul', {className:'plan-list'});
       for (const plan of plans) {
         const chosen = current?.id === plan.id && current.hash === plan.hash;
@@ -114,8 +118,9 @@ const BikePlanUI = {
       }
       if (plans.length) card.append(list);
       host.replaceChildren(card);
+      if (refocus) add.focus();
     }
     render();
-    return {render, openAdd};
+    return {render};
   }
 };
