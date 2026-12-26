@@ -204,7 +204,7 @@
     lastResult={id:session.id,config:{...session.config},startedAt:session.startedAt,elapsedMs,outcome};
     storage.state.history=[lastResult,...storage.state.history];storage.state.active=null;
     const saved=storage.save();releaseWake();
-    $('completeTitle').textContent=outcome==='complete'?'Nicely done.':'Session ended';
+    $('completeTitle').textContent=outcome==='complete'?'Session finished':'Session ended';
     $('completeSummary').textContent=`${C.snapshot({...session,elapsedMs,anchorAt:null,status:'paused'},Date.now()).completedRounds} of ${C.intervals(session.config)} ${session.config.mode==='pyramid'?'sets':'rounds'} · ${format(elapsedMs)} total`;
     $('completeSaveStatus').textContent=saved?'Session saved on this device.':'Session is in memory only. Download a backup before closing.';
     fillSetup();navigate('complete');$('again').focus();

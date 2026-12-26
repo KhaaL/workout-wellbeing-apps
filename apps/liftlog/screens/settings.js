@@ -66,7 +66,7 @@ const LiftlogSettings = (() => {
 
     function viewSettings(){
       const s = state.settings;
-      return '<div class="view-head"><div><h1>Settings</h1><p class="view-sub">Preferences, data</p></div></div>' +
+      return '<div class="view-head"><h1>Settings</h1></div>' +
       '<div id="storage-summary"></div>' +
       '<section class="panel" aria-label="Preferences">' +
         '<div class="setting-block">' +
@@ -167,7 +167,7 @@ const LiftlogSettings = (() => {
           '</div>' +
           historyImportSummaryHTML() +
         '</div>') +
-        settingsDisclosure('app-updates', 'App updates', 'Loaded version and safe update controls',
+        settingsDisclosure('app-updates', 'App updates', 'Version ' + (document.querySelector('meta[name="app-version"]')?.content || 'development'),
           '<div id="app-update-controls"></div>') +
         settingsDisclosure('danger', 'Advanced & destructive actions', 'Clear workout history',
         '<div class="setting-block">' +

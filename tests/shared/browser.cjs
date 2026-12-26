@@ -80,7 +80,7 @@ const csp=require('./site-headers.cjs').csp('bike-cardio');
       const length=await page.evaluate(mode=>WorkoutCore.build({mode}).length,mode);
       for(let i=0;i<length;i++){
         assert.equal(await page.locator('#skip').isEnabled(),true);
-        assert.equal(await page.locator('#hrState span').count(),3,'the run screen shows three target-state emojis');
+        assert.equal(await page.locator('#hrState span').count(),3,'the run screen shows three target-state icons');
         await page.click('#skip');await page.click('#confirmSkip');
       }
       if(mode==='zone2')assert.match(await page.locator('#toast').textContent(),/backup needs refreshing/);
