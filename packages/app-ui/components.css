@@ -84,7 +84,7 @@ dialog::backdrop{background:rgb(15 17 20 / .6)}
 
 .field-error{display:block;color:var(--danger);font-size:var(--fs-sm);margin-top:4px}input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger)}
 
-.storage-summary{padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin:16px 0}.storage-summary h2{margin:0 0 8px}.storage-summary-title{font-size:var(--fs-lg)}.storage-summary-title[data-tone=danger]{color:var(--danger)}.storage-summary-title[data-tone=warning]{color:var(--warning)}.storage-summary-title[data-tone=success]{color:var(--success)}.storage-summary p{margin:8px 0}.storage-summary .hint{font-size:var(--fs-sm);color:var(--muted)}.storage-summary .shared-actions{justify-content:flex-start}.storage-summary button{min-height:48px}
+.storage-summary{padding:18px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin:16px 0}.storage-summary h2{margin:0 0 8px}.storage-summary h2{font-size:var(--fs-lg)}.storage-summary-title[data-tone=danger]{color:var(--danger)}.storage-summary-title[data-tone=warning]{color:var(--warning)}.storage-summary-title[data-tone=success]{color:var(--success)}.storage-summary p{margin:8px 0}.storage-summary .hint{font-size:var(--fs-sm);color:var(--muted)}.storage-summary .shared-actions{justify-content:flex-start}.storage-summary button{min-height:48px}
 /* Backups & cloud storage panel from WorkoutStorage.createStoragePanel: one look in every app. */
 .storage-panel{display:grid;gap:20px;margin-top:12px;min-width:0}
 .storage-panel h3{font-size:var(--fs-base);margin:0 0 4px}

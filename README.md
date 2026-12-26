@@ -441,7 +441,8 @@ probe cleanup additionally needs DELETE; ordinary backups do not.
 
 Settings in every app begins with the same storage summary: saved on this
 device, upload pending, backed up, cloud backups or cloud sync paused, offline,
-or needs attention. Local save failures take priority over cloud success. **Backed up**
+or needs attention. One heading names the state, and its button is highlighted
+only when the state needs attention. Local save failures take priority over cloud success. **Backed up**
 requires a confirmed cloud backup of the current revision, with no pending
 changes. Connection tests alone cannot produce it. The summary shows the last
 cloud backup and backup download separately, with a relevant next action and a
@@ -630,7 +631,7 @@ HR drift between the halves of a main block of 10 minutes or more, and the
 60-second HR recovery after each sprint effort or the Zone 2 main block.
 
 Any strap with the standard Bluetooth Heart Rate service connects. Workout →
-**Sensors** lists the strap and **Bike power & cadence**; without Bluetooth it
+Ride setup → **Sensors** lists the strap and **Bike power & cadence**; without Bluetooth it
 shows one notice and no Connect buttons. Bike power & cadence optionally connects a smart bike, trainer or power meter
 that uses the standard Fitness Machine (Indoor Bike Data) or Cycling Power
 service; cadence from a power meter comes from its crank revolution counts.

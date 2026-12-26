@@ -17,10 +17,9 @@ const plan=fs.readFileSync(path.join(root,'examples','bike-plan-sprint.json'),'u
   const api=fn=>page.evaluate(fn);
   const noSideScroll=async where=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),where+' fits the screen width');
 
-  // Import plan sits in the Planned sessions card, the first card on the Workout screen.
+  // Import plan sits in the Planned sessions card, after the ride type and its plan.
   assert.equal(await page.locator('#plansCard #importPlan').count(),1,'the card holds the import button');
   assert.match(await page.textContent('#plansCard'),/No planned sessions\./);
-  assert.equal(await page.evaluate(()=>document.getElementById('importPlan').getBoundingClientRect().bottom<300),true,'Import plan is visible without scrolling');
 
   // Invalid JSON names the problem; a valid plan previews as its phase table before saving.
   await page.click('#importPlan');const add=page.getByRole('dialog',{name:'Import planned sessions'});

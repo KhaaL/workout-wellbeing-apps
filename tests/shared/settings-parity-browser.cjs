@@ -52,7 +52,7 @@ const EXPECTED={
         const labels=[...main.querySelectorAll('#cloudForm .cap')].map(node=>node.textContent.trim());
         // The panel's parts and controls, which must match in every app.
         const panel=main.querySelector('.storage-panel'),shape=[...panel.querySelectorAll('h3,summary,button[id],input[id],select[id],label')].map(node=>node.tagName+'#'+node.id+':'+(node.matches('summary')?node.firstChild.firstChild.textContent:node.matches('h3,label')?node.textContent.trim():''));
-        return {titles,labels,shape,status:!!document.querySelector('#storage-summary h2'),h1:[...main.querySelectorAll('h1')].filter(visible).map(node=>node.textContent.trim()),text:main.textContent,
+        return {titles,labels,shape,status:document.querySelectorAll('#storage-summary h2').length===1,primary:document.querySelectorAll('#storage-summary .btn-primary').length,h1:[...main.querySelectorAll('h1')].filter(visible).map(node=>node.textContent.trim()),text:main.textContent,
           modes:[...main.querySelectorAll('#cloudMode option')].map(node=>[node.value,node.textContent]),
           themes:[...document.querySelectorAll('#themeChoice option')].map(node=>node.value),
           // The update status line and the classes shared components emit.
@@ -60,9 +60,9 @@ const EXPECTED={
           vocabulary:[...document.querySelectorAll('.storage-panel button,.storage-panel .sp-file,.app-updates button')].map(node=>node.className.split(' ').filter(name=>name.startsWith('btn')||['secondary','primary','small','stack','card'].includes(name)).join(' ')),
           toolBlocks:[...document.querySelectorAll('.storage-panel .remote-tools p,.storage-panel .remote-tools div:not(#snapshotList)')].map(node=>node.className)};
       });
-      assert.deepEqual(view.h1,['Settings'],app+' has one visible h1');assert.equal(view.status,true,app+' shows the storage status card');
+      assert.deepEqual(view.h1,['Settings'],app+' has one visible h1');assert.equal(view.status,true,app+' shows the storage status card');assert.equal(view.primary,0,app+' highlights no storage button in a normal state');
       let at=-1;
-      for(const title of spec.order){const next=view.titles.indexOf(title,at+1);assert.ok(next>at,app+': "'+title+'" follows the earlier sections in '+JSON.stringify(view.titles));at=next;}
+      for(const title of spec.order){const next=view.titles.findIndex((text,index)=>index>at&&(text===title||text.startsWith(title+': ')));assert.ok(next>at,app+': "'+title+'" follows the earlier sections in '+JSON.stringify(view.titles));at=next;}
       assert.deepEqual(view.labels.filter(label=>FIELDS.includes(label)),FIELDS,app+' connection fields');
       for(const text of ['Path-style addressing','Check & save connection','Forget connection…','Download full backup','Restore from file'])assert.ok(view.text.includes(text),app+' shows '+text);
       assert.doesNotMatch(view.text,/legacy/i,app+' offers no legacy restore');

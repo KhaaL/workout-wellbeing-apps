@@ -22,7 +22,7 @@ const root=path.join(__dirname,'..','..');
   await page.click('#again');
 
   // Starting values are typed at setup; the steppers work on them and they are remembered for the next ride.
-  await page.fill('#startResistance','6');await page.fill('#startIncline','2');await page.locator('#startIncline').press('Tab');
+  await page.locator('#rideSetup > summary').click();await page.fill('#startResistance','6');await page.fill('#startIncline','2');await page.locator('#startIncline').press('Tab');
   await page.click('button[aria-label="Increase Starting incline"]');
   assert.equal(await page.inputValue('#startIncline'),'2.5','incline steps by half a percent');
   await page.click('button[aria-label="Decrease Starting incline"]');
@@ -55,12 +55,12 @@ const root=path.join(__dirname,'..','..');
   assert.equal(await page.evaluate(b=>{try{window.testAPI.storage.prepare(b);return 'ok';}catch(e){return e.message;}},backup),'ok','the backup with a load log is accepted');
   const bad=JSON.parse(JSON.stringify(backup));bad.history[0].load.changes[1].ms=-5;
   assert.match(await page.evaluate(b=>{try{window.testAPI.storage.prepare(b);return 'ok';}catch(e){return e.message;}},bad),/Change time/,'a bad log is rejected');
-  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#exportSummary')]);
+  const [download]=await Promise.all([page.waitForEvent('download'),page.click('#summaryHistory').then(()=>page.click('#exportHistory'))]);
   const csv=fs.readFileSync(await download.path(),'utf8'),[header,row]=csv.split('\r\n');
   assert.match(header,/"start_resistance","start_incline","load_changes","resistance_incline_log"/);assert.match(row,/"6","2","4","0:00 R6 I2 HR/);
 
   // Setup remembers the values.
-  await page.click('#again');
+  await page.click('#historyBack');await page.click('#again');
   assert.deepEqual([await page.inputValue('#startResistance'),await page.inputValue('#startIncline')],['6','2'],'setup keeps the last values');
   assert.deepEqual(errors,[]);
   console.log('bike-load: ok');
