@@ -185,7 +185,7 @@ const csp=require('./shared/site-headers.cjs').csp('checkin');
     const hold=async locator=>{await locator.scrollIntoViewIfNeeded();await page.evaluate(()=>{document.getElementById('toast').hidden=true;});const box=await locator.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+box.height/2);await page.mouse.down();await page.clock.runFor(600);await page.mouse.up();};
     const readings=async()=>(await summary('2026-01-21')).readings.anxiety;
     assert.deepEqual(await readings(),[{time:'14:05',value:3}],'a tap on today is timed');
-    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'from 14:05');
+    assert.equal(await row('Anxiety').locator('.start-btn').textContent(),'14:05 · Edit time');
     await hold(level('Anxiety','4'));
     assert.equal(await page.isVisible('#startDialog'),true,'a 500 ms hold opens the time');
     assert.equal(await page.textContent('#startTitle'),'Anxiety 4/5 at');assert.equal(await page.textContent('#startDay'),'Today');

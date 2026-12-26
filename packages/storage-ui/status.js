@@ -78,10 +78,10 @@ WorkoutStorage.renderStorageSummary = function(container,input,actions){
   const model={...WorkoutStorage.storageSummary(input),spaceLow:!!input.space?.()?.low},signature=JSON.stringify(model);
   if(container.dataset.summary===signature)return;
   container.dataset.summary=signature;container.dataset.state=model.id;container.className='storage-summary';
-  let heading=container.querySelector('h2');
-  if(!heading){heading=document.createElement('h2');heading.textContent='Storage';container.append(heading);const live=document.createElement('div');live.className='storage-summary-live';live.setAttribute('role','status');live.setAttribute('aria-live','polite');container.append(live);const buttons=document.createElement('div');buttons.className='shared-actions';container.append(buttons);}
+  if(!container.querySelector('.storage-summary-live')){const live=document.createElement('div');live.className='storage-summary-live';live.setAttribute('role','status');live.setAttribute('aria-live','polite');container.append(live);const buttons=document.createElement('div');buttons.className='shared-actions';container.append(buttons);}
   const live=container.querySelector('.storage-summary-live');live.replaceChildren();
-  const title=document.createElement('strong');title.className='storage-summary-title';title.dataset.tone=model.tone;title.textContent=model.title;
+  // One heading names the section and its state.
+  const title=document.createElement('h2'),state=document.createElement('span');title.textContent='Storage: ';state.className='storage-summary-title';state.dataset.tone=model.tone;state.textContent=model.title;title.append(state);
   const detail=document.createElement('p');detail.textContent=model.detail;
   const date=value=>new Date(value).toLocaleString();const backup=document.createElement('p');backup.className='hint';backup.textContent=(model.pausedAt?'Paused '+date(model.pausedAt)+'. ':'')+(model.cloudAt?'Last verified cloud backup: '+date(model.cloudAt)+'.':model.configured?'No verified cloud backup yet.':'');
   if(model.fileAt){const file=document.createElement('span');file.textContent=' Last backup download: '+date(model.fileAt)+'.';backup.append(file);}
@@ -89,7 +89,8 @@ WorkoutStorage.renderStorageSummary = function(container,input,actions){
   if(model.spaceLow){const space=document.createElement('p');space.className='storage-space';space.textContent='Your data is getting large for this browser’s storage. Replacing it from a backup on this device may not fit; a device without data has room. Keep a recent backup off this device.';live.append(space);}
   const buttons=container.querySelector('.shared-actions'),focused=document.activeElement?.closest('.storage-summary')===container?document.activeElement.dataset.storageAction:null;buttons.replaceChildren();
   function button(id,label,primary){const b=document.createElement('button');b.type='button';b.className='btn'+(primary?' btn-primary':'');b.dataset.storageAction=id;b.textContent=label;b.addEventListener('click',()=>Promise.resolve().then(()=>actions[id]?.()).catch(error=>actions.error?.(error)));buttons.append(b);}
-  if(model.action)button(model.action,model.actionLabel,true);
+  // Only a state that needs attention gets a highlighted button.
+  if(model.action)button(model.action,model.actionLabel,['warning','danger'].includes(model.tone));
   if(model.action&&model.action!=='download')button('download','Download full backup',false);
   // Setting up or reviewing the connection already opens the same section.
   if(model.action!=='configure')button('details','Backup settings',false);

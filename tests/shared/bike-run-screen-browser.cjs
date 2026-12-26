@@ -1,4 +1,4 @@
-// The Bike Cardio run screen at phone width: live HR beside the phase timer, three target-state emojis, no check card or status captions.
+// The Bike Cardio run screen at phone width: live HR beside the phase timer, three target-state icons with a text label, no check card or status captions.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -32,16 +32,17 @@ const root=path.join(__dirname,'..','..');
   assert.ok(bar.y>progress.y,'the HR gauge is below the progress bar');
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,'no side scroll');
 
-  // The target tile is three emojis; the one matching the reading is lit.
-  assert.deepEqual(await page.locator('#hrState span').allTextContents(),['⬇️','✅','⬆️']);
+  // The target tile is three icons and a word; the one matching the reading is lit.
+  assert.equal(await page.locator('#hrState span svg').count(),3);
+  const word=()=>page.textContent('#hrStateText');
   const lit=()=>page.evaluate(()=>[...document.querySelectorAll('#hrState span')].filter(e=>getComputedStyle(e).opacity==='1').map(e=>e.dataset.s));
   const t=await page.evaluate(()=>window.testAPI.session.config.targets);
   await reading(Math.round((t.zoneMin+t.zoneMax)/2));await page.waitForTimeout(300);
-  assert.deepEqual(await lit(),['hold']);assert.equal(await page.getAttribute('#hrState','aria-label'),'In target');
+  assert.deepEqual(await lit(),['hold']);assert.equal(await word(),'In target');assert.equal(await page.getAttribute('#hrState','aria-label'),'In target');
   await reading(t.zoneMax+10);await page.waitForTimeout(300);
-  assert.deepEqual(await lit(),['high']);assert.equal(await page.getAttribute('#hrState','aria-label'),'Above target');
+  assert.deepEqual(await lit(),['high']);assert.equal(await word(),'Above');assert.equal(await page.getAttribute('#hrState','aria-label'),'Above target');
   await reading(t.zoneMin-10);await page.waitForTimeout(300);
-  assert.deepEqual(await lit(),['low']);assert.equal(await page.getAttribute('#hrState','aria-label'),'Below target');
+  assert.deepEqual(await lit(),['low']);assert.equal(await word(),'Below');assert.equal(await page.getAttribute('#hrState','aria-label'),'Below target');
   assert.match(await page.textContent('#targetHR'),/\d/,'the numeric target stays in the page for screen readers');
 
   assert.deepEqual(errors,[]);

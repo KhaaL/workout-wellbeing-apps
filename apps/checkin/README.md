@@ -78,8 +78,9 @@ Sleep, mood, soreness and fatigue stay one score per day.
 - Earlier days: a tap changes the latest score.
 - The chosen button is the latest score. It decides Gone and whether the
   symptom carries into the next day.
-- The row shows "from 08:10" for one score, and "08:10 · 3 scores" once the
-  day holds more than one. Tap it to see the day's scores.
+- A row with a score has a time button: "08:10 · Edit time" for one score,
+  "Set time" when that score has no time, and "08:10 · 3 scores" for more than
+  one. Tap it to change the day's times and scores.
 - Long-press a score (or right-click it) to pick its time. If the latest score
   already has that value, its time moves; otherwise a score is added at that
   time. Nothing is saved until **Save time**.

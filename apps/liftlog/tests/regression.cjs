@@ -1572,9 +1572,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       'mobile Settings disclosures open on demand');
     await touch.screenshot({path:'/tmp/liftlog-settings-mobile.png',fullPage:true});
     await navigateUI(touch,'history');
-    assert.equal(await touch.locator('.stats').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 2,
-      'history summary stays a two-column grid at 320px');
-    assert.equal(await touch.getByText('Workout time · 30 days').count(), 1,
+    assert.equal(await touch.locator('.stats').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), 4,
+      'history summary is one row of four at 320px');
+    assert.equal(await touch.locator('.stat .k', {hasText:'Time 30 days'}).count(), 1,
       'workout-duration summary uses an accurate label');
     await touch.evaluate(() => {
       const w = {id:'mobile-orphan',routineId:null,routineName:'Imported',startedAt:Date.now(),finishedAt:Date.now()+60000,notes:'',

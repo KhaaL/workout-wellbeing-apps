@@ -26,7 +26,8 @@ Every tap saves at once, with Undo in the toast.
   within 10 minutes corrects it. Only **×** removes the symptom from the day.
   A symptom with no tap is not recorded, and Check-in never counts it as
   absent.
-- **Times and the day's scores:** long-press a score to pick its time.
+- **Times and the day's scores:** tap the time button in a symptom's row to change
+  its times and scores, or long-press a score to pick its time.
   Long-press a symptom's name for the day's scores in time order: edit, delete
   or add. Tap the name for its history across days.
 - **Ongoing symptoms:** a symptom whose latest score in the 7 days before a day
@@ -141,7 +142,7 @@ controls, timing, wake-lock lifecycle, recovery, cloud/file backups and offline 
   identifier matches the machine. Update or delete either; applying one
   affects the next ride only. Both collections are included in full backups;
   older backups start with empty collections.
-- **Bike planned sessions:** Workout → **Import plan** takes a plan
+- **Bike planned sessions:** Workout → Planned sessions → **Import plan** takes a plan
   pasted from a coaching chat (JSON; **Copy plan format** gives the chat the
   format). **Use** sets up the next ride from it; the ride logs each effort's
   resistance, a cadence rule sets the next effort, and the summary records watts
@@ -440,7 +441,8 @@ probe cleanup additionally needs DELETE; ordinary backups do not.
 
 Settings in every app begins with the same storage summary: saved on this
 device, upload pending, backed up, cloud backups or cloud sync paused, offline,
-or needs attention. Local save failures take priority over cloud success. **Backed up**
+or needs attention. One heading names the state, and its button is highlighted
+only when the state needs attention. Local save failures take priority over cloud success. **Backed up**
 requires a confirmed cloud backup of the current revision, with no pending
 changes. Connection tests alone cannot produce it. The summary shows the last
 cloud backup and backup download separately, with a relevant next action and a
@@ -629,7 +631,7 @@ HR drift between the halves of a main block of 10 minutes or more, and the
 60-second HR recovery after each sprint effort or the Zone 2 main block.
 
 Any strap with the standard Bluetooth Heart Rate service connects. Workout →
-**Sensors** lists the strap and **Bike power & cadence**; without Bluetooth it
+Ride setup → **Sensors** lists the strap and **Bike power & cadence**; without Bluetooth it
 shows one notice and no Connect buttons. Bike power & cadence optionally connects a smart bike, trainer or power meter
 that uses the standard Fitness Machine (Indoor Bike Data) or Cycling Power
 service; cadence from a power meter comes from its crank revolution counts.

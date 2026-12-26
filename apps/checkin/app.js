@@ -104,11 +104,12 @@
       name.setAttribute('aria-label',it.name+' history');name.setAttribute('aria-description','Long-press for this day’s scores');
       name.addEventListener('click',()=>openHistory(it.id));onLongPress(name,()=>openTimeline(it));
       const head=el('div',{className:'ongoing-head'},name);
-      // One chip: the start time, and a count once the day holds more than one score.
-      if(o.start||o.count>1){
-        const text=o.count>1?[o.start,o.count+' scores'].filter(Boolean).join(' · '):'from '+o.start;
+      // The time control, once the day holds a score: it opens the day's scores,
+      // where each time can be changed. More than one score shows their count.
+      if(o.count){
+        const text=o.count>1?[o.start,o.count+' scores'].filter(Boolean).join(' · '):o.start?o.start+' · Edit time':'Set time';
         const chip=el('button',{type:'button',className:'start-btn',textContent:text});
-        chip.setAttribute('aria-label',it.name+': '+text+'. Show this day’s scores');chip.addEventListener('click',()=>openTimeline(it));head.append(chip);
+        chip.setAttribute('aria-label',it.name+': '+text+'. Edit this day’s scores');chip.addEventListener('click',()=>openTimeline(it));head.append(chip);
       }
       if(o.value!=null){
         const remove=el('button',{type:'button',className:'remove-btn',textContent:'×'});remove.setAttribute('aria-label','Remove '+it.name+' from this day');

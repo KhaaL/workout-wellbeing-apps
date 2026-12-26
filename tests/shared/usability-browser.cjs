@@ -13,6 +13,7 @@ const {confirmAction}=require('./confirm-dialog.cjs');
    const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'}),page=await context.newPage(),errors=[];
    page.on('pageerror',error=>errors.push(error.message));await page.route('https://usability.test/**',route=>route.fulfill({contentType:'text/html',body:html}));await page.goto('https://usability.test/'+app);
    if(app==='bike-cardio'){
+    await page.locator('#rideSetup > summary').click();
     assert.equal(await page.locator('#sensors h2').textContent(),'Sensors');assert.equal(await page.locator('#sensorSetup h3').textContent(),'Heart-rate strap');assert.match(await page.locator('#powerSetup h3').textContent(),/Bike power & cadence/);
     // Without Bluetooth one notice explains both sensors and neither shows a dead Connect button.
     assert.match(await page.locator('#sensorNotice').textContent(),/Bluetooth/);assert.equal(await page.locator('#connectH10').isVisible(),false);assert.equal(await page.locator('#connectPower').isVisible(),false);
@@ -23,7 +24,7 @@ const {confirmAction}=require('./confirm-dialog.cjs');
     const saved=await page.evaluate(()=>window.testAPI.state.presets[0]);assert.equal(saved.config.mainMinutes,40);assert.equal(saved.config.bikeId,'bike-a');
     await page.reload();await page.locator('#saved-setups summary').click();await page.selectOption('#saved-setup-select','presets:'+saved.id);await setups.getByRole('button',{name:'Use',exact:true}).click();assert.equal(await page.inputValue('#mainMinutes'),'40');
     await page.fill('#saved-setup-name','Bike A');await setups.getByRole('button',{name:'Save as machine',exact:true}).click();assert.equal(await page.locator('#saved-setups summary').textContent(),'Saved setups · 2');
-    await page.fill('#bikeId','other');await setups.getByRole('button',{name:'Use',exact:true}).click();assert.equal(await page.inputValue('#bikeId'),'bike-a');
+    await page.locator('#rideSetup > summary').click();await page.fill('#bikeId','other');await setups.getByRole('button',{name:'Use',exact:true}).click();assert.equal(await page.inputValue('#bikeId'),'bike-a');
     await page.selectOption('#saved-setup-select','presets:'+saved.id);
     await confirmAction(page,()=>setups.getByRole('button',{name:'Delete selected',exact:true}).click(),false);assert.equal(await page.evaluate(()=>window.testAPI.state.presets.length),1);
     await page.click('#start');assert.equal(await page.locator('#hrBar').isVisible(),false,'no bar without a live reading');

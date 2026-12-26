@@ -17,10 +17,9 @@ const plan=fs.readFileSync(path.join(root,'examples','bike-plan-sprint.json'),'u
   const api=fn=>page.evaluate(fn);
   const noSideScroll=async where=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),where+' fits the screen width');
 
-  // The import button is at the top of the Workout screen; the card only points to it.
-  assert.equal(await page.locator('#addPlan').count(),0,'the card has no Add button of its own');
-  assert.match(await page.textContent('#plansCard'),/No planned sessions yet\. Import plan, at the top of this screen/);
-  assert.equal(await page.evaluate(()=>{const b=document.getElementById('importPlan').getBoundingClientRect(),h=document.querySelector('#setup h1').getBoundingClientRect();return b.top<h.bottom+40&&b.bottom<200;}),true,'in the header, not below the cards');
+  // Import plan sits in the Planned sessions card, after the ride type and its plan.
+  assert.equal(await page.locator('#plansCard #importPlan').count(),1,'the card holds the import button');
+  assert.match(await page.textContent('#plansCard'),/No planned sessions\./);
 
   // Invalid JSON names the problem; a valid plan previews as its phase table before saving.
   await page.click('#importPlan');const add=page.getByRole('dialog',{name:'Import planned sessions'});

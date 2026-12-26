@@ -78,7 +78,7 @@ const sample=name=>fs.readFileSync(path.join(root,'examples',name),'utf8');
 
   // The adaptive sample: a hard cap, a band shift after a failed step, HR and watts typed in, and the note hint.
   await navigate(page,'setup');
-  assert.equal(await page.isVisible('#importPlan'),true,'the import button sits at the top of the Workout screen');
+  assert.equal(await page.isVisible('#importPlan'),true,'the Planned sessions card keeps its import button');
   const adaptivePreview=await add(sample('bike-plan-talk-test-adaptive.json'));
   assert.match(adaptivePreview,/40 min minimum/);assert.match(adaptivePreview,/125–130 \(max 132\)/);
   assert.match(adaptivePreview,/A failed answer lowers the HR bands of later steps by 5 bpm\./);assert.match(adaptivePreview,/write in the conditions note: Sleep last night, hours and quality\./);

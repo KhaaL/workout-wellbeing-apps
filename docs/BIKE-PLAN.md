@@ -15,7 +15,7 @@ internally, so a plan runs through the same timer, HR gates, cues and history.
 
 ## Workflow
 
-1. **Workout → Import plan** (top of the screen). Paste JSON or load a `.json` file, then
+1. **Workout → Planned sessions → Import plan**. Paste JSON or load a `.json` file, then
    **Check plan**. The app shows each plan as a phase table with its minimum time.
    **Save** stores it; a plan with an existing `id` replaces the saved one.
    **Copy plan format** copies a short description of this format to paste into

@@ -18,7 +18,7 @@ const root=path.join(__dirname,'..','..');
   assert.equal(await page.locator('#machineNote').isVisible(),false,'no card without a machine');
 
   // Save a machine with a note.
-  await page.fill('#bikeId','Garage bike');await page.fill('#saved-setup-name','Garage bike');
+  await page.locator('#rideSetup > summary').click();await page.fill('#bikeId','Garage bike');await page.fill('#saved-setup-name','Garage bike');
   await page.fill('#saved-setup-note','Seat 7\nHandlebar 4, saddle forward 2');
   assert.equal(await page.locator('#saved-setups details label:has(#saved-setup-note) span.small').last().textContent(),'36 / 500');
   await button('Save as machine').click();
@@ -51,7 +51,7 @@ const root=path.join(__dirname,'..','..');
   // Editing the note updates the card and survives a reload; selecting a preset hides the field.
   await page.fill('#saved-setup-note','Seat 8');await confirmAction(page,()=>button('Update selected').click());
   assert.equal(await page.textContent('#machineNoteText'),'Seat 8');
-  await page.reload();await page.fill('#bikeId','Garage bike');assert.equal(await page.textContent('#machineNoteText'),'Seat 8','the note is kept across a reload');
+  await page.reload();await page.locator('#rideSetup > summary').click();await page.fill('#bikeId','Garage bike');assert.equal(await page.textContent('#machineNoteText'),'Seat 8','the note is kept across a reload');
   await page.locator('#saved-setups summary').click();await page.fill('#saved-setup-name','Steady');await button('Save as preset').click();
   assert.equal(await page.locator('#saved-setup-note').isVisible(),false,'a preset has no note field');
 

@@ -80,7 +80,7 @@ const csp=require('./site-headers.cjs').csp('bike-cardio');
       const length=await page.evaluate(mode=>WorkoutCore.build({mode}).length,mode);
       for(let i=0;i<length;i++){
         assert.equal(await page.locator('#skip').isEnabled(),true);
-        assert.equal(await page.locator('#hrState span').count(),3,'the run screen shows three target-state emojis');
+        assert.equal(await page.locator('#hrState span').count(),3,'the run screen shows three target-state icons');
         await page.click('#skip');await page.click('#confirmSkip');
       }
       if(mode==='zone2')assert.match(await page.locator('#toast').textContent(),/backup needs refreshing/);
@@ -117,7 +117,7 @@ const csp=require('./site-headers.cjs').csp('bike-cardio');
     await page.click('#summaryHistory');await confirmAction(page,()=>page.setInputFiles('#importHistory',{name:'older-rides.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({...backup,kind:'history'}))}));
     await page.waitForFunction(()=>JSON.parse(localStorage.getItem('bike-cardio.state.v1')).history.length===2);
     assert.equal((await saved()).history.find(r=>r.id==='legacy').config.targets.comparisonHR,115);assert.equal(await page.locator('#progressChart circle').count(),2);assert.equal(await page.locator('#progressChart line[stroke-width="2"]').count(),0);
-    await page.selectOption('#historyMode','sprint');assert.match(await page.locator('#historyCount').textContent(),/0 of 2/);await page.click('#resetHistoryFilters');assert.match(await page.locator('#historyCount').textContent(),/2 of 2/);
+    await page.locator('#historyFilters > summary').click();await page.selectOption('#historyMode','sprint');assert.match(await page.locator('#historyCount').textContent(),/0 of 2/);await page.click('#resetHistoryFilters');assert.match(await page.locator('#historyCount').textContent(),/2 of 2/);
     await page.fill('#historyFrom','2099-01-01');await page.locator('#historyFrom').press('Tab');assert.equal(await page.locator('.history-item').count(),0);await page.click('#resetHistoryFilters');
     await page.setViewportSize({width:320,height:720});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.screenshot({path:'/tmp/bike-cardio-shared-storage.png',fullPage:true});assert.deepEqual(errors,[]);
