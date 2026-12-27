@@ -21,10 +21,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const sheet = page.locator('#overview-dlg');
     await page.locator('#overview-toggle-btn').click();
 
-    /* 1. Every row shows its set count; the current row is plain text, the others open on tap with a chevron. */
+    /* 1. Every row shows its set count; each row, the current one included, opens on tap with a chevron. */
     const rows = await sheet.locator('.overview-row').evaluateAll(rs => rs.map(r => ({
       meta:(r.querySelector('.ov-meta') || {}).textContent, jump:!!r.querySelector('button.ov-open .ov-chev') })));
-    assert.deepEqual(rows, [{ meta:'0/3 sets', jump:false }, { meta:'0/3 sets', jump:true }, { meta:'0/3 sets', jump:true }]);
+    assert.deepEqual(rows, [{ meta:'0/3 sets', jump:true }, { meta:'0/3 sets', jump:true }, { meta:'0/3 sets', jump:true }]);
 
     /* 2. Add exercise follows the list; the bottom bar has More… and Finish. More… lists the rest, Discard last. */
     const actions = await sheet.locator('.ov-tools .ov-action').evaluateAll(bs => bs.map(b => b.childNodes[0].textContent));
@@ -78,8 +78,28 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.waitForFunction(() => !document.querySelector('#overview-dlg').open);
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 2);
 
+    /* 5. The row being worked on closes the sheet and returns to its exercise, from anywhere on the page. The whole row takes the tap, except the drag handle. */
+    await page.setViewportSize({ width:343, height:500 });
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const order = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises.map(ex => ex.exerciseId + ex.skipped));
+    const before = await order();
+    await page.locator('#overview-toggle-btn').click();
+    assert.equal(await sheet.locator('#ov-jump-2').getAttribute('aria-label'), 'Return to Face Pull');
+    const areas = await sheet.locator('.overview-row').evaluateAll(rs => rs.map(r => {
+      const b = r.getBoundingClientRect(), g = r.querySelector('.grip').getBoundingClientRect(), hit = (x, y) => document.elementFromPoint(x, y).closest('button');
+      const jump = r.querySelector('.ov-open'), grip = r.querySelector('.grip'), mid = b.top + b.height / 2;
+      return [hit(b.right - 3, mid) === jump, hit(b.right - 60, b.top + 3) === jump, hit(b.right - 60, b.bottom - 4) === jump, hit(g.left + 2, mid) === grip, hit(g.right - 2, mid) === grip];
+    }));
+    assert.deepEqual(areas, areas.map(() => [true, true, true, true, true]), 'the row jumps up to its edges and the handle still drags');
+    const now = await sheet.locator('.is-current-row').boundingBox();
+    await page.mouse.click(now.x + now.width - 4, now.y + now.height / 2);
+    await page.waitForFunction(() => !document.querySelector('#overview-dlg').open);
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 2, 'the same exercise');
+    assert.deepEqual(await order(), before, 'nothing moved');
+    await page.waitForFunction(() => { const r = document.querySelector('#main .set-row').getBoundingClientRect(), s = document.querySelector('.session-strip').getBoundingClientRect(); return r.top >= s.bottom && r.top < innerHeight; });
+
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('overview: 15 checks passed');
+    console.log('overview: 21 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

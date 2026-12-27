@@ -589,7 +589,7 @@ button.ab-slot{ cursor:pointer; }
    row — marked, not separated, since a row that looked different would also
    look like it could not be dragged. */
 .overview-row.is-current-row{ background:var(--accent-soft); }
-.overview-row.is-current-row .item-name{ font-weight:650; }
+.overview-row.is-current-row .ov-open{ font-weight:650; }
 /* .item-name and .item-actions carry bottom padding for the routine editor's
    baseline-aligned grid; here it is 13px of nothing, once per row. */
 .overview-row .item-name{ padding-bottom:0; }
@@ -604,6 +604,9 @@ button.ab-slot{ cursor:pointer; }
 .overview-row .ov-open{ font:inherit; font-weight:600; font-size:var(--fs-sm); color:inherit; text-align:left; background:none; border:0;
   margin:calc(-1 * var(--sp-2)) 0; padding:var(--sp-2) var(--sp-1) var(--sp-2) 0; min-height:44px; cursor:pointer; border-radius:var(--radius); }
 .overview-row .ov-open:hover .ov-chev{ color:var(--text); }
+/* the row's padding answers the tap too, up to the drag handle */
+.overview-row{ position:relative; }
+.overview-row .ov-open::after{ content:''; position:absolute; inset:0 0 0 calc(44px + var(--sp-3)); }
 .overview-row .ov-chev{ grid-column:2; grid-row:1 / span 2; color:var(--muted); display:flex; }
 .overview-row .ov-title{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .overview-row .ov-meta{ min-width:0; white-space:normal; color:var(--muted); font-size:var(--fs-xs); font-weight:400; font-variant-numeric:tabular-nums; }
@@ -5846,16 +5849,15 @@ function overviewSheetHTML(w){
         'aria-label="Reorder ' + esc(ex.name) + '. Drag it, or use the up and down arrow keys." ' +
         'title="Drag to reorder">' + IC.grip + '</button>' +
       /* The name and its state are the jump: tapping the row opens that
-         exercise, and the chevron says so. The row being worked on has
-         nowhere to jump to, so it is plain text. */
-      (isNow ? '<span class="item-name">'
-        : '<button type="button" class="item-name ov-open" id="ov-jump-' + i + '" data-action="overview-jump" data-idx="' + i + '" ' +
-          'aria-label="' + (settled ? 'Reopen ' : 'Start ') + esc(ex.name) + ' now">') +
+         exercise, and the chevron says so. The row being worked on closes
+         the sheet and returns to it. */
+      '<button type="button" class="item-name ov-open" id="ov-jump-' + i + '" data-action="overview-jump" data-idx="' + i + '" ' +
+          'aria-label="' + (isNow ? 'Return to ' + esc(ex.name) : (settled ? 'Reopen ' : 'Start ') + esc(ex.name) + ' now') + '">' +
         '<span class="ov-title">' + (chip ? chip + ' ' : '') + (marker ? marker + ' ' : '') + esc(ex.name) +
           (joined && i < partnerIndex ? '<span class="sr-only">' + (pairKey === 'supersetOf' ? ' in a superset with ' : ' or ') +
             esc(w.exercises[partnerIndex].name) + '</span>' : '') + '</span>' +
         (meta ? '<span class="ov-meta">' + meta + '</span>' : '') +
-        (isNow ? '</span>' : '<span class="ov-chev" aria-hidden="true">' + IC.chev + '</span></button>') +
+        '<span class="ov-chev" aria-hidden="true">' + IC.chev + '</span></button>' +
     '</div>';
   });
 
