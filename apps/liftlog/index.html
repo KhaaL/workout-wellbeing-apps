@@ -741,6 +741,7 @@ button.ab-slot{ cursor:pointer; }
 .trend-tip.is-pinned .tt-hint{ display:none; }
 /* no pointer to hover with: the card opens pinned, so the hint would be wrong */
 @media (hover:none){ .trend-tip .tt-hint{ display:none; } }
+.range-tip{ display:none; }  /* shown with the phone rules below */
 .records{ margin-top:var(--sp-4); padding-top:var(--sp-3); border-top:1px solid var(--border); }
 .records-title{ font-size:var(--fs-sm); font-weight:650; margin:0; }
 .records-list{ list-style:none; margin:var(--sp-2) 0 0; padding:0; font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
@@ -1376,6 +1377,7 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
    several times per exercise. 16px is a threshold, not a type choice. */
 @media (pointer:coarse), (max-width:600px){
   .keyboard-only,.app-footer{ display:none !important; }
+  .range-tip{ display:block; }
   input[type="text"],input[type="number"],input[type="search"],input[type="datetime-local"],select,textarea{
     font-size:16px; min-height:44px;
   }
@@ -6331,7 +6333,7 @@ function openSetPlanEditor(idx, openerId){
   dlg.className = 'numeric-editor set-plan-editor'; dlg.setAttribute('aria-label', 'Sets for ' + name);
   dlg.innerHTML = '<h2>Sets for ' + esc(name) + '</h2>' +
     (unitLine ? '<p class="hint sp-unit">' + esc(unitLine) + '</p>' : '') +
-    '<p class="hint">One row per set, in order. Warm-ups count toward neither volume nor records.</p>' +
+    '<p class="hint">One row per set, in order. Warm-ups count toward neither volume nor records.</p>' + RANGE_TIP +
     '<div class="sp-rows"></div>' +
     '<button type="button" class="btn sp-add" value="add">' + IC.plus + '<span>Add set</span></button>' +
     '<p class="error-text" role="alert" hidden></p>' +
@@ -6353,7 +6355,7 @@ function openSetPlanEditor(idx, openerId){
             (rows.length < 2 ? ' disabled' : '') + '>' + IC.trash + '</button></div>' +
         '<div class="sp-fields">' +
           (loaded ? field(loadCap, 'weight', 'type="number" min="0" step="any" inputmode="decimal"', e.weight) : '') +
-          field(timed ? 'Sec' : 'Reps', 'reps', 'type="text" inputmode="text" autocomplete="off" spellcheck="false" title="' +
+          field(timed ? 'Sec' : 'Reps', 'reps', 'type="text" inputmode="' + (warm ? 'numeric"' : 'decimal" data-range') + ' autocomplete="off" spellcheck="false" title="' +
             (warm ? 'A count such as 8' : 'A count such as 8, or a range such as 8-12') + '"', count) +
           (warm ? '' : field('RIR', 'rir', 'type="number" min="0" max="10" step="1" inputmode="numeric"', e.targetRir)) +
         '</div></fieldset>';
@@ -6384,6 +6386,7 @@ function openSetPlanEditor(idx, openerId){
     return bad;
   };
   const focusRow = (k, sel) => { const el = box.querySelector('.sp-row[data-k="' + k + '"] ' + sel); if (el) el.focus(); };
+  box.addEventListener('input', e => rangeKeys(e.target));
   box.addEventListener('change', e => { if (e.target.dataset.sp === 'type'){ const k = e.target.closest('.sp-row').dataset.k; read(); paint(); focusRow(k, '[data-sp="type"]'); } });
   let saved = false;
   dlg.addEventListener('click', e => {
@@ -6422,6 +6425,15 @@ function openSetPlanEditor(idx, openerId){
   paint();
   document.body.append(dlg); dlg.showModal();
   focusRow(0, '[data-sp="type"]');
+}
+/* A rep range opens the number pad, and not every phone's pad has a dash.
+   Each has a decimal key, which reps never need, so that key types the dash. */
+const RANGE_TIP = '<p class="hint range-tip">For a range such as 8–12, type 8.12. The point becomes a dash.</p>';
+function rangeKeys(input){
+  if (!input.matches('[data-range]') || !/[.,]/.test(input.value)) return;
+  const at = input.selectionStart;
+  input.value = input.value.replace(/[.,]/g, '–');
+  if (at != null) input.setSelectionRange(at, at);
 }
 function htmlRoutineEditor(){
   const d = ui.routineDraft;
@@ -6483,7 +6495,7 @@ function htmlRoutineEditor(){
           '<span><strong>Set plan</strong> · ' + esc(setPlanSummary(it, e)) + '</span></button></span>' :
       numberField('Sets', 'sets', it.sets, 'max="12" step="1" inputmode="numeric"') +
       '<label class="field"><span class="cap">' + countLabel + '</span>' +
-        '<input type="text" inputmode="text" autocomplete="off" spellcheck="false" ' +
+        '<input type="text" inputmode="decimal" data-range autocomplete="off" spellcheck="false" ' +
         'pattern="\\s*\\d+\\s*((-|–|—|[Tt][Oo])\\s*\\d+\\s*)?" ' +
         'title="A count such as 8, or a range such as 8-12" ' +
         'aria-label="' + esc(name) + ' ' + (timed ? 'seconds' : 'reps') + ': a count, or a range such as 8-12" ' +
@@ -6522,6 +6534,7 @@ function htmlRoutineEditor(){
   /* Add exercise sits at the far end of the footer, away from Save; with an
      empty library it stays, disabled, and its title says why. */
   const hasLibrary = state.exercises.some(e => !e.archived);
+  if (d.items.some(it => !it.setPlan)) html += RANGE_TIP;
   html += '<div class="form-actions form-footer">' +
     '<button type="button" class="btn" data-action="routine-cancel">Cancel</button>' +
     saveIconBtn('Save ' + routineNoun(d), 'type="submit"') +
@@ -8407,6 +8420,7 @@ const binders = {
     if (t.dataset.field === 'repRange'){
       /* text that is not (yet) a range leaves the last good one in place;
          the field's pattern stops it being saved */
+      rangeKeys(t);
       const r = parseRepRange(t.value);
       if (r){ it.repsMin = r.min; it.repsMax = r.max; }
       return;
