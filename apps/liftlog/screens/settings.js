@@ -94,6 +94,14 @@ const LiftlogSettings = (() => {
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
+          '<h3>Value picker</h3><p class="desc">Buttons for load, reps and effort above the rest timer. The last pick logs the set. ' +
+            'When off, a field opens the number pad and you tap Done.</p>' +
+          '<div class="switch-row">' +
+            '<label for="sw-picker"><strong>Show the value picker</strong></label>' +
+            '<span class="switch"><input type="checkbox" id="sw-picker" data-change="setting" data-field="valuePicker"' + (s.valuePicker ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="setting-block">' +
           '<h3>Rest timer</h3>' +
           '<div class="form-row">' +
             '<label class="field rest-field"><span class="cap">Rest between sets (seconds)</span>' +

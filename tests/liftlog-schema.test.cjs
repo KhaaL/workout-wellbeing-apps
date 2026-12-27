@@ -49,6 +49,7 @@ test('each upgrade step converts what its version changed',()=>{
 test('values out of range are brought to a known value',()=>{
   const {settings}=prepare(file(19,{settings:{theme:'neon',unit:'stone',defaultRest:9999,loadStep:-3,effortMetric:'x',unilateralStart:'up',warmupSteps:[{percent:60,rest:60},{percent:40,rest:60}]}}));
   assert.deepEqual([settings.theme,settings.unit,settings.defaultRest,settings.loadStep,settings.effortMetric,settings.unilateralStart,settings.warmupSteps],['system','kg',600,2.5,'none','left',[{percent:60,rest:60}]]);
+  assert.deepEqual([undefined,true,false].map(valuePicker=>prepare(file(19,{settings:{valuePicker}})).settings.valuePicker),[true,true,false],'the value picker is on unless turned off');
   const done=prepare(file(19,{workouts:[session('w1',one({weight:-5,reps:7.6,rpe:14,rir:-2})),session('w2',[],{startedAt:at+1,finishedAt:at-1})]}));
   assert.deepEqual(done.workouts.map(w=>w.id),['w2','w1'],'newest first');assert.equal(done.workouts[0].finishedAt,at+1,'never finished before it started');
   const set=done.workouts[1].exercises[0].sets[0];assert.deepEqual([set.weight,set.reps,set.rpe,set.rir],[null,8,10,0]);

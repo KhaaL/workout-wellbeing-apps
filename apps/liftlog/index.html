@@ -412,14 +412,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-row.is-warmup .set-done-btn{ border-color:var(--warning); color:var(--warning); }
 /* One side at a time: the box carries the side the next tap logs. */
 .set-done-btn.is-half{ border-color:var(--accent); color:var(--accent); }
-/* The value picker under a set: a caption, a strip of values and "…" for
-   typing. Counts and loads scroll sideways and snap to a value; effort (RIR,
-   RPE) has few values and shares the width. It is a tray that hangs from the field it fills: an accent border, and a
-   pointer drawn by that field's label (.is-picking) across the tray's top
-   edge, so the values read as that field's and no other button's. */
+/* The value picker at the top of the action bar: a caption, a strip of values
+   and "…" for typing. Counts and loads scroll sideways and snap to a value;
+   effort (RIR, RPE) has few values and shares the width. The field it fills
+   (.is-picking) has the same accent border, and the caption names it. */
 .value-picker{ display:grid; grid-template-columns:auto minmax(0, 1fr) auto; gap:4px; align-items:center;
-  margin:4px 0 var(--sp-2); padding:6px; border:2px solid var(--accent); border-radius:var(--radius); background:var(--surface); }
-.set-row.is-current + .value-picker{ margin-left:calc(-1 * var(--sp-1)); margin-right:calc(-1 * var(--sp-1)); }
+  max-width:600px; margin:var(--sp-2) auto; padding:6px; border:2px solid var(--accent); border-radius:var(--radius); background:var(--surface); }
 .vp-strip{ display:flex; gap:4px; min-width:0; overflow-x:auto; overscroll-behavior-x:contain; scroll-snap-type:x mandatory; scrollbar-width:none; }
 .vp-strip::-webkit-scrollbar{ display:none; }
 .vp-strip .vp-btn{ flex:0 0 44px; scroll-snap-align:center; }
@@ -429,10 +427,7 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 /* At 320 px the effort values still get 24 px each; counts and loads keep 44 px and scroll. */
 @media (max-width:359px){ .value-picker{ padding:5px 3px; gap:3px; } .vp-strip{ gap:3px; } .vp-cap{ padding:0 2px 0 1px; }
   .value-picker > .vp-type{ width:40px; } }
-.set-row .field.is-picking{ position:relative; }
 .set-row .field.is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
-.set-row .field.is-picking::after{ content:''; position:absolute; left:50%; top:calc(100% + var(--row-pad) + 4px + 1px - 5px); width:10px; height:10px; z-index:1;
-  transform:translateX(-50%) rotate(45deg); background:var(--surface); border-left:2px solid var(--accent); border-top:2px solid var(--accent); pointer-events:none; }
 .vp-cap{ font-size:11px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; color:var(--accent); padding:0 4px 0 2px; }
 .vp-btn{ min-height:40px; min-width:0; padding-inline:0; justify-content:center; font-variant-numeric:tabular-nums; border-color:transparent; background:var(--accent-soft); }
 .vp-btn.vp-type{ background:var(--surface); border-color:var(--border); }
@@ -1439,6 +1434,13 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   .actionbar .ab-rows{max-width:600px;margin:auto}
   .actionbar .ab-row{gap:8px}
 }
+/* A phone on its side is too low for the picker above the timer: side by side. */
+@media(max-height:550px) and (min-width:560px){
+  .actionbar:has(.value-picker){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);column-gap:var(--sp-3);align-items:center}
+  .actionbar:has(.value-picker) .ab-drain{grid-column:1/-1;order:-1}
+  .actionbar .value-picker{width:100%;margin:0}
+  .actionbar:has(.value-picker) .ab-rows{width:100%}
+}
 @media(max-width:400px){
   .sets{--mark-w:10px;--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 44px 48px 48px;gap:4px}
   .sets.no-rpe{--sets-cols:var(--mark-w) minmax(0,1.2fr) minmax(0,1fr) 48px 48px}
@@ -1924,7 +1926,7 @@ const NAV_KEYS = { t:'today', h:'history', e:'exercises' };
 
 /* What a toggled switch is called in its confirmation toast. Every boolean
    setting with a switch needs an entry, or the toast names the wrong one. */
-const SETTING_LABEL = { autoRest:'Auto-rest', sound:'Timer sound', vibrate:'Timer vibration' };
+const SETTING_LABEL = { autoRest:'Auto-rest', sound:'Timer sound', vibrate:'Timer vibration', valuePicker:'Value picker' };
 
 /* The keys the help dialog lists. */
 const SHORTCUTS = [
@@ -5265,7 +5267,7 @@ function htmlActiveWorkout(w){
   html += htmlSessionNote(w);
   html += '</section>';
 
-  html += htmlActionBar();
+  html += htmlActionBar(ex);
   /* The screen ends at the action bar. Everything about the session as a whole
      is in the sheet, which is a dialog outside #main — see syncOverviewSheet(). */
   return html;
@@ -5466,14 +5468,15 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
   return html;
 }
 /* ---------- value picker ----------
-   Load, count and effort are picked from a row of buttons under the set, so
-   a set is logged without the phone keyboard: "10, 2" is 2 taps. The row
-   opens under the first open set at its count, because the load is usually
+   Load, count and effort are picked from a row of buttons above the rest
+   timer, so a set is logged without the phone keyboard: "10, 2" is 2 taps.
+   The row starts on the first open set's count, because the load is usually
    filled already. Picking a load moves on to the count, a count to effort
    (when tracked), and effort logs the set, with Undo in the toast. Without
    effort tracking the count logs it. Tapping a field opens it for that
    field. "…" types instead. Effort is only ever picked or typed: no default,
-   plan or earlier set fills it. */
+   plan or earlier set fills it. Settings can turn the picker off: the fields
+   then open the number pad, and Done logs the set. */
 /* How far the strip reaches: counts from 1 to 50 (seconds 5 to 600), loads
    from 0 to 25 steps above the current load. */
 const PICK_REPS_MAX = 50, PICK_SECONDS_MAX = 600, PICK_LOAD_STEPS = 25;
@@ -5486,6 +5489,7 @@ const shownLoad = (ex, s) => toNum(ex.unit === 'bw' ? s.addedWeight : perImpleme
 /* Which set and field the picker shows: the one chosen by hand while that
    set is still open, else the first open set's count. */
 function activePicker(ex){
+  if (!state.settings.valuePicker) return { setId:null, field:null };
   const vp = ui.valuePicker, open = ex.sets.find(x => !x.completed);
   if (vp && ex.sets.some(x => x.id === vp.setId && !x.completed)) return vp;
   return open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
@@ -5533,7 +5537,9 @@ function centrePickerStrips(){
     if (b) strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;
   });
 }
-function valuePickerHTML(ex, s, n, field, metric){
+function valuePickerHTML(ex){
+  const { setId, field } = activePicker(ex); if (!field) return '';
+  const i = ex.sets.findIndex(x => x.id === setId), s = ex.sets[i], n = i + 1, metric = setMetric(ex);
   const effort = isEffortField(field), load = isLoadField(field);
   const cap = effort ? metric.label : load ? (field === 'addedWeight' ? '+' : '') + unitLabel() : field === 'durationSeconds' ? 'sec' : 'reps';
   const t = setTarget(ex, s), lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
@@ -5573,7 +5579,7 @@ function loggedSetText(ex, s){
    The set's last field logs it: effort, or the count when effort is not
    tracked. Two cases wait for the done box: a two-sided exercise whose
    first side is not logged, and an effort picked before any count, which
-   moves the picker to the count. */
+   moves the picker to the count. Returns true when the pick logged the set. */
 function pickValue(setId, field, value){
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
@@ -5590,7 +5596,7 @@ function pickValue(setId, field, value){
   if (lastField && counted && (!isUnilateral(ex) || s.firstSideAt)){
     ui.valuePicker = null;
     logPickedSet(setId, field);
-    return;
+    return true;
   }
   const next = isLoadField(field) ? countField(ex) : field === countField(ex) && metric ? metric.field
     : isEffortField(field) && !counted ? countField(ex) : null;
@@ -5721,7 +5727,7 @@ function htmlCurrentExercise(w, ex){
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
         (setRoleMarkHTML(s) + side || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
-      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:true, picking:s.id === picker.setId ? picker.field : null });
+      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:s.id === picker.setId ? picker.field : null });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
@@ -5730,7 +5736,6 @@ function htmlCurrentExercise(w, ex){
     setsHTML += '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + esc(s.id) + '" ' +
       'aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button>';
     setsHTML += '</div>';
-    if (s.id === picker.setId && picker.field) setsHTML += valuePickerHTML(ex, s, n, picker.field, metric);
   });
 
   return '<div class="pad ex-body" id="ex-panel-top" tabindex="-1">' +
@@ -5937,11 +5942,13 @@ function overviewSubtitle(w){
    why the timer ids live here: drawTimer() looks each one up singly, so
    exactly one copy may be in the document.
 
-   It carries the timer and nothing else that has a fixed home elsewhere. A set
-   is logged from its own row's done column (`toggleSet()`); moving through the
-   session is the strip's pager. */
-function htmlActionBar(){
+   Above the timer it carries the value picker, which between two set rows
+   pushed the remaining sets apart. A set is also logged from its own row's
+   done column (`toggleSet()`); moving through the session is the strip's
+   pager. */
+function htmlActionBar(ex){
   return '<div class="actionbar" id="timer-panel" aria-label="Rest timer">' +
+    (ex ? valuePickerHTML(ex) : '') +
     '<div class="ab-drain" aria-hidden="true"><i id="timer-fill"></i></div>' +
     '<div class="ab-rows">' +
       '<div id="timer-slots" class="ab-slots" hidden></div>' +
@@ -7757,7 +7764,10 @@ const actions = {
 
   'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
   'pick-open'(d){ openPicker(d.id, d.fieldPick); },
-  'pick-value'(d){ pickValue(d.id, d.field, Number(d.value)); },
+  'pick-value'(d, el, e){
+    if (repeatedLogPick(e)) return;
+    if (pickValue(d.id, d.field, Number(d.value))) lastLogPick = e.detail ? { at:e.timeStamp, x:e.clientX, y:e.clientY } : null;
+  },
   'pick-type'(d){ typePickerValue(d.id, d.field); },
   'toggle-warmup'(d, el){ toggleWarmup(d.id, el && el.id); },
   'add-set'(){ addSet(); },
@@ -8383,6 +8393,14 @@ function repeatedSetTap(e){
   lastSetTap = { at:now, x:e.clientX, y:e.clientY };
   return !!prev && now - prev.at < setTapGap &&
     Math.abs(e.clientX - prev.x) <= SET_TAP_SLOP && Math.abs(e.clientY - prev.y) <= SET_TAP_SLOP;
+}
+/* The picker stays in place when a pick logs the set, so the second tap of a
+   double tap would fill the next set. Picks within one set are never held
+   back: reps then RIR can be two quick taps at one point. */
+let lastLogPick = null;
+function repeatedLogPick(e){
+  return !!(lastLogPick && e.detail) && e.timeStamp - lastLogPick.at < setTapGap &&
+    Math.abs(e.clientX - lastLogPick.x) <= SET_TAP_SLOP && Math.abs(e.clientY - lastLogPick.y) <= SET_TAP_SLOP;
 }
 document.addEventListener('click', e => {
   if (gSwallow){ gSwallow = false; return; }

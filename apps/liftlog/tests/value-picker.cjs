@@ -16,7 +16,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, get timer(){return timer}, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, render, startRoutine, set setTapGap(v){ setTapGap = v; }, flushSave, get timer(){return timer}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const begin = (items, effort = 'rir', autoRest = false) => page.evaluate(({ lib, items, effort, autoRest }) => {
@@ -29,7 +29,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const picker = () => page.evaluate(() => {
       const el = document.querySelector('#main .value-picker');
       if (!el) return null;
-      const row = el.previousElementSibling, set = [...document.querySelectorAll('#main .set-row')].indexOf(row) + 1;
+      const row = document.querySelector('#main .field.is-picking').closest('.set-row'), set = [...document.querySelectorAll('#main .set-row')].indexOf(row) + 1;
       return { set, label:el.getAttribute('aria-label'), cap:el.querySelector('.vp-cap').textContent,
         values:[...el.querySelectorAll('[data-action="pick-value"]')].map(b => b.textContent),
         target:[...el.querySelectorAll('.is-target')].map(b => b.textContent),
@@ -47,7 +47,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const openLoad = (i = 0) => page.locator('#main .set-row:not(.is-done) input[id^="sw-"]').nth(i).click();
     const pick = (label) => page.getByRole('button', { name:label, exact:true }).click();
 
-    /* 1. The picker sits under the first open set at its count: 1 to 50 reps, opened on the middle of the target range 8 to 10. */
+    /* 1. The picker starts on the first open set's count: 1 to 50 reps, opened on the middle of the target range 8 to 10. */
     await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }]);
     let p = await picker();
     assert.deepEqual(p, { set:1, label:'Set 1 reps', cap:'reps', values:seq(1, 50, 1), target:['8', '9', '10'], pressed:[] });
@@ -62,9 +62,9 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
       const q = strip.querySelector('[aria-pressed="true"]').getBoundingClientRect(); return q.left >= r.left - 0.5 && q.right <= r.right + 0.5; }), true,
       'the strip reopens with the set\u2019s own value in view, at the end of the strip');
     assert.equal(await page.locator('#main .value-picker').count(), 1, 'one picker at a time');
-    /* The tray hangs from the field it fills: only that field's label carries the pointer, and the caption names it. */
+    /* Only the field the picker fills is marked, and the caption names it. */
     const tethered = () => page.evaluate(() => [...document.querySelectorAll('#main .field.is-picking input')].map(i => i.id.slice(0, 3)));
-    assert.deepEqual(await tethered(), ['sr-'], 'the pointer sits under the reps field');
+    assert.deepEqual(await tethered(), ['sr-'], 'the reps field is marked');
     assert.equal(await page.locator('#main .value-picker .vp-cap').evaluate(c => getComputedStyle(c).textTransform), 'uppercase', 'the caption reads REPS');
     assert.equal(await page.locator('#sr-' + (await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].id))).getAttribute('inputmode'), 'none', 'the count field keeps the keyboard closed');
 
@@ -73,7 +73,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.equal((await sets())[0].reps, 10);
     p = await picker();
     assert.deepEqual([p.set, p.cap, p.values], [1, 'RIR', ['0', '1', '2', '3', '4', '5']], 'effort follows the count');
-    assert.deepEqual(await tethered(), ['se-'], 'the pointer moves to the RIR field');
+    assert.deepEqual(await tethered(), ['se-'], 'the mark moves to the RIR field');
     assert.equal(await page.evaluate(() => document.activeElement.className.includes('set-done-btn')), true, 'Done has the focus');
     const toastText = () => page.locator('#toast-region .toast').last().textContent();
     const undo = () => page.locator('#toast-region button', { hasText:'Undo' }).click();
@@ -247,6 +247,57 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.deepEqual((await sets())[0], { done:true, reps:8, sec:null, rir:1 }, 'with the first side in, RIR logs the set');
     assert.deepEqual(errors, []);
 
-    console.log('value picker: 15 checks passed');
+    /* 12. The picker sits above the rest timer, and beside it on a phone on its side: the set rows touch, the bar stays on screen and the page still scrolls clear of it. */
+    for (const [width, height] of [[343, 667], [390, 844], [667, 375], [1100, 800]]){
+      await page.setViewportSize({ width, height });
+      await begin([{ id:'i0', exerciseId:'squat', sets:5, repsMin:8, repsMax:10, weight:80 }]);
+      await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--action-h')) - document.querySelector('#timer-panel').getBoundingClientRect().height) <= 1);
+      const at = await page.evaluate(() => {
+        const box = q => document.querySelector(q).getBoundingClientRect(), rows = [...document.querySelectorAll('#main .set-row')].map(r => r.getBoundingClientRect());
+        const pick = box('#timer-panel .value-picker'), bar = box('#timer-panel');
+        const out = { gap:Math.max(...rows.slice(1).map((r, i) => r.top - rows[i].bottom)), above:innerHeight < 550 ? pick.right <= box('.ab-rows').left && bar.height < innerHeight * 0.4 : pick.bottom <= box('#timer-time').top, low:bar.bottom <= innerHeight + 1, wide:document.documentElement.scrollWidth <= innerWidth };
+        window.scrollTo(0, document.body.scrollHeight);
+        out.clear = document.querySelector('.sets-foot').getBoundingClientRect().bottom <= document.querySelector('#timer-panel').getBoundingClientRect().top;
+        window.scrollTo(0, 0);
+        return out;
+      });
+      assert.ok(at.gap <= 1, 'the picker does not part the set rows at ' + width + ' px: ' + at.gap);
+      assert.deepEqual([at.above, at.low, at.wide, at.clear], [true, true, true, true], 'the picker has its place by the timer at ' + width + ' px');
+    }
+    await page.setViewportSize({ width:390, height:844 });
+
+    /* 13. The picker stays put when it logs a set, so a double tap on the last value does not fill the next set. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }], 'none');
+    await page.evaluate(() => { window.testAPI.setTapGap = 500; });
+    const nine = await page.getByRole('button', { name:'9 reps', exact:true }).boundingBox();
+    const tap = () => page.mouse.click(nine.x + nine.width / 2, nine.y + nine.height / 2);
+    await tap(); await tap();
+    assert.deepEqual((await sets()).map(s => [s.done, s.reps]), [[true, 9], [false, null]], 'a double tap logs one set');
+    await page.waitForTimeout(550); await tap();
+    assert.deepEqual((await sets()).map(s => s.done), [true, true], 'a later tap logs the next set');
+    await page.evaluate(() => { window.testAPI.setTapGap = 0; });
+
+    /* 14. Settings turns the picker off: the fields open the number pad, and Done logs the set. The choice is saved. */
+    await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }]);
+    await page.evaluate(() => window.testAPI.navigate('settings'));
+    assert.equal(await page.locator('#sw-picker').isChecked(), true, 'on by default');
+    await page.locator('label[for="sw-picker"]').click();
+    assert.equal(await page.locator('#toast-region .toast').last().textContent(), 'Value picker off');
+    await page.evaluate(() => { window.testAPI.flushSave(); });
+    await page.reload();
+    await page.evaluate(() => window.testAPI.navigate('today'));
+    assert.equal(await page.locator('#main .value-picker, #main .is-picking').count(), 0, 'no picker and no marked field');
+    assert.deepEqual(await page.locator('#main .set-row').first().locator('input').evaluateAll(all => all.map(i => i.inputMode)), ['decimal', 'numeric', 'decimal']);
+    await page.locator('#main input[id^="sr-"]').first().click(); await page.keyboard.type('9');
+    await page.locator('#main input[id^="se-"]').first().click(); await page.keyboard.type('2');
+    assert.deepEqual((await sets())[0], { done:false, reps:9, sec:null, rir:2 }, 'typing fills the set');
+    await page.locator('#main .set-done-btn').first().click();
+    assert.deepEqual((await sets())[0], { done:true, reps:9, sec:null, rir:2 }, 'Done logs it');
+    await page.evaluate(() => window.testAPI.navigate('settings'));
+    await page.locator('label[for="sw-picker"]').click();
+    await page.evaluate(() => window.testAPI.navigate('today'));
+    assert.equal((await picker()).set, 2, 'and on again');
+    assert.deepEqual(errors, []);
+    console.log('value picker: 14 parts passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

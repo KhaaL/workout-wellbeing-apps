@@ -224,7 +224,7 @@ function normalizeWarmupSteps(steps){
   return (out.length ? out : WARMUP_STEPS_DEFAULT).slice(0, WARMUP_MAX_STEPS).map(step => ({ ...step }));
 }
 function defaultSettings(){
-  return { theme:'system', unit:'kg', defaultRest:90, autoRest:true, sound:true, vibrate:true, effortMetric:'none', unilateralStart:'left',
+  return { theme:'system', unit:'kg', defaultRest:90, autoRest:true, sound:true, vibrate:true, effortMetric:'none', valuePicker:true, unilateralStart:'left',
            warmupSteps:normalizeWarmupSteps(WARMUP_STEPS_DEFAULT),
            loadStep:LOAD_STEP_DEFAULT.kg, lastFileBackupAt:null, lastModifiedAt:null, seededAt:null, historyLinksDismissedKey:'' };
 }
@@ -277,7 +277,7 @@ function validateBackup(s){
     object(s.settings, 'settings');
     fields(s.settings, 'settings', ['theme', 'unit', 'effortMetric', 'historyLinksDismissedKey', 'unilateralStart'], text);
     fields(s.settings, 'settings', ['defaultRest', 'loadStep', 'lastFileBackupAt', 'lastModifiedAt', 'seededAt'], number);
-    fields(s.settings, 'settings', ['autoRest', 'sound', 'vibrate'], bool);
+    fields(s.settings, 'settings', ['autoRest', 'sound', 'vibrate', 'valuePicker'], bool);
     if (s.settings.warmupSteps != null){
       array(s.settings.warmupSteps, 'settings.warmupSteps');
       s.settings.warmupSteps.forEach((step, i) => {
@@ -599,6 +599,7 @@ function normalizeState(s){
   set.autoRest = !!set.autoRest;
   set.sound = !!set.sound;
   set.vibrate = !!set.vibrate;
+  set.valuePicker = set.valuePicker !== false;   /* on for data saved before the setting existed */
   set.effortMetric = EFFORT_METRICS.includes(set.effortMetric) ? set.effortMetric : d.effortMetric;
   set.unilateralStart = SIDES.includes(set.unilateralStart) ? set.unilateralStart : d.unilateralStart;
   set.warmupSteps = normalizeWarmupSteps(set.warmupSteps);
