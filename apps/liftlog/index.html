@@ -4953,7 +4953,12 @@ function wireSheet(dlg, isOpen, onClose){
     document.documentElement.classList.toggle('sheet-open', !!$('dialog.dlg-sheet[open]'));
     if (isOpen()) onClose();
   });
-  dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+  /* Only a press that starts on the scrim closes the sheet. One that starts on
+     a button or in a field and ends elsewhere also reports the dialog as the
+     click's target, and closing then would throw away an editor's draft. */
+  let onScrim = false;
+  dlg.addEventListener('mousedown', e => { onScrim = e.target === dlg; });
+  dlg.addEventListener('click', e => { if (e.target === dlg && onScrim) dlg.close(); });
 }
 function wireSheets(){
   const overview = $('#overview-dlg'), detail = $('#detail-dlg');

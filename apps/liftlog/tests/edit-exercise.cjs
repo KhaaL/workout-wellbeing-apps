@@ -95,8 +95,30 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.getByRole('button', { name:'Edit exercise…' }).count(), 0);
     await page.keyboard.press('Escape');
 
+    /* 8. On a phone, Save saves while the on-screen keyboard is open, and a press that slides off a field does not close the sheet. */
+    const context = await browser.newContext({ viewport:{ width:343, height:667 }, isMobile:true, hasTouch:true });
+    const phone = await context.newPage();
+    phone.on('pageerror', e => errors.push(e.message));
+    await phone.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await phone.goto('https://liftlog.test/');
+    const id = await phone.evaluate(() => { const t = window.testAPI, r = t.state.routines[0]; t.startRoutine(r.id); t.navigate('today'); return t.state.activeWorkout.exercises[0].exerciseId; });
+    await phone.locator('#main [data-action="exercise-menu"]').tap();
+    await phone.getByRole('button', { name:'Edit exercise…' }).tap();
+    const notes = phone.locator('#detail-dlg [data-field="notes"]');
+    await notes.tap(); await notes.fill('TEST1');
+    await phone.evaluate(() => { Object.defineProperty(visualViewport, 'height', { configurable:true, get:() => innerHeight - 280 }); visualViewport.dispatchEvent(new Event('resize')); });
+    assert.equal(await phone.evaluate(() => document.documentElement.classList.contains('keyboard-open')), true);
+    await phone.evaluate(() => { const dlg = document.querySelector('#detail-dlg');
+      dlg.querySelector('[data-field="notes"]').dispatchEvent(new MouseEvent('mousedown', { bubbles:true }));
+      dlg.dispatchEvent(new MouseEvent('click', { bubbles:true })); });
+    assert.equal(await phone.evaluate(() => document.querySelector('#detail-dlg').open), true, 'the draft is kept');
+    await phone.locator('#detail-actions').getByRole('button', { name:'Save', exact:true }).tap();
+    await phone.waitForFunction(() => !document.querySelector('#detail-dlg').open);
+    assert.deepEqual(await phone.evaluate(id => [window.testAPI.exerciseById(id).notes, document.querySelector('#main .ex-notes').textContent], id), ['TEST1', '“TEST1”']);
+    await context.close();
+
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('edit-exercise: 11 checks passed');
+    console.log('edit-exercise: 13 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

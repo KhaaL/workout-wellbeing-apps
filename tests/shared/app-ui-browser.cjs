@@ -48,6 +48,7 @@ const root=path.resolve(__dirname,'../..');
         await page.waitForFunction(()=>document.documentElement.classList.contains('keyboard-open'));
         assert.equal(await page.locator('#start').isVisible(),false,'software-keyboard layout gives numeric entry space');
         await page.locator('#setup h1').click();await page.setViewportSize({width:390,height:844});
+        await page.waitForFunction(()=>!document.documentElement.classList.contains('keyboard-open'),null,{timeout:2000}); // the layout returns once the tap is over
         assert.equal(await page.locator('#start').isVisible(),true,'workout actions return after editing');
         await page.locator('#rideAdjustments > summary').click();await page.fill('#mainMinutes','35');await page.locator('#mainMinutes').press('Tab');
         const defaults=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('bike-cardio.state.v1')).settings);

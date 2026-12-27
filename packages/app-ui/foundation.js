@@ -67,7 +67,15 @@ const WorkoutUI = (() => {
       const touch=window.matchMedia('(pointer:coarse)').matches;
       root.classList.toggle('keyboard-open',!!input&&touch&&(!vv||vv.scale===1)&&(Math.max(fullHeight,innerHeight)-height>150));
     };
-    vv?.addEventListener('resize',keyboard);window.addEventListener('resize',keyboard);document.addEventListener('focusin',keyboard);document.addEventListener('focusout',()=>{root.classList.remove('keyboard-open');});
+    vv?.addEventListener('resize',keyboard);window.addEventListener('resize',keyboard);
+    /* A tap on a button takes the focus from the field between mousedown and
+       mouseup. Changing the layout right then moved a dialog's buttons away
+       from the finger: the click landed on the dialog, which closed it, and
+       Save never ran. So leaving a field changes the layout only once the tap
+       is over; the keyboard's own resize usually does it first. */
+    const inField=()=>!!document.activeElement?.matches('input,textarea,select');
+    document.addEventListener('focusin',()=>{if(inField())keyboard();});
+    document.addEventListener('focusout',()=>setTimeout(()=>{if(!inField())root.classList.remove('keyboard-open');},100));
     return {update,measure};
   }
   let numericId=0;
