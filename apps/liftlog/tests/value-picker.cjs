@@ -298,6 +298,27 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     await page.evaluate(() => window.testAPI.navigate('today'));
     assert.equal((await picker()).set, 2, 'and on again');
     assert.deepEqual(errors, []);
-    console.log('value picker: 14 parts passed');
+    /* 15. A set logged with the phone keyboard open redraws the picker while it is hidden. It still opens on the target. */
+    const phone = await (await browser.newContext({ viewport:{ width:360, height:700 }, isMobile:true, hasTouch:true })).newPage();
+    phone.on('pageerror', e => errors.push(e.message));
+    await phone.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await phone.goto('https://liftlog.test/');
+    await phone.evaluate(lib => {
+      const t = window.testAPI; t.state.exercises = lib; t.state.workouts = []; t.state.settings.effortMetric = 'none';
+      t.state.routines = [{ id:'r', name:'Legs', items:[{ id:'i0', exerciseId:'squat', sets:3, repsMin:8, repsMax:12, weight:80 }] }];
+      t.startRoutine('r'); t.navigate('today');
+    }, lib);
+    const inView = () => phone.evaluate(() => { const s = document.querySelector('#main .vp-strip'), r = s.getBoundingClientRect();
+      const b = s.querySelector('[data-centre]').getBoundingClientRect(); return r.width > 0 && Math.abs((b.left + b.right) / 2 - (r.left + r.right) / 2) < 2; });
+    assert.equal(await inView(), true);
+    const keyboard = open => phone.evaluate(open => { Object.defineProperty(visualViewport, 'height', { configurable:true, get:() => innerHeight - (open ? 280 : 0) }); visualViewport.dispatchEvent(new Event('resize')); }, open);
+    await phone.locator('#main .vp-type').tap(); await phone.keyboard.type('9'); await keyboard(true);
+    assert.equal(await phone.locator('#timer-panel').isVisible(), false, 'the keyboard hides the bar');
+    await phone.locator('#main .set-done-btn').first().tap();
+    await keyboard(false);
+    await phone.locator('#timer-panel').waitFor(); await phone.waitForTimeout(100);
+    assert.equal(await inView(), true, 'the next set opens on its target of 8 to 12');
+    assert.deepEqual(errors, []);
+    console.log('value picker: 15 parts passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

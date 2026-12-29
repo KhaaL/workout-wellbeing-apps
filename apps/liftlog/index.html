@@ -5542,12 +5542,21 @@ function pickerCentre(ex, s, field, values, now){
   }
   return isLoadField(field) ? 0 : field === 'durationSeconds' ? 30 : 8;
 }
-/* Scrolls each picker strip so its centre value sits in the middle. */
+/* Scrolls the picker strip so its centre value sits in the middle. A strip
+   drawn while the phone keyboard is open is hidden with the action bar and has
+   no width to scroll in, so it opened on 1; it is centred when it appears. */
+let stripShown = null;
 function centrePickerStrips(){
-  document.querySelectorAll('#main .vp-strip:not(.is-fixed)').forEach(strip => {
-    const b = strip.querySelector('[data-centre]');
-    if (b) strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;
+  if (stripShown){ stripShown.disconnect(); stripShown = null; }
+  const strip = document.querySelector('#main .vp-strip:not(.is-fixed)'), b = strip && strip.querySelector('[data-centre]');
+  if (!b) return;
+  const centre = () => { strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2; };
+  if (strip.clientWidth){ centre(); return; }
+  stripShown = new ResizeObserver(() => {
+    if (!strip.clientWidth) return;
+    centre(); stripShown.disconnect(); stripShown = null;
   });
+  stripShown.observe(strip);
 }
 function valuePickerHTML(ex){
   const { setId, field } = activePicker(ex); if (!field) return '';
