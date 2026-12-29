@@ -109,25 +109,46 @@ backups; snapshots accumulate without automatic retention/deletion.
 
 ## Encrypted backups
 
-This version opens encrypted backups and saves plain ones. A later version adds
-the switch that encrypts new backups. Update every device first, because older
-versions cannot open an encrypted file.
+**Encrypt cloud backups** under Cloud backup is a switch per app and per
+device, off by default. Encryption protects files in the bucket from the
+storage provider and from anyone with the bucket credentials. File sizes,
+times and paths stay visible. Data on the device, **Download full backup** and
+recovery copies stay unencrypted.
 
-Settings → Backups & cloud storage → **Recovery key** holds one key for every
-app on the site. It is stored unencrypted in the browser, next to the local
-data it could reveal, and is never uploaded or written to a backup, connection
-file or diagnostics file. Encryption protects files in the bucket from the
-storage provider and from anyone with the bucket credentials. File sizes, times
-and paths stay visible. Without the key, encrypted backups cannot be opened.
+### Turn it on
 
-When a restore or sync meets an encrypted file:
+1. Update every app on every device first. A version without encryption cannot
+   open encrypted files, and with separate backup files it keeps uploading
+   unencrypted ones.
+2. Turn on **Encrypt cloud backups** in one app and choose **Create new key**.
+   Keep a copy away from the device and enter it back to confirm. The key is
+   saved only then.
+3. Turn the switch on in the other apps. They use the same key.
+4. On each other device, turn the switch on and choose **Enter existing key**.
+   **Show recovery key** shows it on a device that has it.
 
-- With no key, or a different key, cloud backups pause and nothing changes.
-- With the key, the backup restores as usual and keeps a recovery copy. Cloud
-  backups then stay paused, because new files would be plain.
-- Conditional sync never replaces an encrypted copy with a plain one.
-- **Restore from file** opens a downloaded encrypted backup. **Download** under
-  Earlier cloud backups saves the encrypted file as stored.
+If every copy of the key is lost, encrypted backups can never be opened. The
+key is stored unencrypted in the browser, next to the local data it could
+reveal, and is never uploaded or written to a backup, connection file or
+diagnostics file.
+
+### What changes
+
+- Turning it on saves an encrypted copy of the current data at once. That copy
+  is read back and opened before it counts as saved.
+- While it is on, the app uploads no unencrypted backup. Without a usable key
+  it pauses cloud backups.
+- Encrypted files are named `<object-path>.snapshots/encrypted-<timestamp>-<UUID>.json`.
+- Unencrypted separate files from before stay in the bucket. Delete them with
+  your provider's tools once an encrypted backup has been restored as a test.
+  Bucket versioning can keep older copies after that.
+- Conditional sync replaces the shared object with an encrypted one and keeps
+  the previous copy as an encrypted dated file. The object path stays the same.
+- A device with the switch off pauses when it finds encrypted backups. It
+  uploads unencrypted ones only after you confirm that.
+- If an encrypted shared object is replaced by an unencrypted one, conditional
+  sync pauses for your choice.
+- **Restore from file** opens a downloaded encrypted backup with the saved key.
 
 ### File format 1
 

@@ -56,6 +56,8 @@ function verifySignature(url,headers,body,region=cfg.region){
         const key=decodeURIComponent(url.pathname).split('/').slice(2).join('/');calls.push({method,key,url:req.url()});
         const respond=(status,body='',extra={})=>route.fulfill({status,headers:{...cors,...extra},body});
         if(url.searchParams.get('list-type')==='2'){
+          // One look per page load for files another device encrypted.
+          if(url.searchParams.get('prefix')===cfg.objectKey+'.snapshots/encrypted-'){assert.equal(url.searchParams.get('max-keys'),'1');return respond(200,'<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><IsTruncated>false</IsTruncated></ListBucketResult>');}
           assert.equal(url.searchParams.get('prefix'),cfg.objectKey+'.snapshots/');assert.ok(['20','1000'].includes(url.searchParams.get('max-keys')));
           if(listingOverride)return respond(listingOverride.status,listingOverride.body);
           const next=url.searchParams.get('continuation-token');if(next)assert.equal(next,token);

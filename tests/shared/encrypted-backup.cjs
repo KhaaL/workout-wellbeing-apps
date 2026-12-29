@@ -1,5 +1,5 @@
-// Writes encrypted backups from the format in STORAGE.md with Node's own crypto,
-// so the shipped reader is checked against a separate implementation.
+// Writes and opens encrypted backups from the format in STORAGE.md with Node's own crypto,
+// so the shipped code is checked against a separate implementation.
 const crypto=require('node:crypto');
 const ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const digest=(label,key)=>crypto.createHash('sha256').update(label+'\n').update(key).digest();
@@ -15,6 +15,11 @@ function seal(content,app,key,nonce=crypto.randomBytes(12)){
   const body=Buffer.concat([cipher.update(text,'utf8'),cipher.final(),cipher.getAuthTag()]);
   return {kind:'encrypted-backup',format:1,app,keyId:id,nonce:nonce.toString('base64'),ciphertext:body.toString('base64')};
 }
+function unseal(text,app,key){
+  const file=JSON.parse(text),body=Buffer.from(file.ciphertext,'base64'),decipher=crypto.createDecipheriv('aes-256-gcm',key,Buffer.from(file.nonce,'base64'));
+  decipher.setAAD(Buffer.from(['encrypted-backup',1,app,keyId(key)].join('\n')));decipher.setAuthTag(body.subarray(-16));
+  return JSON.parse(Buffer.concat([decipher.update(body.subarray(0,-16)),decipher.final()]).toString());
+}
 // Synthetic keys.
 const KEY=Buffer.from(Array.from({length:32},(_,index)=>index)),OTHER=Buffer.alloc(32,7);
-module.exports={seal,keyId,keyText,KEY,OTHER};
+module.exports={seal,unseal,keyId,keyText,KEY,OTHER};

@@ -99,6 +99,7 @@ dialog::backdrop{background:rgb(15 17 20 / .6)}
 .storage-panel .sp-row{display:flex;flex-wrap:wrap;gap:12px}
 .storage-panel .sp-field{flex:1 1 140px;min-width:0;display:flex;flex-direction:column;gap:4px}.storage-panel .sp-field.sp-wide{flex:2 1 220px}
 .storage-panel .sp-field input,.storage-panel .sp-field select{width:100%;min-width:0;box-sizing:border-box}
+.storage-panel .sp-key{margin:4px 0;padding:12px;border:1px solid var(--border);border-radius:var(--radius);font-family:ui-monospace,monospace;font-size:var(--fs-base);line-height:1.6;user-select:all;-webkit-user-select:all}
 .storage-panel .sp-check{display:flex;gap:12px;align-items:center;min-height:48px;font-weight:600}
 .storage-panel .sp-check input{width:22px;height:22px;accent-color:var(--accent-strong);flex:none;margin:0}
 .storage-panel .sp-file{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-sizing:border-box}

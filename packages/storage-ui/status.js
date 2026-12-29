@@ -11,7 +11,8 @@ WorkoutStorage.pauseReasons = {
   snapshot:()=>'Paused when you chose a cloud backup to restore.',
   provider:()=>'Paused by the storage provider check. Its results are under Troubleshooting.',
   'recovery-key':()=>'Paused because the cloud backup is encrypted and this device does not have its recovery key. Add it under Recovery key.',
-  encrypted:()=>'Paused because the cloud backup is encrypted and this version saves only plain backups.',
+  encrypted:()=>'Paused because the cloud holds encrypted backups and Encrypt cloud backups is off in this app. Turn it on, or resume to save unencrypted ones.',
+  'plain-copy':()=>'Paused because the cloud copy is no longer encrypted, although this app encrypts its backups. Choose which copy to keep.',
   'encrypted-unreadable':()=>'Paused because an encrypted cloud backup could not be opened. The cloud file is unchanged.',
   storage:()=>'Paused because this browser could not read or save the pause setting.'
 };

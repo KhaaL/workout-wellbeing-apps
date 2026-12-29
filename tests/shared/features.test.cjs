@@ -72,8 +72,8 @@ test('Liftlog comparisons convert logged units, exclude warm-ups and preserve un
 test('an unchanged separate backup makes no new network requests or snapshot',async()=>{
  const d=bike(),cfg={endpoint:'https://storage.test',region:'test',bucket:'test',pathStyle:true,objectKey:'bike.json',accessKeyId:'fake',secretAccessKey:'synthetic',syncMode:'immutable'};
  d.api.local.save({immediate:true});d.api.remote.saveRemoteConfig(cfg);let raw,calls=0;
- d.ctx.fetch=async(url,options)=>{calls++;if(options.method==='PUT'){raw=options.body;return new Response('');}return new Response(raw,{headers:{etag:'"1"'}});};
- await d.api.remote.remoteBackup();const count=calls;assert.equal(count,2);await d.api.remote.remoteBackup();assert.equal(calls,count);
+ d.ctx.fetch=async(url,options)=>{calls++;if(options.method==='PUT'){raw=options.body;return new Response('');}if(url.includes('list-type'))return new Response('<ListBucketResult></ListBucketResult>');return new Response(raw,{headers:{etag:'"1"'}});};
+ await d.api.remote.remoteBackup();const count=calls;assert.equal(count,3,'one look for encrypted files, the upload and its read-back');await d.api.remote.remoteBackup();assert.equal(calls,count);
 });
 test('Liftlog ranks History comparison partners by shared exercises',()=>{
  const d=lift(),block=(exerciseId,name)=>({exerciseId,name,unit:'kg',loadMode:'total',sets:[]});

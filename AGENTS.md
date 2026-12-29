@@ -30,7 +30,8 @@
 - One vocabulary: "Separate backup files", "Conditional sync", "Back up
   now", "Pause cloud backups" (separate files) or "Pause cloud sync"
   (conditional), "Download full backup", "Restore from file", "Check & save
-  connection", "Forget connection…", "Recovery key", "App updates".
+  connection", "Forget connection…", "Encrypt cloud backups", "Recovery key",
+  "App updates".
 - A setting with one value saves on change. A form whose fields are
   validated together uses an explicit Save with a status line. Destructive
   actions in Settings confirm first, keep a recovery copy and sit under

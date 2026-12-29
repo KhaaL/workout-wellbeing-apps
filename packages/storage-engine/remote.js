@@ -188,7 +188,7 @@ const complete = cfg => !!(cfg && cfg.endpoint && cfg.bucket && cfg.accessKeyId 
 const pick = cfg => Object.fromEntries(CONNECTION_FIELDS.filter(key => cfg[key] !== undefined).map(key => [key, cfg[key]]));
 const omit = cfg => Object.fromEntries(Object.entries(cfg).filter(([key]) => !CONNECTION_FIELDS.includes(key)));
 const connectionKey = cfg => JSON.stringify([String(cfg.endpoint || '').replace(/\/+$/, ''),cfg.region,cfg.bucket,!!cfg.pathStyle,cfg.accessKeyId,cfg.secretAccessKey,syncMode(cfg)]);
-const HISTORY_FIELDS = ['lastBackupAt','lastUploadedModifiedAt','lastBackupMode','lastUploadedDataHash'];
+const HISTORY_FIELDS = ['lastBackupAt','lastUploadedModifiedAt','lastBackupMode','lastUploadedDataHash','lastBackupEncrypted'];
 /* This app's record, with the destination its backup history belongs to: the
    shared connection can change in another app, and history for one bucket or
    path must not describe another. */
@@ -269,6 +269,7 @@ function clearRemoteConfig(){
 // Another app or tab changed the shared connection: stop requests made for the old one.
 globalThis.addEventListener?.('storage', event => {
   if (event.key === encryption.STORAGE_KEY){ app.onRefresh?.(); return; }
+  if (event.key === ENCRYPT_KEY){ invalidateRemote(); armRemoteRetry(); app.onRefresh?.(); return; }
   if (event.key !== SHARED_KEY && event.key !== null) return;
   invalidateRemote(); app.onRefresh?.();
 });
@@ -315,6 +316,8 @@ function remoteUrl(cfg){
 }
 async function s3Request(cfg, method, bodyText, options = {}, ctx){
   validateRemoteConfig(cfg);
+  // The last check before the network: with encryption on, only sealed backups leave.
+  if (method === 'PUT' && !probeKeys.has(cfg.objectKey) && encryptBackups() && !encryption.isEncryptedText(bodyText)) throw new Error('Unencrypted upload blocked, because Encrypt cloud backups is on');
   if (method === 'PUT' && (!options.headers || !(options.headers['if-match'] || options.headers['if-none-match'] === '*'))) throw new Error('Unconditional cloud writes are disabled');
   if(method==='PUT'&&!probeKeys.has(cfg.objectKey)){
     if(syncMode(cfg)==='immutable'&&!archiveKeys.has(cfg.objectKey))throw new Error('Separate backup mode only writes newly generated backup files');
@@ -327,7 +330,7 @@ async function s3Request(cfg, method, bodyText, options = {}, ctx){
   if(options.list){
     if(method!=='GET')throw new Error('Bucket listing only supports GET');
     url.pathname=cfg.pathStyle?'/'+uriEncode(cfg.bucket):'/';
-    const params={'list-type':'2','max-keys':String(options.list.max||20),prefix:(cfg.objectKey||REMOTE_OBJECT_KEY_DEFAULT)+'.snapshots/'};
+    const params={'list-type':'2','max-keys':String(options.list.max||20),prefix:(cfg.objectKey||REMOTE_OBJECT_KEY_DEFAULT)+'.snapshots/'+(options.list.within||'')};
     if(options.list.token)params['continuation-token']=options.list.token;
     query=Object.entries(params).map(([key,value])=>[uriEncode(key),uriEncode(value)]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0).map(pair=>pair.join('=')).join('&');
     url.search=query;
@@ -448,11 +451,13 @@ function installRemoteSnapshot(candidate, remoteAt, expected, ctx, message){
   if (!commitSnapshot(candidate)) return false;
   toast(message || 'Restored newer cloud backup'); return true;
 }
-function markRemoteSuccess(cfg, revision, ctx, message){
+// encrypted: whether the cloud copy now in place is. A plain one is replaced
+// or followed by an encrypted one as soon as encryption is on.
+function markRemoteSuccess(cfg, revision, ctx, message, encrypted){
   assertRemote(ctx);
-  cfg.lastBackupAt = Date.now(); cfg.lastUploadedModifiedAt = revision;cfg.lastBackupMode=syncMode(cfg);
+  cfg.lastBackupAt = Date.now(); cfg.lastUploadedModifiedAt = revision;cfg.lastBackupMode=syncMode(cfg);cfg.lastBackupEncrypted=!!encrypted;
   saveRemoteConfig(cfg, ctx);
-  const pending = remoteSnapshotTime(app.state) !== revision;
+  const pending = remoteSnapshotTime(app.state) !== revision || needsEncryptedCopy(cfg);
   writeRemoteWork({ pending, revision:remoteSnapshotTime(app.state), attempts:0, nextAt:nextBackupAt() });
   setRemoteStatus(pending ? 'pending' : 'synced', pending ? 'Newer changes waiting to back up' : message || 'Up to date');
   armRemoteRetry();
@@ -469,10 +474,41 @@ function holdConflict(message, ctx){
   setRemoteStatus('conflict',message);
   return 'conflict';
 }
-/* Encrypted backups. This version reads them and saves plain ones, so it must
-   not replace an encrypted copy, and a file it cannot open stops cloud work
-   until the person acts. The code replaces the one a restore set at its start. */
-const PLAIN_ONLY = 'The cloud backup is encrypted. This version saves only plain backups, so the cloud copy was kept and cloud backups paused.';
+/* Encrypted backups. Each app has its own switch, kept outside the connection
+   record so forgetting a connection cannot turn encryption off. With it on, no
+   plain backup is uploaded. With it off, an encrypted cloud copy pauses cloud
+   backups until the person chooses, and PLAIN_KEY remembers that choice for
+   one destination. */
+const ENCRYPT_KEY = app.namespace + '.encrypt-backups', PLAIN_KEY = app.namespace + '.plain-backups';
+const ENCRYPTED_PAUSES = ['encrypted','recovery-key','encrypted-unreadable'];
+const SWITCH_OFF = 'The cloud holds encrypted backups, and Encrypt cloud backups is off in this app. Nothing was uploaded.';
+let encryptedChecked = null;
+function encryptBackups(){ try { return localStorage.getItem(ENCRYPT_KEY) != null; } catch(e){ return true; } } // unreadable storage fails closed
+const needsEncryptedCopy = cfg => encryptBackups() && !cfg.lastBackupEncrypted;
+const sealBackup = async text => encryptBackups() ? encryption.seal(text,APP_ID) : text;
+// The name shows which files are encrypted without opening them.
+const snapshotName = (encrypted,id) => (encrypted ? 'encrypted-' : '') + new Date().toISOString().replace(/[:.]/g,'-') + '-' + id + '.json';
+function acceptPlainBackups(){ const cfg = loadRemoteConfig(); if (cfg) localStorage.setItem(PLAIN_KEY,scopeKey(cfg)); }
+async function setEncryption(on){
+  if (on){
+    await encryption.seal('{}',APP_ID); // proves the saved key before anything depends on it
+    localStorage.setItem(ENCRYPT_KEY,'1'); localStorage.removeItem(PLAIN_KEY);
+  } else { acceptPlainBackups(); localStorage.removeItem(ENCRYPT_KEY); }
+  invalidateRemote();
+  const cfg = loadRemoteConfig();
+  if (cfg && on && !pristine() && needsEncryptedCopy(cfg)) scheduleRemoteBackup(0); else armRemoteRetry();
+  app.onRefresh?.();
+}
+/* Separate files, encryption off: whether another device already saves
+   encrypted backups here. One listing per page load, by file name. */
+async function encryptedFilesPresent(cfg, ctx){
+  const scope = scopeKey(cfg);
+  if (encryptedChecked === scope || localStorage.getItem(PLAIN_KEY) === scope) return false;
+  const res = await s3Request(cfg,'GET','',{list:{max:1,within:'encrypted-'}},ctx), text = await res.text();
+  if (!res.ok) return false; // a key without list permission can still back up
+  if (/<(?:\w+:)?Key>[^<]*\.snapshots\/encrypted-/.test(text)) return true;
+  encryptedChecked = scope; return false;
+}
 function holdEncrypted(code, message, ctx){
   if (ctx) ctx.allowPaused = true;
   clearTimeout(remoteBackupTimer); remoteBackupTimer = 0;
@@ -486,6 +522,10 @@ function reconcileRemote(remote, expected, ctx){
   const same = backupDataKey(remote.candidate) === backupDataKey(app.state);
   const localAt = remoteSnapshotTime(app.state);
   if (same) return 'same';
+  // This app encrypted the cloud copy, and now a plain one is there: another
+  // device was told to save plain copies, or someone else changed the bucket.
+  if (!remote.encrypted && encryptBackups() && loadRemoteConfig()?.lastBackupEncrypted)
+    return holdEncrypted('plain-copy','The cloud copy is no longer encrypted — choose Keep local copy or Use cloud copy',ctx);
   if (pristine()){
     if (installRemoteSnapshot(remote.candidate, remote.at, expected, ctx, 'Restored the cloud copy. This device’s starting data is kept as a recovery copy.')) return 'restored';
     return 'deferred';
@@ -509,24 +549,26 @@ async function appendRemoteBackup(cfg,ctx){
   assertRemote(ctx);
   if(app.local.blocked)throw new Error('Restore a valid local backup before uploading');
   if(!flushSave())throw new Error('Backup paused — local changes could not be saved');
-  if(cfg.lastBackupMode==='immutable'&&cfg.lastUploadedModifiedAt===remoteSnapshotTime(app.state)&&!readRemoteWork()?.pending){setRemoteStatus('synced','Current revision is already backed up');return 'same';}
+  if(cfg.lastBackupMode==='immutable'&&cfg.lastUploadedModifiedAt===remoteSnapshotTime(app.state)&&!readRemoteWork()?.pending&&!needsEncryptedCopy(cfg)){setRemoteStatus('synced','Current revision is already backed up');return 'same';}
   const payload=backupPayload();enforceBackupLimits(payload);validateBackup(payload);
   /* A save that changed nothing a backup holds (a timestamp, which exercise
      is on screen) would write a byte-for-byte copy of the last file. The
      comparison is the app's own data key, which leaves those out. */
   const dataHash=await sha256Hex(backupDataKey(payload));
-  if(cfg.lastBackupMode==='immutable'&&cfg.lastUploadedDataHash===dataHash){
+  if(cfg.lastBackupMode==='immutable'&&cfg.lastUploadedDataHash===dataHash&&!needsEncryptedCopy(cfg)){
     cfg.lastUploadedModifiedAt=remoteSnapshotTime(payload);saveRemoteConfig(cfg,ctx);
     const pending=remoteSnapshotTime(app.state)!==cfg.lastUploadedModifiedAt;
     writeRemoteWork({pending,revision:remoteSnapshotTime(app.state),attempts:0,nextAt:nextBackupAt()});
     setRemoteStatus(pending?'pending':'synced',pending?'Newer changes waiting to back up':'No changes since the last backup file');armRemoteRetry();
     return 'same';
   }
+  if(!encryptBackups()&&await encryptedFilesPresent(cfg,ctx))return holdEncrypted('encrypted',SWITCH_OFF,ctx);
+  const raw=await sealBackup(JSON.stringify(payload)),encrypted=encryption.isEncryptedText(raw);
   // No shared "latest" pointer. Random UUIDs prevent independent devices
   // choosing the same destination even when the server ignores conditions.
   if(typeof crypto.randomUUID!=='function')throw new Error('Separate backups require secure random UUID support');
-  const key=snapshotPrefix(cfg)+new Date().toISOString().replace(/[:.]/g,'-')+'-'+crypto.randomUUID()+'.json';
-  const target={...cfg,objectKey:key},raw=JSON.stringify(payload);
+  const key=snapshotPrefix(cfg)+snapshotName(encrypted,crypto.randomUUID());
+  const target={...cfg,objectKey:key};
   validateRemoteConfig(target);archiveKeys.add(key);
   try{
     const res=await s3Request(target,'PUT',raw,{headers:{'if-none-match':'*'}},ctx);
@@ -534,7 +576,7 @@ async function appendRemoteBackup(cfg,ctx){
     const verify=await readRemoteBackup(target,ctx);
     if(!verify||verify.raw!==raw)throw diagnosticError('read-back','The uploaded backup could not be verified. Local data is retained; a retry will create another file.',cfg,'append backup');
     cfg.lastUploadedDataHash=dataHash;
-    markRemoteSuccess(cfg,remoteSnapshotTime(payload),ctx,'Separate cloud backup saved — restores require your choice');
+    markRemoteSuccess(cfg,remoteSnapshotTime(payload),ctx,'Separate cloud backup saved — restores require your choice',encrypted);
     return 'uploaded';
   }finally{archiveKeys.delete(key);}
 }
@@ -542,7 +584,7 @@ async function appendRemoteBackup(cfg,ctx){
    cloud backup, so data from another device can be brought here first. */
 async function chooseResume(){
   const title='Resume separate cloud backups?';
-  const plain=['encrypted','recovery-key','encrypted-unreadable'].includes(remotePauseInfo()?.code)?' New backup files from this version are not encrypted.':'';
+  const plain=!encryptBackups()&&ENCRYPTED_PAUSES.includes(remotePauseInfo()?.code)?' New backup files from this app are not encrypted. To encrypt them, cancel and turn on Encrypt cloud backups.':'';
   if(!app.choose){
     const body='A new backup file will be saved from this device, then changes will create separate files automatically. Existing cloud files are kept. To bring data from another device, browse cloud backups and restore or download a chosen copy first.'+plain;
     return await confirmDlg(title,body,'Resume backups')?'resume':null;
@@ -558,7 +600,10 @@ function resumeImmutableBackups(cfg){
     if(choice!=='resume')return choice;
     assertRemote(ctx);
     if(expected!==localRevisionKey())throw new Error('Local data changed during review — choose again; backups remain paused');
-    await appendRemoteBackup(cfg,ctx);
+    if(!encryptBackups()&&ENCRYPTED_PAUSES.includes(remotePauseInfo()?.code))acceptPlainBackups();
+    let result;
+    try{result=await appendRemoteBackup(cfg,ctx);}catch(error){if(error.hold)holdEncrypted(error.hold,error.message,ctx);throw error;}
+    if(result==='encrypted'){toast(SWITCH_OFF);return;}
     resumeReviewedSync(ctx);armRemoteRetry();
     setRemoteStatus('synced','Separate backups resumed');toast('Separate cloud backup saved — backups resumed');
   },cfg,false,true)).then(choice=>choice==='restore'?remoteRestoreLatest().catch(()=>false):undefined);
@@ -574,21 +619,24 @@ async function putRemoteBackup(cfg, ctx){
     const expected = localRevisionKey();
     const remote = await readRemoteBackup(cfg, ctx);
     const result = reconcileRemote(remote, expected, ctx);
-    if (['conflict','deferred','pristine'].includes(result)) return result;
-    if (result === 'restored' || result === 'same'){
-      markRemoteSuccess(cfg, remoteSnapshotTime(app.state), ctx, result === 'restored' ? 'Restored from cloud' : 'Up to date'); return result;
+    if (['conflict','deferred','pristine','encrypted'].includes(result)) return result;
+    if (result === 'restored' || result === 'same' && (remote.encrypted || !encryptBackups())){
+      markRemoteSuccess(cfg, remoteSnapshotTime(app.state), ctx, result === 'restored' ? 'Restored from cloud' : 'Up to date', remote.encrypted); return result;
     }
     // Any edits during GET require another comparison against that same remote.
     if (expected !== localRevisionKey()) continue;
-    if (remote?.encrypted) return holdEncrypted('encrypted',PLAIN_ONLY,ctx);
+    if (remote?.encrypted && !encryptBackups()) return holdEncrypted('encrypted',SWITCH_OFF,ctx);
     const payload = backupPayload(); enforceBackupLimits(payload);
-    const revision = remoteSnapshotTime(payload);
+    const revision = remoteSnapshotTime(payload), body = await sealBackup(JSON.stringify(payload)), encrypted = encryption.isEncryptedText(body);
     if (remote) await preserveRemoteSnapshot(cfg,remote,ctx);
-    const res = await s3Request(cfg, 'PUT', JSON.stringify(payload),
+    const res = await s3Request(cfg, 'PUT', body,
       {headers:remote ? {'if-match':remote.etag} : {'if-none-match':'*'}}, ctx);
     if ([409,412].includes(res.status)) continue; // reread and reconcile; never unconditional
     if (!res.ok) throw responseError(res,await res.text(),cfg,'upload backup');
-    markRemoteSuccess(cfg, revision, ctx);
+    // The first encrypted copy is read back and opened before it counts as saved.
+    if (encrypted && !cfg.lastBackupEncrypted && (await readRemoteBackup(cfg,ctx))?.raw !== body)
+      throw diagnosticError('read-back','The uploaded backup could not be verified. Local data is retained; a retry compares both copies again.',cfg,'upload backup');
+    markRemoteSuccess(cfg, revision, ctx, undefined, encrypted);
     if (!localSaved || app.local.failed) setRemoteStatus('warning','Cloud backup succeeded; local saving failed' + (readRemoteWork().pending ? ' — newer edits pending' : ''));
     return 'uploaded';
   }
@@ -647,11 +695,11 @@ function remoteReviewChoice(mode){
       assertRemote(ctx);
       if (expected !== localRevisionKey()) throw new Error('Local data changed during review — review again; sync remains paused');
       const direction = reviewedRemoteDirection(mode,reviewed);
-      if (direction === 'local' && reviewed?.encrypted){ const error = new Error(PLAIN_ONLY); error.hold = 'encrypted'; throw error; }
+      const plain = direction === 'local' && reviewed?.encrypted && !encryptBackups() ? ' The new cloud copy will not be encrypted. To encrypt it, cancel and turn on Encrypt cloud backups.' : '';
       if (direction === 'cloud' && app.isActive()) throw new Error('Finish or discard your active workout before choosing the cloud copy; sync remains paused');
       const title = mode === 'automatic' ? 'Resume automatic sync?' : direction === 'cloud' ? 'Use cloud copy?' : 'Keep local copy?';
       const body = direction === 'cloud' ? 'The cloud copy will replace this device’s local data. A local recovery copy will be saved. Automatic cloud sync will resume.'
-        : direction === 'local' ? 'This device’s local data will become the current cloud backup, replacing the cloud copy if present. The previous cloud backup will be preserved as a dated snapshot. Automatic cloud sync will resume.'
+        : direction === 'local' ? 'This device’s local data will become the current cloud backup, replacing the cloud copy if present. The previous cloud backup will be preserved as a dated snapshot. Automatic cloud sync will resume.' + plain
         : 'Both copies contain the same data. No workout data will be replaced. Automatic cloud sync will resume.';
       const ok = await confirmDlg(title,body,direction === 'cloud' ? 'Use cloud copy & resume' : direction === 'local' ? 'Keep local & update cloud' : 'Resume sync', direction !== 'same');
       assertRemote(ctx);
@@ -678,10 +726,13 @@ function remoteReviewChoice(mode){
         app.setRevision(payload,backedUpRevision);
         enforceBackupLimits(payload); validateBackup(payload);
         if (app.local.blocked) throw new Error('Restore a valid local backup before publishing recovered data');
+        const sealed = await sealBackup(JSON.stringify(payload));
+        assertRemote(ctx);
+        if (expected !== localRevisionKey()) throw new Error('Local data changed before publication — review again; sync remains paused');
         // Persist the rebased revision without resetting the UI or active timer.
         const local = deepCopy(app.state); app.setRevision(local,backedUpRevision);
         if (!app.local.commit(local)) throw new Error('Publication blocked — local saving failed; sync remains paused');
-        const res = await s3Request(cfg,'PUT',JSON.stringify(payload),{headers:current ? {'if-match':current.etag} : {'if-none-match':'*'}},ctx);
+        const res = await s3Request(cfg,'PUT',sealed,{headers:current ? {'if-match':current.etag} : {'if-none-match':'*'}},ctx);
         if ([409,412].includes(res.status)){
           await readRemoteBackup(cfg,ctx); // fresh information, never automatic replacement
           throw new Error('Cloud changed during publication — choose again; sync remains paused');
@@ -689,7 +740,7 @@ function remoteReviewChoice(mode){
         if (!res.ok) throw responseError(res,await res.text(),cfg,'publish local backup');
       } else backedUpRevision = remoteSnapshotTime(app.state);
       const message = direction === 'cloud' ? 'Cloud copy chosen' : direction === 'local' ? 'Local copy published' : 'Up to date';
-      markRemoteSuccess(cfg,backedUpRevision,ctx,message + ' — cloud sync paused');
+      markRemoteSuccess(cfg,backedUpRevision,ctx,message + ' — cloud sync paused',direction === 'local' ? encryptBackups() : reviewed?.encrypted);
       resumeReviewedSync(ctx);
       const pending = readRemoteWork().pending;
       setRemoteStatus(pending ? 'pending' : 'synced',pending ? 'Newer local changes pending — sync resumed' : message + ' — sync resumed');
@@ -705,8 +756,10 @@ function remoteRestore(){ return remoteReviewChoice('cloud'); }
 function remotePublishLocal(){ return remoteReviewChoice('local'); }
 function remoteResumeSync(){ return remoteReviewChoice('automatic'); }
 async function preserveRemoteSnapshot(cfg,remote,ctx){
-  const key = (cfg.objectKey || REMOTE_OBJECT_KEY_DEFAULT) + '.snapshots/' + new Date().toISOString().replace(/[:.]/g,'-') + '-' + uid() + '.json';
-  const snapshot = await s3Request({...cfg,objectKey:key},'PUT',remote.raw,{headers:{'if-none-match':'*'}},ctx);
+  // With encryption on, a plain copy is sealed before it is kept under a dated path.
+  const raw = remote.encrypted ? remote.raw : await sealBackup(remote.raw);
+  const key = snapshotPrefix(cfg) + snapshotName(encryption.isEncryptedText(raw),uid());
+  const snapshot = await s3Request({...cfg,objectKey:key},'PUT',raw,{headers:{'if-none-match':'*'}},ctx);
   if (!snapshot.ok) throw responseError(snapshot,await snapshot.text(),cfg,'preserve snapshot');
 }
 /* Separate backups on a device with only its starting data: nothing is
@@ -750,7 +803,7 @@ async function remoteStartupSync(){
   if(syncMode(cfg)==='immutable'){
     // Each device owns its local state. Never select another device's backup
     // by timestamps or silently restore the former single-object backup.
-    if(hasData()&&(readRemoteWork()?.pending||cfg.lastBackupMode!=='immutable'||remoteSnapshotTime(app.state)!==cfg.lastUploadedModifiedAt))scheduleRemoteBackup();
+    if(hasData()&&(readRemoteWork()?.pending||cfg.lastBackupMode!=='immutable'||needsEncryptedCopy(cfg)||remoteSnapshotTime(app.state)!==cfg.lastUploadedModifiedAt))scheduleRemoteBackup();
     else if(pristine())return offerCloudBackups(cfg);
     else setRemoteStatus('synced','Separate backups enabled — browse cloud backups to restore another device’s copy');
     return;
@@ -763,7 +816,7 @@ async function remoteStartupSync(){
       const result = reconcileRemote(remote,expected,ctx);
       if (result === 'upload') scheduleRemoteBackup();
       else if (result === 'pristine') setRemoteStatus('synced','Cloud sync on — the cloud is empty; your first change uploads this device’s data');
-      else if (['same','restored'].includes(result)) markRemoteSuccess(cfg,remoteSnapshotTime(app.state),ctx,result === 'restored' ? 'Restored from cloud' : 'Up to date');
+      else if (['same','restored'].includes(result)) markRemoteSuccess(cfg,remoteSnapshotTime(app.state),ctx,result === 'restored' ? 'Restored from cloud' : 'Up to date',remote.encrypted);
     } catch(e){ retryRemoteError(e,ctx); }
   },cfg).catch(() => {});
 }
@@ -782,6 +835,7 @@ async function configure(candidate){
     candidate.lastBackupAt=same?previous.lastBackupAt??null:null;
     candidate.lastUploadedModifiedAt=same?previous.lastUploadedModifiedAt??null:null;
     candidate.lastUploadedDataHash=same?previous.lastUploadedDataHash??null:null;
+    candidate.lastBackupEncrypted=same?!!previous.lastBackupEncrypted:false;
     if(same&&previous.lastBackupMode)candidate.lastBackupMode=previous.lastBackupMode;else delete candidate.lastBackupMode;
     saveRemoteConfig(candidate,ctx);
   },candidate,true);
@@ -1005,7 +1059,7 @@ async function remoteRestoreSnapshot(key,options={}){
     if(!saved)throw diagnosticError('missing-object','Snapshot no longer exists. Reload the list.',cfg,'restore snapshot');
     const summary=snapshotSummary(saved);
     const confirmed=options.resume
-      ?await confirmDlg('Restore latest cloud backup?',`The backup saved ${new Date(options.latestAt).toLocaleString()} holds ${summary.records} ${summary.records===1?summary.recordLabel.replace(/s$/,''):summary.recordLabel}. It replaces this device’s data and settings. A local recovery copy is saved${saved.encrypted?'. The backup is encrypted and this version saves plain ones, so cloud backups stay paused.':', then backups resume.'}`,saved.encrypted?'Restore backup':'Restore & resume',true)
+      ?await confirmDlg('Restore latest cloud backup?',`The backup saved ${new Date(options.latestAt).toLocaleString()} holds ${summary.records} ${summary.records===1?summary.recordLabel.replace(/s$/,''):summary.recordLabel}. It replaces this device’s data and settings. A local recovery copy is saved${saved.encrypted&&!encryptBackups()?'. The backup is encrypted and Encrypt cloud backups is off in this app, so cloud backups stay paused.':', then backups resume.'}`,saved.encrypted&&!encryptBackups()?'Restore backup':'Restore & resume',true)
       :await confirmDlg('Restore cloud snapshot?',`${summary.records} ${summary.recordLabel} will replace this device’s data and settings. A local recovery copy is saved. The cloud backup is unchanged and sync stays paused until you review the copies.`, 'Restore locally',true);
     if(!confirmed)return false;
     assertRemote(ctx);
@@ -1017,7 +1071,7 @@ async function remoteRestoreSnapshot(key,options={}){
     app.setRevision(candidate,Math.max(Date.now(),remoteSnapshotTime(app.state)+1,saved.at+1));
     if(!commitSnapshot(candidate))throw new Error('Snapshot restore could not be saved. Previous data retained.');
     scheduleRemoteBackup();
-    if(saved.encrypted){
+    if(saved.encrypted&&!encryptBackups()){
       holdEncrypted('encrypted','Encrypted backup restored — cloud backups stay paused',ctx);toast('Encrypted backup restored. Cloud backups stay paused.');
     }else if(options.resume){
       // The restored data is a new local revision; resumed backups save it as a new file.
@@ -1027,7 +1081,7 @@ async function remoteRestoreSnapshot(key,options={}){
     toolsChanged();return true;
   });
 }
-return {syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
+return {encryptBackups,setEncryption,syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
   /* A phone locks between sets; during a workout that is not leaving, so the
      wait between backups holds. pagehide still backs up at once. */
   if(remoteBackupTimer&&!(app.isActive?.()&&(readRemoteWork()?.nextAt||0)>Date.now()+REMOTE_BACKUP_DELAY)){clearTimeout(remoteBackupTimer);remoteBackupTimer=0;return autoRemoteBackup();}

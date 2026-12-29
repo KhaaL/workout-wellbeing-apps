@@ -211,5 +211,4 @@ The list matches the files the Foodlog commit (`f339907`) touched.
 - Severity scale: decided, 1 to 5 (replaced 3 levels in data version 3).
 - Mood scale: 5 faces or labels, or a two-axis mood and energy grid.
 - Backup privacy: decided, client-side encryption in the shared engine with
-  one recovery key and a switch per app. Every app reads encrypted backups
-  now; saving them is a later release. See `STORAGE.md`.
+  one recovery key and a switch per app, off by default. See `STORAGE.md`.

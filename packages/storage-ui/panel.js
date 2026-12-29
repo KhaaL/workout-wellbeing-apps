@@ -45,7 +45,7 @@ WorkoutStorage.createStoragePanel = function(options) {
   const encryption=WorkoutStorage.encryption;
   const css={button:'btn',primary:'btn btn-primary',danger:'btn btn-danger'};
   const confirm=options.confirm,toast=options.toast,changed=()=>options.onChange?.();
-  const ui={draft:null,saving:false,remoteBusy:false,message:'',error:false,connectionOpen:null};
+  const ui={draft:null,saving:false,remoteBusy:false,message:'',error:false,connectionOpen:null,newKey:null,keyShown:false,enableWithKey:false};
   const CLOUD_IDS={backup:'cloudBackup',pause:'cloudPause','publish-local':'cloudKeepLocal',resume:'cloudResume',restore:'cloudUseRemote'};
   const CLOUD_RUN={backup:'remoteBackup',pause:'pauseRemoteSyncAction','publish-local':'remotePublishLocal',resume:'remoteResumeSync',restore:'remoteRestore'};
   function el(tag,props={},...children){
@@ -110,7 +110,7 @@ WorkoutStorage.createStoragePanel = function(options) {
     return {at:at||null,where:at?(cloud>=file?'cloud':'file'):null,stale:at?Date.now()-at>=14*86400000:!!backup.hasData?.()};
   }
   function renderFile(){
-    fileDescription.textContent='Everything in one file: '+backup.contents+'. Restoring replaces what is on this device ('+bytes(backup.size())+').'+(remote.loadRemoteConfig()?'':' Nothing leaves this device unless you set up cloud backup below.');
+    fileDescription.textContent='Everything in one file: '+backup.contents+'. The file is not encrypted. Restoring replaces what is on this device ('+bytes(backup.size())+').'+(remote.loadRemoteConfig()?'':' Nothing leaves this device unless you set up cloud backup below.');
     const info=backupInfo();
     backupAge.textContent='Last backup: '+since(info.at)+(info.where?', to '+(info.where==='cloud'?'the cloud':'a downloaded file'):'')+'.'+(info.stale?' Download a fresh full backup.':'');
     backupAge.classList.toggle('sp-warning',!!info.stale);
@@ -141,7 +141,11 @@ WorkoutStorage.createStoragePanel = function(options) {
   const cloudDescription=hint('',{id:'cloudDescription'}),cloudActions=actions(),snapshots=el('div',{id:'remoteSnapshots',className:'remote-tools'});
   cloudActions.id='cloudActions';
   for(const [id,domId] of Object.entries(CLOUD_IDS))cloudActions.append(button(domId,'',css.button,async()=>{await remote[CLOUD_RUN[id]]();refresh();changed();}));
-  const cloudBlock=block('Cloud backup',cloudDescription,cloudActions,snapshots);
+  // Encryption is one switch per app; the recovery key below is shared.
+  const encryptBox=el('input',{type:'checkbox',id:'encryptBackups'}),encryptStatus=hint('',{id:'encryptStatus'});
+  const encryptRow=el('div',{},el('label',{className:'sp-check'},encryptBox,el('span',{text:'Encrypt cloud backups'})),encryptStatus);
+  encryptBox.addEventListener('change',()=>{const on=encryptBox.checked;encryptBox.checked=!on;Promise.resolve().then(()=>switchEncryption(on)).catch(error=>toast(error.message)).finally(()=>{refresh();changed();});});
+  const cloudBlock=block('Cloud backup',cloudDescription,encryptRow,cloudActions,snapshots);
 
   // The shared connection form, in one field order for every app.
   const input=(id,props={})=>{const node=el('input',{id,autocapitalize:'none',spellcheck:false,autocomplete:'off',...props});node.addEventListener('input',()=>{draft()[props['data-field']]=node.value;});return node;};
@@ -177,13 +181,58 @@ WorkoutStorage.createStoragePanel = function(options) {
   const keyStatus=hint('',{id:'recoveryKeyStatus',role:'status'}),keySummary=el('small');
   const keySave=el('button',{type:'submit',id:'saveRecoveryKey',className:css.primary,text:'Save recovery key'});
   const keyForget=button('forgetRecoveryKey','Forget recovery key…',css.danger,async()=>{
-    if(!await confirm('Forget the recovery key?','This removes the key from this browser for every app on this site. Encrypted backups cannot be opened here until you enter it again. Without a copy elsewhere, they can never be opened.','Forget recovery key',true))return;
-    encryption.forget();keyInput.value='';keyMessage('Recovery key forgotten.');refresh();
+    if(!await confirm('Forget the recovery key?','This removes the key from this browser for every app on this site. Encrypted backups cannot be opened here until you enter it again. Without a copy elsewhere, they can never be opened. Apps with Encrypt cloud backups on pause their cloud backups.','Forget recovery key',true))return;
+    encryption.forget();ui.keyShown=false;keyInput.value='';keyMessage('Recovery key forgotten.');refresh();
   });
+  // The saved key again, for another device or a new copy.
+  const keyShow=button('showRecoveryKey','Show recovery key',css.button,()=>{ui.keyShown=!ui.keyShown;refresh();});
+  const keyText=el('p',{id:'recoveryKeyText',className:'sp-key'});
+  const keyCopy=actions(
+    button('copyRecoveryKey','Copy',css.button,async()=>{try{await navigator.clipboard.writeText(keyText.textContent);}catch(error){throw new Error('This browser blocked copying. Select the key text instead.');}toast('Recovery key copied.');}),
+    button('downloadRecoveryKey','Download key file',css.button,()=>{const id=ui.newKey?.id||savedKey()?.id;download('Recovery key for encrypted backups\nKey ID: '+id+'\n\n'+keyText.textContent+'\n','recovery-key-'+id+'.txt');}));
+  const keyDisplay=el('div',{},keyText,keyCopy);
+  // A new key is saved only after a copy of it has been entered back.
+  const newKeyInput=el('input',{id:'confirmRecoveryKey',autocapitalize:'characters',spellcheck:false,autocomplete:'off'}),newKeyStatus=hint('',{id:'newKeyStatus',role:'status'});
+  const newKeyForm=el('form',{id:'newKeyForm',className:'sp-form',noValidate:true},
+    hint('Keep this key somewhere other than this device, such as a password manager or on paper. If every copy is lost, encrypted backups can never be opened.'),
+    field('Enter the key from your copy',newKeyInput),newKeyStatus,
+    actions(el('button',{type:'submit',id:'confirmNewKey',className:css.primary,text:'Confirm & turn on encryption'}),button('cancelNewKey','Cancel',css.button,()=>{ui.newKey=null;newKeyInput.value='';refresh();encryptBox.focus();})));
+  newKeyForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    const say=(text,error)=>{newKeyStatus.textContent=text;newKeyStatus.classList.toggle('sp-warning',!!error);newKeyStatus.setAttribute('role',error?'alert':'status');};
+    try{
+      const entered=await encryption.parseKey(newKeyInput.value);
+      if(!ui.newKey)return;
+      if(entered.text!==ui.newKey.text)throw new Error('This is a different recovery key. Enter the one shown above.');
+      if(savedKey())throw new Error('Another tab saved a recovery key meanwhile. Cancel, then turn on encryption again.');
+      await encryption.save(entered.text);ui.newKey=null;newKeyInput.value='';say('');
+      await turnOnEncryption();
+    }catch(error){say(error.message,true);}
+    refresh();changed();
+  });
+  async function turnOnEncryption(){
+    await remote.setEncryption(true);ui.enableWithKey=false;
+    toast('Encryption is on for '+name+'.'+(remote.remoteSyncPaused()?' '+pausedTerm()+' stays paused until you resume.':''));
+  }
+  const pausedTerm=()=>remote.syncMode(remote.loadRemoteConfig())==='conditional'?'Cloud sync':'Cloud backup';
+  function enterKey(){ui.enableWithKey=true;recoveryKey.open=true;keyMessage('Enter your recovery key to turn on encryption for '+name+'.');keyInput.focus();}
+  async function switchEncryption(on){
+    if(!on){
+      if(await confirm('Turn off encryption for '+name+'?','New cloud backups of '+name+' will be readable by the storage provider. Encrypted backups already in the cloud stay encrypted, and the recovery key stays on this device.','Turn off encryption',true)){await remote.setEncryption(false);toast('Encryption is off for '+name+'.');}
+      return;
+    }
+    if(savedKey())return turnOnEncryption();
+    if(remote.remotePauseInfo()?.code==='recovery-key')return enterKey();
+    const choice=await WorkoutUI.dialog({title:'Set up a recovery key',
+      body:'Encryption needs one recovery key, used by every app on every device. If another device already encrypts backups, enter its key. Create a new key only on the first device.',
+      buttons:[{label:'Cancel',value:null},{label:'Enter existing key',value:'enter',id:'enterExistingKey'},{label:'Create new key',value:'create',cls:'btn-primary',id:'createNewKey',autofocus:true}]});
+    if(choice==='enter')enterKey();
+    else if(choice==='create'){ui.newKey=await encryption.create();newKeyInput.value='';newKeyStatus.textContent='';recoveryKey.open=true;refresh();recoveryKey.scrollIntoView?.({block:'start'});newKeyInput.focus({preventScroll:true});}
+  }
   const keyForm=el('form',{id:'recoveryKeyForm',className:'sp-form',noValidate:true},
-    hint('Needed only to open encrypted backups. One key serves every app on this site. It is stored unencrypted in this browser and is never uploaded.'),
-    field('Recovery key',keyInput),keyStatus,actions(keySave,keyForget));
-  const recoveryKey=el('details',{id:'recoveryKeySection',className:'sp-details'},el('summary',{},el('span',{className:'sp-summary'},el('span',{text:'Recovery key'}),keySummary)),keyForm);
+    hint('Opens and creates encrypted backups. One key serves every app on this site. It is stored unencrypted in this browser and is never uploaded.'),
+    field('Recovery key',keyInput),keyStatus,actions(keySave,keyShow,keyForget));
+  const recoveryKey=el('details',{id:'recoveryKeySection',className:'sp-details'},el('summary',{},el('span',{className:'sp-summary'},el('span',{text:'Recovery key'}),keySummary)),keyDisplay,newKeyForm,keyForm);
   function keyMessage(text,error=false){keyStatus.textContent=text;keyStatus.classList.toggle('sp-warning',error);keyStatus.setAttribute('role',error?'alert':'status');}
   const savedKey=()=>{try{return encryption.saved();}catch(error){return null;}};
   keyForm.addEventListener('submit',async event=>{
@@ -192,7 +241,8 @@ WorkoutStorage.createStoragePanel = function(options) {
       const parsed=await encryption.parseKey(keyInput.value),current=savedKey();
       if(current&&current.id!==parsed.id&&!await confirm('Replace the recovery key?','This device has key '+current.id+'. Backups encrypted with it cannot be opened here after key '+parsed.id+' replaces it.','Replace recovery key',true))return;
       await encryption.save(parsed.text);keyInput.value='';
-      keyMessage('Recovery key saved.'+(['recovery-key','encrypted-unreadable'].includes(remote.remotePauseInfo()?.code)?' Cloud backups stay paused until you resume them.':''));
+      keyMessage('Recovery key saved.'+(['recovery-key','encrypted-unreadable'].includes(remote.remotePauseInfo()?.code)?' Cloud backups stay paused until you resume them.':'')+(remote.encryptBackups()||ui.enableWithKey?'':' To encrypt new backups, turn on Encrypt cloud backups in each app.'));
+      if(ui.enableWithKey)await turnOnEncryption();
     }catch(error){keyMessage(error.message,true);}
     refresh();
   });
@@ -267,7 +317,14 @@ WorkoutStorage.createStoragePanel = function(options) {
     for(const [id,node] of Object.entries(buttons)){node.disabled=id!=='pause'&&busy;node.className=shown.find(item=>item.id===id)?.primary?css.primary:css.button;}
     // Without a connection these clear their containers.
     if(crypto)WorkoutStorage.renderRemoteTools(snapshots,remote,download,['snapshots']);
-    const key=savedKey();recoveryKey.hidden=!crypto;keyForget.hidden=!key;
+    const key=savedKey(),encrypting=remote.encryptBackups();recoveryKey.hidden=!crypto;keyForget.hidden=keyShow.hidden=!key;
+    encryptRow.hidden=!cfg||!crypto;encryptBox.checked=encrypting;encryptBox.disabled=busy||!!ui.newKey;
+    encryptStatus.textContent=encrypting?key?'New cloud backups of '+name+' are encrypted with key '+key.id+'. Earlier unencrypted files stay in the cloud until you delete them there.':'The recovery key is missing on this device, so '+name+' uploads nothing. Add it under Recovery key.'
+      :'New cloud backups of '+name+' are readable by the storage provider. Each app and each device has its own switch. Update the app on every device before turning it on.';
+    encryptStatus.classList.toggle('sp-warning',encrypting&&!key);
+    if(!key)ui.keyShown=false;
+    keyShow.textContent=ui.keyShown?'Hide recovery key':'Show recovery key';keyText.textContent=ui.newKey?.text||(ui.keyShown?key.key:'');
+    keyDisplay.hidden=!ui.newKey&&!ui.keyShown;newKeyForm.hidden=!ui.newKey;keyForm.hidden=!!ui.newKey;
     keySummary.textContent=key?'Saved on this device · ID '+key.id:'Only for encrypted backups';
     connection.hidden=!crypto;troubleshooting.hidden=!cfg||!crypto;
     connectionSummary.textContent=cfg?'Endpoint, bucket, keys and config file':'Required before the first backup';

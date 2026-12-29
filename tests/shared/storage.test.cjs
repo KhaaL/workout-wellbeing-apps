@@ -291,7 +291,8 @@ test('Automatic separate-file mode retains both devices’ independent backups d
   const backups=[...store.objects].filter(([key])=>key.includes('.snapshots/'));
   assert.equal(backups.length,2);assert.equal(new Set(backups.map(([key])=>key)).size,2);
   assert.deepEqual(backups.map(([,entry])=>JSON.parse(entry.raw).history[0].id).sort(),['old','second']);
-  assert.equal(store.objects.get('bike-cardio-backup.json').raw,original);assert.ok(store.calls.every(c=>c.key.includes('.snapshots/')));
+  assert.equal(store.objects.get('bike-cardio-backup.json').raw,original);// The bucket listing that looks for encrypted files has no object key.
+  assert.ok(store.calls.every(c=>c.key.includes('.snapshots/')||c.method==='GET'&&c.key!=='bike-cardio-backup.json'));
   assert.equal(first.bike.remote.readRemoteWork().pending,false);assert.equal(first.bike.remote.configPayload().syncMode,'immutable');
   await assert.rejects(first.bike.remote.s3Request(automatic,'PUT','{}',{headers:{'if-none-match':'*'}}),/newly generated/);
 });

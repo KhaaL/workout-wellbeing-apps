@@ -1,4 +1,4 @@
-/* Encrypted backups, reading only. A backup is sealed with AES-256-GCM under
+/* Encrypted backups. A backup is sealed with AES-256-GCM under
    one random 256-bit recovery key, shared by every app on the site. The key is
    random and symmetric, so there is no password to guess and no key exchange
    for a quantum computer to break. STORAGE.md documents the file format. */
@@ -36,6 +36,17 @@ WorkoutStorage.encryption = (() => {
     const key=bytes.slice(0,KEY_BYTES),check=(await digest('wellbeing-recovery-key-check',key)).slice(0,CHECK_BYTES);
     if(check.some((byte,index)=>byte!==bytes[KEY_BYTES+index]))throw new Error('This recovery key has a typing mistake. Check it against your copy.');
     return {key,id:await keyId(key),text:chars.match(/.{4}/g).join('-')};
+  }
+  // A new random key. It is not saved: the person confirms a copy of it first.
+  async function create(){
+    if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
+    const key=crypto.getRandomValues(new Uint8Array(KEY_BYTES)),check=await digest('wellbeing-recovery-key-check',key);
+    let text='',bits=0,count=0;
+    for(const byte of [...key,...check.slice(0,CHECK_BYTES)]){
+      bits=bits<<8|byte;count+=8;
+      while(count>=5){count-=5;text+=ALPHABET[bits>>count];bits&=(1<<count)-1;}
+    }
+    return parseKey(text);
   }
   // null when no key is saved. Throws when browser storage cannot be read.
   function saved(){
@@ -83,5 +94,25 @@ WorkoutStorage.encryption = (() => {
       return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));
     }catch(error){throw failure('encrypted-unreadable','This encrypted backup is damaged or was changed, so it was not opened.');}
   }
-  return {STORAGE_KEY,FILE_BYTES,available,parseKey,saved,save,forget,isEncrypted,open};
+  function encode(bytes){
+    let text='';for(let at=0;at<bytes.length;at+=32768)text+=String.fromCharCode(...bytes.subarray(at,at+32768));
+    return btoa(text);
+  }
+  /* Seals backup text with the saved key and a new nonce, then opens the result
+     as a check. Never falls back to plain text: without a usable key it throws. */
+  async function seal(text,app){
+    if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
+    const record=saved();let parsed;
+    try{parsed=record&&await parseKey(record.key);}catch(error){parsed=null;}
+    if(!parsed)throw failure('recovery-key','Encrypt cloud backups is on, and this device has no usable recovery key. Add it under Backups & cloud storage → Recovery key.');
+    const content=utf8(text);
+    if(content.length>WorkoutStorage.BACKUP_MAX_BYTES)throw new Error('Backup exceeds 8 MiB limit');
+    const iv=crypto.getRandomValues(new Uint8Array(12)),additionalData=utf8([KIND,FORMAT,app,parsed.id].join('\n'));
+    const key=await crypto.subtle.importKey('raw',parsed.key,'AES-GCM',false,['encrypt']);
+    const sealed=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,content));
+    const file={kind:KIND,format:FORMAT,app,keyId:parsed.id,nonce:encode(iv),ciphertext:encode(sealed)};
+    if(JSON.stringify(await open(file,app))!==JSON.stringify(JSON.parse(text)))throw new Error('The encrypted backup failed its check. Nothing was uploaded.');
+    return JSON.stringify(file);
+  }
+  return {STORAGE_KEY,FILE_BYTES,available,parseKey,create,saved,save,forget,isEncrypted,isEncryptedText:text=>typeof text==='string'&&text.startsWith('{"kind":"'+KIND+'"'),open,seal};
 })();
