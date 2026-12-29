@@ -49,7 +49,7 @@ WorkoutStorage.renderRemoteTools = function(container, remote, download, parts) 
     const row=element('div',null,list);row.className='setting-block';
     paragraph(new Date(item.at).toLocaleString()+' · '+(item.size/1024).toFixed(1)+' KiB',row);
     paragraph(item.key,row).style.overflowWrap='anywhere';
-    if(item.summary)paragraph(`${item.summary.records} ${item.summary.recordLabel}${item.summary.hasActive?' · includes a saved workout':''}${item.summary.exportedAt?' · backup exported '+new Date(item.summary.exportedAt).toLocaleString():''}`,row);
+    if(item.summary)paragraph(`${item.summary.records} ${item.summary.recordLabel}${item.summary.hasActive?' · includes a saved workout':''}${item.summary.encrypted?' · encrypted':''}${item.summary.exportedAt?' · backup exported '+new Date(item.summary.exportedAt).toLocaleString():''}`,row);
     const rowActions=actions(row);
     button('Preview','snapshotPreview'+index,()=>remote.remotePreviewSnapshot(item.key),rowActions);
     button('Download','snapshotDownload'+index,async()=>{const file=await remote.remoteDownloadSnapshot(item.key);download(file.raw,file.name);},rowActions);

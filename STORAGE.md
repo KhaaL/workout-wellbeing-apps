@@ -107,6 +107,48 @@ Conditional sync updates one shared object and requires enforced write
 conditions. Verify provider compatibility before selecting it. Retain downloaded
 backups; snapshots accumulate without automatic retention/deletion.
 
+## Encrypted backups
+
+This version opens encrypted backups and saves plain ones. A later version adds
+the switch that encrypts new backups. Update every device first, because older
+versions cannot open an encrypted file.
+
+Settings → Backups & cloud storage → **Recovery key** holds one key for every
+app on the site. It is stored unencrypted in the browser, next to the local
+data it could reveal, and is never uploaded or written to a backup, connection
+file or diagnostics file. Encryption protects files in the bucket from the
+storage provider and from anyone with the bucket credentials. File sizes, times
+and paths stay visible. Without the key, encrypted backups cannot be opened.
+
+When a restore or sync meets an encrypted file:
+
+- With no key, or a different key, cloud backups pause and nothing changes.
+- With the key, the backup restores as usual and keeps a recovery copy. Cloud
+  backups then stay paused, because new files would be plain.
+- Conditional sync never replaces an encrypted copy with a plain one.
+- **Restore from file** opens a downloaded encrypted backup. **Download** under
+  Earlier cloud backups saves the encrypted file as stored.
+
+### File format 1
+
+| Field | Value |
+|---|---|
+| `kind` | `encrypted-backup` |
+| `format` | `1` |
+| `app` | `liftlog`, `bike-cardio`, `tabata` or `checkin` |
+| `keyId` | First 8 bytes of SHA-256(`wellbeing-recovery-key-id\n` + key), lowercase hex |
+| `nonce` | 12 random bytes, new for every file, base64 |
+| `ciphertext` | AES-256-GCM output followed by its 16-byte tag, base64 |
+
+The content is the plain backup as UTF-8 JSON, at most 8 MiB. The additional
+authenticated data is `encrypted-backup`, `1`, the app and the key ID, joined
+with newlines. The object path is not included, because conditional sync copies
+files unchanged to dated paths.
+
+The recovery key is 32 random bytes. Its text is those bytes and the first
+3 bytes of SHA-256(`wellbeing-recovery-key-check\n` + key), written as 56
+Crockford base32 characters in groups of 4.
+
 ## Troubleshooting
 
 | Symptom | Check |

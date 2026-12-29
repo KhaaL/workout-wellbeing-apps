@@ -1,0 +1,87 @@
+/* Encrypted backups, reading only. A backup is sealed with AES-256-GCM under
+   one random 256-bit recovery key, shared by every app on the site. The key is
+   random and symmetric, so there is no password to guess and no key exchange
+   for a quantum computer to break. STORAGE.md documents the file format. */
+WorkoutStorage.encryption = (() => {
+  'use strict';
+  const STORAGE_KEY='wellbeing.recovery-key.v1',KIND='encrypted-backup',FORMAT=1;
+  const ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ',KEY_BYTES=32,CHECK_BYTES=3,KEY_CHARS=56;
+  // Base64 adds a third to the content; the rest is the envelope around it.
+  const FILE_BYTES=Math.ceil((WorkoutStorage.BACKUP_MAX_BYTES+16)/3)*4+1024;
+  const utf8=text=>new TextEncoder().encode(text);
+  const hex=bytes=>Array.from(bytes,byte=>byte.toString(16).padStart(2,'0')).join('');
+  const available=()=>!!globalThis.crypto?.subtle;
+  const sha256=async bytes=>new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  /* `hold` marks an error that a retry cannot fix. It is the pause code cloud
+     backups take, so nothing is restored, overwritten or uploaded meanwhile. */
+  function failure(hold,message){const error=new Error(message);error.hold=hold;return error;}
+  async function digest(label,key){
+    const prefix=utf8(label+'\n'),input=new Uint8Array(prefix.length+key.length);
+    input.set(prefix);input.set(key,prefix.length);return sha256(input);
+  }
+  // Names a key without revealing it: one-way, over 256 random bits.
+  const keyId=async key=>hex((await digest('wellbeing-recovery-key-id',key)).slice(0,8));
+  /* 32 key bytes and a 3-byte checksum as 56 Crockford base32 characters. Case,
+     spaces and hyphens do not matter; O reads as 0, and I and L as 1. */
+  async function parseKey(text){
+    if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
+    const chars=String(text??'').toUpperCase().replace(/[\s-]/g,'').replace(/O/g,'0').replace(/[IL]/g,'1');
+    if(chars.length!==KEY_CHARS)throw new Error('A recovery key has '+KEY_CHARS+' letters and digits; this one has '+chars.length+'.');
+    const bytes=new Uint8Array(KEY_BYTES+CHECK_BYTES);let bits=0,count=0,at=0;
+    for(const char of chars){
+      const value=ALPHABET.indexOf(char);if(value<0)throw new Error('A recovery key has only letters and digits, without U.');
+      bits=bits<<5|value;count+=5;
+      if(count>=8){count-=8;bytes[at++]=bits>>count;bits&=(1<<count)-1;}
+    }
+    const key=bytes.slice(0,KEY_BYTES),check=(await digest('wellbeing-recovery-key-check',key)).slice(0,CHECK_BYTES);
+    if(check.some((byte,index)=>byte!==bytes[KEY_BYTES+index]))throw new Error('This recovery key has a typing mistake. Check it against your copy.');
+    return {key,id:await keyId(key),text:chars.match(/.{4}/g).join('-')};
+  }
+  // null when no key is saved. Throws when browser storage cannot be read.
+  function saved(){
+    const raw=localStorage.getItem(STORAGE_KEY);if(raw==null)return null;
+    try{const record=JSON.parse(raw);return typeof record?.key==='string'&&typeof record.id==='string'?{id:record.id,key:record.key}:null;}catch(error){return null;}
+  }
+  async function save(text){
+    const parsed=await parseKey(text);
+    localStorage.setItem(STORAGE_KEY,JSON.stringify({version:1,id:parsed.id,key:parsed.text}));
+    return parsed.id;
+  }
+  const forget=()=>localStorage.removeItem(STORAGE_KEY);
+  const isEncrypted=value=>!!value&&typeof value==='object'&&value.kind===KIND;
+  function decode(text,name){
+    try{
+      if(typeof text!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(text))throw new Error('base64');
+      return Uint8Array.from(atob(text),char=>char.charCodeAt(0));
+    }catch(error){throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid '+name+'.');}
+  }
+  /* Returns the backup inside an encrypted file. The app, format and key id are
+     authenticated with the content. The object path is not, because sync copies
+     a file unchanged to a dated path. */
+  async function open(file,app){
+    if(!isEncrypted(file))throw new Error('Not an encrypted backup.');
+    if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
+    if(file.format!==FORMAT){
+      if(Number.isSafeInteger(file.format)&&file.format>FORMAT)throw failure('encrypted-unreadable','This encrypted backup is from a newer app version. Update the app, then try again.');
+      throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid format.');
+    }
+    if(file.app!==app)throw failure('encrypted-unreadable','This encrypted backup belongs to a different app.');
+    if(typeof file.keyId!=='string'||!/^[0-9a-f]{16}$/.test(file.keyId))throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid key ID.');
+    const record=saved();
+    if(!record)throw failure('recovery-key','This backup is encrypted. Add its recovery key under Backups & cloud storage → Recovery key.');
+    let parsed;
+    try{parsed=await parseKey(record.key);}
+    catch(error){throw failure('recovery-key','The recovery key saved on this device is damaged. Enter it again under Recovery key.');}
+    if(parsed.id!==file.keyId)throw failure('recovery-key','This backup needs the recovery key with ID '+file.keyId+'. This device has '+parsed.id+'.');
+    const iv=decode(file.nonce,'nonce'),ciphertext=decode(file.ciphertext,'content');
+    if(iv.length!==12||ciphertext.length<=16)throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid length.');
+    if(ciphertext.length>WorkoutStorage.BACKUP_MAX_BYTES+16)throw failure('encrypted-unreadable','This encrypted backup exceeds the 8 MiB limit.');
+    const additionalData=utf8([KIND,FORMAT,app,file.keyId].join('\n'));
+    try{
+      const key=await crypto.subtle.importKey('raw',parsed.key,'AES-GCM',false,['decrypt']);
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,ciphertext);
+      return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));
+    }catch(error){throw failure('encrypted-unreadable','This encrypted backup is damaged or was changed, so it was not opened.');}
+  }
+  return {STORAGE_KEY,FILE_BYTES,available,parseKey,saved,save,forget,isEncrypted,open};
+})();

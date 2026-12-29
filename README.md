@@ -225,6 +225,7 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `apps/bike-cardio/heart-rate.js`, `bluetooth.js` | HR packet interpretation, measured coverage and H10 connection lifecycle |
 | `apps/bike-cardio/storage-adapter.js` | Bike schema, legacy migration and engine adapter |
 | `packages/storage-engine/local.js` | Saving, failure reporting, recovery and durable replacement |
+| `packages/storage-engine/encryption.js` | Recovery key and opening encrypted backups |
 | `packages/storage-engine/remote.js` | S3 signing, separate-file backups, conditional sync, retries and recovery |
 | `packages/storage-ui/` | Shared storage summary, Backups & cloud storage panel, provider checks and backup browser |
 | `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates and read-only activity across apps (`activity.js`) |
@@ -306,6 +307,9 @@ checks and conflicts stay per app, so apps never read each other's files.
   If another app already saved a different one, that app keeps its own
   connection and offers **Use the shared connection…**; forgetting its own
   connection also returns it to the shared one.
+- One recovery key under `wellbeing.recovery-key.v1` opens encrypted backups in
+  every app. This version reads encrypted backups and saves plain ones; see
+  [STORAGE.md](STORAGE.md#encrypted-backups).
 - The bucket's CORS rules need only the site's origin, and the key must allow
   every app's backup path.
 

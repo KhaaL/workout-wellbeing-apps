@@ -210,6 +210,6 @@ The list matches the files the Foodlog commit (`f339907`) touched.
   storage namespace, so it needs a migration once real data exists.
 - Severity scale: decided, 1 to 5 (replaced 3 levels in data version 3).
 - Mood scale: 5 faces or labels, or a two-axis mood and energy grid.
-- Backup privacy: the shared engine uploads plain JSON to the user's own
-  bucket. Client-side encryption would be a shared-engine change for every
-  app, so it belongs in its own change if wanted.
+- Backup privacy: decided, client-side encryption in the shared engine with
+  one recovery key and a switch per app. Every app reads encrypted backups
+  now; saving them is a later release. See `STORAGE.md`.

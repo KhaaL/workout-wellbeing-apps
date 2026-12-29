@@ -10,6 +10,9 @@ WorkoutStorage.pauseReasons = {
   conflict:()=>'Paused because this device and the cloud hold different data. Choose which copy to keep.',
   snapshot:()=>'Paused when you chose a cloud backup to restore.',
   provider:()=>'Paused by the storage provider check. Its results are under Troubleshooting.',
+  'recovery-key':()=>'Paused because the cloud backup is encrypted and this device does not have its recovery key. Add it under Recovery key.',
+  encrypted:()=>'Paused because the cloud backup is encrypted and this version saves only plain backups.',
+  'encrypted-unreadable':()=>'Paused because an encrypted cloud backup could not be opened. The cloud file is unchanged.',
   storage:()=>'Paused because this browser could not read or save the pause setting.'
 };
 WorkoutStorage.storageSummary = function(input){

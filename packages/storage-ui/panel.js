@@ -42,6 +42,7 @@ WorkoutStorage.createPersistence = function({askedKey, onChange}) {
 
 WorkoutStorage.createStoragePanel = function(options) {
   const {remote,persistence,backup,namespace,download}=options,name=options.appName,prefix=namespace.split('.')[0];
+  const encryption=WorkoutStorage.encryption;
   const css={button:'btn',primary:'btn btn-primary',danger:'btn btn-danger'};
   const confirm=options.confirm,toast=options.toast,changed=()=>options.onChange?.();
   const ui={draft:null,saving:false,remoteBusy:false,message:'',error:false,connectionOpen:null};
@@ -102,7 +103,7 @@ WorkoutStorage.createStoragePanel = function(options) {
   const fileDescription=hint(''),backupAge=hint('',{id:'backupAge'});
   const fileBlock=block('Backup file',fileDescription,backupAge,actions(
     button('exportBackup','Download full backup',css.button,()=>{backup.download();refresh();}),
-    fileButton('importBackup','Restore from file','.json,application/json',async file=>{const raw=await readJSON(file,WorkoutStorage.FILE_MAX_BYTES);WorkoutStorage.rejectRetiredHandoff(raw);if(await backup.restore(raw))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
+    fileButton('importBackup','Restore from file','.json,application/json',async file=>{let raw=await readJSON(file,WorkoutStorage.FILE_MAX_BYTES);if(encryption.isEncrypted(raw))raw=await encryption.open(raw,prefix);WorkoutStorage.rejectRetiredHandoff(raw);if(await backup.restore(raw))toast('Backup restored. Cloud backups stay paused until you review them.');refresh();changed();})));
   function backupInfo(){
     if(backup.info)return backup.info();
     const file=Number(backup.fileAt?.())||0,cloud=Number(remote.loadRemoteConfig()?.lastBackupAt)||0,at=Math.max(file,cloud);
@@ -170,12 +171,38 @@ WorkoutStorage.createStoragePanel = function(options) {
   const connectionSummary=el('small'),connection=el('details',{id:'cloudConnection',className:'sp-details'},el('summary',{},el('span',{className:'sp-summary'},el('span',{text:'Connection'}),connectionSummary)),scope,form,connectionTools);
   connection.addEventListener('toggle',()=>{ui.connectionOpen=connection.open;});
 
+  // The recovery key opens encrypted backups. One key serves every app on this
+  // site; it is never uploaded or written to a backup, config or diagnostics file.
+  const keyInput=el('input',{id:'recoveryKey',autocapitalize:'characters',spellcheck:false,autocomplete:'off'});
+  const keyStatus=hint('',{id:'recoveryKeyStatus',role:'status'}),keySummary=el('small');
+  const keySave=el('button',{type:'submit',id:'saveRecoveryKey',className:css.primary,text:'Save recovery key'});
+  const keyForget=button('forgetRecoveryKey','Forget recovery key…',css.danger,async()=>{
+    if(!await confirm('Forget the recovery key?','This removes the key from this browser for every app on this site. Encrypted backups cannot be opened here until you enter it again. Without a copy elsewhere, they can never be opened.','Forget recovery key',true))return;
+    encryption.forget();keyInput.value='';keyMessage('Recovery key forgotten.');refresh();
+  });
+  const keyForm=el('form',{id:'recoveryKeyForm',className:'sp-form',noValidate:true},
+    hint('Needed only to open encrypted backups. One key serves every app on this site. It is stored unencrypted in this browser and is never uploaded.'),
+    field('Recovery key',keyInput),keyStatus,actions(keySave,keyForget));
+  const recoveryKey=el('details',{id:'recoveryKeySection',className:'sp-details'},el('summary',{},el('span',{className:'sp-summary'},el('span',{text:'Recovery key'}),keySummary)),keyForm);
+  function keyMessage(text,error=false){keyStatus.textContent=text;keyStatus.classList.toggle('sp-warning',error);keyStatus.setAttribute('role',error?'alert':'status');}
+  const savedKey=()=>{try{return encryption.saved();}catch(error){return null;}};
+  keyForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    try{
+      const parsed=await encryption.parseKey(keyInput.value),current=savedKey();
+      if(current&&current.id!==parsed.id&&!await confirm('Replace the recovery key?','This device has key '+current.id+'. Backups encrypted with it cannot be opened here after key '+parsed.id+' replaces it.','Replace recovery key',true))return;
+      await encryption.save(parsed.text);keyInput.value='';
+      keyMessage('Recovery key saved.'+(['recovery-key','encrypted-unreadable'].includes(remote.remotePauseInfo()?.code)?' Cloud backups stay paused until you resume them.':''));
+    }catch(error){keyMessage(error.message,true);}
+    refresh();
+  });
+
   // Troubleshooting: the provider check and diagnostics, collapsed.
   const toolsSummary=el('small'),tools=el('div',{id:'remoteTools',className:'remote-tools'});
   const troubleshooting=el('details',{id:'storageTools',className:'sp-details'},el('summary',{},el('span',{className:'sp-summary'},el('span',{text:'Troubleshooting'}),toolsSummary)),tools);
   const noCrypto=el('p',{className:'sp-warning',text:'Cloud backup needs the Web Crypto API, only available in a secure context (https:// or localhost). It is unavailable here.'});
 
-  const root=el('div',{className:'storage-panel'},recoveryBox,fileBlock,deviceBlock,cloudBlock,connection,troubleshooting);
+  const root=el('div',{className:'storage-panel'},recoveryBox,fileBlock,deviceBlock,cloudBlock,connection,recoveryKey,troubleshooting);
   // A new form starts path-style: most S3-compatible services accept it. A
   // saved connection shows the backup path in use, the default included.
   function draftFromConfig(cfg){return {endpoint:cfg?.endpoint||'',region:cfg?.region||'',bucket:cfg?.bucket||'',objectKey:cfg?cfg.objectKey||remote.defaultObjectKey:'',accessKeyId:cfg?.accessKeyId||'',secretAccessKey:'',syncMode:remote.syncMode(cfg),pathStyle:cfg?!!cfg.pathStyle:true};}
@@ -240,6 +267,8 @@ WorkoutStorage.createStoragePanel = function(options) {
     for(const [id,node] of Object.entries(buttons)){node.disabled=id!=='pause'&&busy;node.className=shown.find(item=>item.id===id)?.primary?css.primary:css.button;}
     // Without a connection these clear their containers.
     if(crypto)WorkoutStorage.renderRemoteTools(snapshots,remote,download,['snapshots']);
+    const key=savedKey();recoveryKey.hidden=!crypto;keyForget.hidden=!key;
+    keySummary.textContent=key?'Saved on this device · ID '+key.id:'Only for encrypted backups';
     connection.hidden=!crypto;troubleshooting.hidden=!cfg||!crypto;
     connectionSummary.textContent=cfg?'Endpoint, bucket, keys and config file':'Required before the first backup';
     connection.open=ui.connectionOpen==null?!cfg:ui.connectionOpen;

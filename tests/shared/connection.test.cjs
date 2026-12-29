@@ -14,7 +14,7 @@ function site(entries=[]){
     localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>{writes.push(k);map.set(k,String(v));},removeItem:k=>map.delete(k)},
     setTimeout:()=>0,clearTimeout:()=>{},addEventListener:(type,fn)=>{if(type==='storage')listeners.push(fn);}};
   ctx.window=ctx;vm.createContext(ctx);
-  for(const file of ['packages/storage-engine/local.js','packages/storage-engine/remote.js','packages/storage-ui/connection.js','apps/tabata/timer-core.js','apps/tabata/storage-adapter.js','packages/app-ui/markdown.js','apps/checkin/checkin-core.js','apps/checkin/storage-adapter.js'])
+  for(const file of ['packages/storage-engine/local.js','packages/storage-engine/encryption.js','packages/storage-engine/remote.js','packages/storage-ui/connection.js','apps/tabata/timer-core.js','apps/tabata/storage-adapter.js','packages/app-ui/markdown.js','apps/checkin/checkin-core.js','apps/checkin/storage-adapter.js'])
     vm.runInContext(fs.readFileSync(path.join(root,file),'utf8'),ctx);
   ctx.refreshes=refreshes;
   const options=name=>`{toast:()=>{},confirm:async()=>true,onLocalStatus:()=>{},onRemoteStatus:()=>{},onBusy:()=>{},onRefresh:()=>{refreshes.${name}++;},onRestore:()=>{}}`;
