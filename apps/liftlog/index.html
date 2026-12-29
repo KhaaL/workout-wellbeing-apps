@@ -143,6 +143,7 @@ html.session-active body{ padding-bottom:0; }        /* the bar pads its own saf
 html.session-active .app-footer{ display:none; }     /* keyboard help is still ? and Settings */
 .view-head{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-4); flex-wrap:wrap; margin-bottom:var(--sp-5); }
 .view-head h1{ font-weight:700; letter-spacing:-.022em; }
+.view-head > .is-line{ display:flex; flex-wrap:wrap; align-items:baseline; column-gap:var(--sp-3); }
 .view-sub{ color:var(--muted); font-size:var(--fs-sm); }
 .section-title{ display:flex; align-items:center; gap:var(--sp-3); margin:var(--sp-6) 0 var(--sp-3); }
 .section-title h2,.section-title h3{ font-weight:700; font-size:var(--fs-md); }
@@ -257,8 +258,9 @@ kbd{
 /* An archived exercise stays in the Exercises list, dimmed. */
 .ex-row.is-archived{ opacity:.72; }
 /* The last finished session, above the routine list on the Workout tab. */
-.last-session-row{ display:flex; gap:var(--sp-3); align-items:baseline; flex-wrap:wrap; }
-.last-session{ border-left:3px solid var(--success); }
+.last-session-row{ display:flex; gap:var(--sp-1) var(--sp-3); align-items:baseline; flex-wrap:wrap; }
+.last-session{ border-left:3px solid var(--success); position:relative; }
+.last-session .list-open{ width:100%; }
 
 /* ============================================================
    ACTIVE WORKOUT
@@ -346,6 +348,13 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .workout-title-row .ex-name{ flex:0 1 auto; min-width:0; }
 .workout-title-row .ex-links{ flex:none; }
 .ex-links.is-icons{ gap:2px; }
+/* The exercise's note, or its last session when it has no note, shares the
+   title's row: under the name on a wide screen, beside the icons on a phone. */
+.workout-title-row > .ex-notes{ order:1; flex:1 0 100%; margin:0; }
+.workout-title-row:has(> .ex-notes){ flex-wrap:wrap; }
+/* a long note wraps in its column, so Finish keeps its place beside it */
+.workout-head > div:first-child{ flex:1 1 240px; min-width:0; }
+.workout-title-row > .last-line{ flex:1 1 0; min-width:0; margin:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .ex-links.is-icons .how-to{ width:44px; height:44px; min-height:44px; padding:0; justify-content:center; border-radius:var(--radius); }
 .ex-links.is-icons .how-to .ic{ width:20px; height:20px; }
 .ex-links.is-icons .how-to:hover{ background:var(--surface-2); }
@@ -557,6 +566,15 @@ button.ab-slot{ cursor:pointer; }
   .actionbar.is-resettable #timer-toggle span{ display:none; }
   .actionbar.is-resettable #timer-toggle{ min-width:44px; padding-inline:10px; }
 }
+/* On a phone the label sits beside the buttons, where the row is empty. It
+   keeps its own line while Reset, a group's name or other rests need the room. */
+@media (max-width:640px){
+  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]){ flex-direction:row; align-items:center; }
+  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]) .ab-meta{ order:1; flex:1; margin:0; }
+  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]) .ab-for{
+    padding:0; margin:0; font-size:var(--fs-xs); line-height:1.25; text-align:right;
+    white-space:normal; overflow-wrap:anywhere; }
+}
 @keyframes flash-done{ 0%,100%{ background:var(--surface);} 30%{ background:var(--success-soft);} }
 .actionbar.is-done{ animation:flash-done 1.2s ease 2; }
 /* Width alone is the wrong test: a phone in landscape is wider than 720px and
@@ -592,11 +610,10 @@ button.ab-slot{ cursor:pointer; }
 .overview-row.is-current-row .ov-open{ font-weight:650; }
 /* .item-name and .item-actions carry bottom padding for the routine editor's
    baseline-aligned grid; here it is 13px of nothing, once per row. */
-.overview-row .item-name{ padding-bottom:0; }
-/* Name on one line, state on the next: the logged sets of a finished exercise
-   are as long as they are, and wrapping them beside the name squeezed it into
-   a column. A row with nothing to say under its name (not started yet) is
-   one line. */
+.overview-row .item-name{ padding-bottom:0; white-space:normal; }
+/* A row with only a set count has it beside the name. Anything longer, such as
+   the logged sets of a finished exercise, goes under the name: beside it, it
+   squeezed the name into a column. */
 .overview-row{ grid-template-columns:44px minmax(0,1fr); }
 .overview-row .item-name{ display:grid; grid-template-columns:minmax(0,1fr) auto; column-gap:var(--sp-2); row-gap:2px; align-items:center; min-width:0; }
 .overview-row .ov-title, .overview-row .ov-meta{ grid-column:1; }
@@ -608,7 +625,11 @@ button.ab-slot{ cursor:pointer; }
 .overview-row{ position:relative; }
 .overview-row .ov-open::after{ content:''; position:absolute; inset:0 0 0 calc(44px + var(--sp-3)); }
 .overview-row .ov-chev{ grid-column:2; grid-row:1 / span 2; color:var(--muted); display:flex; }
-.overview-row .ov-title{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.overview-row .ov-title{ min-width:0; overflow-wrap:anywhere; }
+.overview-row.is-short{ padding-block:var(--sp-1); }
+.overview-row.is-short .item-name{ grid-template-columns:minmax(0,1fr) auto auto; margin-block:0; }
+.overview-row.is-short .ov-meta{ grid-column:2; white-space:nowrap; }
+.overview-row.is-short .ov-chev{ grid-column:3; grid-row:1; }
 .overview-row .ov-meta{ min-width:0; white-space:normal; color:var(--muted); font-size:var(--fs-xs); font-weight:400; font-variant-numeric:tabular-nums; }
 /* Finished with, but still a row like the others — dimmed, not different. */
 .overview-row.is-settled .ov-title{ color:var(--muted); }
@@ -679,6 +700,11 @@ button.ab-slot{ cursor:pointer; }
   .list-row.is-openable{ flex-wrap:wrap; }
   .list-row.is-openable .list-open{ flex-basis:100%; }
   .list-row.is-openable .list-actions{ padding:0 var(--sp-4) var(--sp-3); margin-top:calc(-1 * var(--sp-1)); }
+  /* Start is one short button: it takes the arrow's place at the end of the row */
+  .list-row.is-top{ flex-wrap:nowrap; }
+  .list-row.is-top .list-open{ flex-basis:0; }
+  .list-row.is-top .list-open > .chev{ display:none; }
+  .list-row.is-top .list-actions{ padding:0 var(--sp-4) 0 0; margin:0; }
 }
 
 .hist-row{ width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--border); cursor:pointer; padding:var(--sp-3) var(--sp-4); display:grid; grid-template-columns:minmax(170px,2.2fr) repeat(3,minmax(70px,1fr)) 24px; gap:var(--sp-3); align-items:center; }
@@ -692,6 +718,7 @@ button.ab-slot{ cursor:pointer; }
 .hist-title{ min-width:0; line-height:1.35; }
 .hist-title b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .hist-title .k{ display:block; margin-top:2px; }
+.hist-title .status-chip{ display:inline-block; white-space:nowrap; }
 .md-note{ border-left:3px solid var(--border-strong); padding-left:var(--sp-3); }
 .md-note p{ margin:0 0 var(--sp-2); }
 .md-note p:last-child{ margin-bottom:0; }
@@ -886,6 +913,14 @@ button.ab-slot{ cursor:pointer; }
   html.workout-screen .workout-pad{ padding-block:0; }
   html.workout-screen .workout-head > div:first-child{ flex:1; }
   html.workout-screen .workout-title-row{ justify-content:flex-end; }
+  /* The title is in the strip, so the text takes its place. Beside icons it is
+     narrower and gets more lines, so a long note shows as much as below them.
+     Four icons leave too little width: the note stays under them. */
+  html.workout-screen .workout-title-row:has(> .ex-notes){ flex-wrap:nowrap; padding-block:var(--sp-2) 0; }
+  html.workout-screen .workout-title-row > .ex-notes{ order:-1; flex:1 1 0; min-width:0; }
+  html.workout-screen .workout-title-row > .last-line{ order:-1; white-space:normal; }
+  html.workout-screen .workout-title-row:has(.ex-links > :nth-child(4)){ flex-wrap:wrap; }
+  html.workout-screen .workout-title-row:has(.ex-links > :nth-child(4)) > .ex-notes{ order:1; flex:1 0 100%; }
 }
 .item-name{ font-weight:600; font-size:var(--fs-sm); padding-bottom:9px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 /* Routine editor rows share one line: the handle, the name, the plan and the
@@ -946,9 +981,11 @@ html.is-reordering, html.is-reordering *{ overflow-anchor:none; }
 @media (max-width:640px){
   .item-row{ grid-template-columns:44px 1fr 1fr; }
   .item-row > .item-name{ grid-column:2 / -1; padding-bottom:2px; line-height:inherit; }
-  .item-row > .grip{ grid-row:1 / span 5; align-self:center; }
+  .item-row > .grip{ grid-row:1 / span 3; align-self:center; }
   .item-row .field:last-of-type:nth-of-type(odd){ grid-column:2 / -1; }
-  .item-row .item-actions{ grid-column:2 / -1; justify-content:flex-end; }
+  /* the pencil shares the name's line */
+  .item-row .item-actions{ grid-column:3; grid-row:1; align-self:center; justify-content:flex-end; }
+  .item-row:not(.has-plan) > .item-name{ grid-row:1; padding-right:52px; line-height:var(--control-h); }
   .item-row .set-plan-summary{ grid-column:2 / -1; }
   /* A set plan row is two lines: the name, then the plan with its pencil. */
   .item-row.has-plan{ grid-template-columns:44px minmax(0,1fr) auto; }
@@ -1293,6 +1330,10 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
   .workout-pad{ padding-top:var(--sp-2); padding-bottom:var(--sp-2); }
   /* a standing coaching note, not this set's instructions */
   .ex-notes{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
+  .ex-links + .ex-notes{ -webkit-line-clamp:3; }
+  .ex-links:has(> :nth-child(3)) + .ex-notes{ -webkit-line-clamp:4; }
+  .ex-links:has(> :nth-child(4)) + .ex-notes{ -webkit-line-clamp:2; }
+  .sets-foot{ margin-top:var(--sp-1); }
   /* weight and reps are not the same size problem: "142.5" needs room, "12"
      does not, and the fixed columns leave little to share out at 320px */
   .sets{ --mark-w:12px; --sets-cols:var(--mark-w) 1.4fr 1fr 50px 46px 40px; gap:6px; }
@@ -2140,7 +2181,7 @@ function freshUI(){
     overviewOpen:false,         /* whether the session-overview drawer is expanded */
     detail:null,                /* {kind, id} of the item shown in the detail sheet */
     notesOpen:false,            /* the session note's field is open; closed, its row shows the first line */
-    lastOpenFor:null,           /* exerciseId whose last-session line is open in the active workout */
+    lastOpen:null,              /* {id, open}: the history icon's choice for one exercise; null follows lastSessionInTitle */
     routineDraft:null,          /* object while editing a routine */
     routineError:'',
     pairKind:'eitherOf', pairScope:'routine',
@@ -5248,7 +5289,8 @@ function htmlActiveWorkout(w){
     '<div class="pad workout-pad">' +
       '<div class="workout-head">' +
         '<div>' +
-          (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + htmlExerciseLinks(ex) + '</div>' : '') +
+          (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + htmlExerciseLinks(ex) +
+            (ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : lastSessionInTitle(ex) ? lastLineHTML(ex) : '') + '</div>' : '') +
         '</div>' +
         '<div class="workout-head-actions">' +
           '<button type="button" class="btn' + (workoutReadyToFinish(w) ? ' btn-primary' : '') + '" data-action="finish-workout">' + IC.flag +
@@ -5690,8 +5732,24 @@ function htmlDoneSetRow(ex, s, n, metric){
 /* The icons beside the title: left out of progression, instructions, the
    how-to link and last session's work. Read from the library rather than from the session's own copy of the
    exercise: a link corrected today should work in a session started yesterday. */
+/* Last session's work is one line that the history icon shows and hides. An
+   exercise with no note and at most two icons has room for it on the title's
+   row, so there it starts open; elsewhere it opens below the row. */
+function lastSessionInTitle(ex){
+  const def = exerciseById(ex.exerciseId) || {};
+  return !ex.notes && [ex.excludeFromProgression, String(def.instructions || '').trim(), safeUrl(def.url)].filter(Boolean).length < 2;
+}
+function lastSessionOpen(ex){
+  const chosen = ui.lastOpen && ui.lastOpen.id === ex.exerciseId ? ui.lastOpen.open : null;
+  return chosen == null ? lastSessionInTitle(ex) : chosen;
+}
+function lastLineHTML(ex){
+  const prev = exerciseStats(ex.exerciseId).last;
+  return prev && lastSessionOpen(ex)
+    ? '<p class="last-line" id="last-line"><strong>' + esc(fmtShortDate(prev.date)) + '</strong> · ' + lastSessionSummary(prev.sets, ex) + '</p>' : '';
+}
 function htmlExerciseLinks(ex){
-  const def = exerciseById(ex.exerciseId), last = exerciseStats(ex.exerciseId).last, open = ui.lastOpenFor === ex.exerciseId;
+  const def = exerciseById(ex.exerciseId), last = exerciseStats(ex.exerciseId).last, open = lastSessionOpen(ex);
   const x = ex.excludeFromProgression, why = x ? 'Not in progression: ' + exclusionText(x) : '';
   const html = (x ? '<button type="button" class="how-to" data-action="exclude-info" aria-haspopup="dialog" ' +
       'aria-label="' + esc(why) + '" title="' + esc(why) + '">' + IC.notrend + '</button>' : '') +
@@ -5711,9 +5769,7 @@ function htmlCurrentExercise(w, ex){
   const wLabel = exerciseLoadLabel(ex);
   const cue = loadCueFor(ex.exerciseId, ex, {held:true});
 
-  /* Last session's work is one line, opened by the history icon beside the title. */
-  const prevHTML = prev && ui.lastOpenFor === ex.exerciseId
-    ? '<p class="last-line" id="last-line"><strong>' + esc(fmtShortDate(prev.date)) + '</strong> · ' + lastSessionSummary(prev.sets, ex) + '</p>' : '';
+  const prevHTML = lastSessionInTitle(ex) ? '' : lastLineHTML(ex);
 
   const currentIdx = ex.sets.findIndex(s => !s.completed);
   const metric = setMetric(ex);
@@ -5767,7 +5823,6 @@ function htmlCurrentExercise(w, ex){
        shows the rest. */
     htmlOrderNote(w, ex) +
     prevHTML +
-    (ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : '') +
     (cue ? loadCueHTML(cue, ex) : '') +
     warmupButtonHTML(ex) +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
@@ -5814,7 +5869,7 @@ function warmupButtonHTML(ex){
     (warmth && !warmth.fresh && !quiet ? '<span class="warmup-note" aria-hidden="true">Already warm from ' + esc(warmth.by) + '</span>' : '') +
     '<button type="button" class="btn btn-sm btn-quiet" data-action="add-warmups" ' +
     'aria-label="Add ' + plural(plan.length, 'warm-up set') + ' to ' + esc(ex.name) + ': ' + esc(what) + esc(said) + '">' +
-    IC.plus + '<span>' + plural(plan.length, 'warm-up set') + (first ? ' · ' + esc(first) : '') + '</span></button></div>';
+    IC.plus + '<span>' + plural(plan.length, 'warm-up set') + (first ? '<span class="narrow-hide"> · ' + esc(first) + '</span>' : '') + '</span></button></div>';
 }
 /* What is inside the session-overview sheet: every exercise in the workout, in
    order, each as the same row — a grip, its name and state, and the same
@@ -5850,8 +5905,6 @@ function overviewSheetHTML(w){
       : ex.skipped ? '<span class="status-chip skip">Skipped</span>'
       : allSetsDone(ex) ? '<span class="status-chip ok">' + icon('check','ic-xs') + ' Done</span>' : '';
     const above = plannedConflict(w.exercises, i);
-    /* A row not started yet is its name alone: the plan's set count was
-       repeated on every row and is on the exercise itself. */
     const meta = (above ? '<span class="status-chip warm" title="Same muscle group as ' + esc(above.name) + '">' + esc(exerciseGroup(ex)) + ' again' +
         '<span class="sr-only">: same muscle group as ' + esc(above.name) + '</span></span> ' : '') +
       (ex.excludeFromProgression ? '<span class="status-chip skip">Not in progression</span> ' : '') +
@@ -5862,7 +5915,7 @@ function overviewSheetHTML(w){
        the one surface (a full-screen sheet) that has to scroll. It answers
        the arrow keys too, so the gesture is never the only way to move a
        row, and its label says so. */
-    html += '<div class="overview-row' + (isNow ? ' is-current-row' : '') + (settled ? ' is-settled' : '') + pairClass + '" data-idx="' + i + '"' +
+    html += '<div class="overview-row' + (isNow ? ' is-current-row' : '') + (settled ? ' is-settled' : '') + (above || ex.excludeFromProgression || settled && logged.length ? '' : ' is-short') + pairClass + '" data-idx="' + i + '"' +
         (isNow ? ' aria-current="step"' : '') + '>' +
       '<button type="button" class="grip" id="ov-grip-' + i + '" data-drag="session-exercises" ' +
         'aria-label="Reorder ' + esc(ex.name) + '. Drag it, or use the up and down arrow keys." ' +
@@ -5933,10 +5986,10 @@ function actionMenu(title, opener, items, label){
   }, { once:true });
   document.body.append(dlg); dlg.showModal();
 }
-/* One tool in the overview's band: a title, a hint, and its button. */
+/* One tool in a band: a title, a hint if it needs one, and its button. */
 function toolRowHTML(title, hint, button, id){
   return '<div class="ov-tool"' + (id ? ' id="' + id + '"' : '') + '><div class="ov-tool-text"><p class="ov-tool-title">' + esc(title) + '</p>' +
-    '<p class="hint">' + esc(hint) + '</p></div>' + button + '</div>';
+    (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div>' + button + '</div>';
 }
 /* Pairing two exercises into a superset mid-session, through the same dialog
    the routine editor uses. Only offered once there are two exercises to pair. */
@@ -6311,12 +6364,13 @@ function lastSessionHTML(){
   const last = sortedWorkouts()[0];
   if (!last) return '';
   return '<section class="panel last-session mt-4" aria-label="Last session">' +
-    '<div class="pad last-session-row">' +
-      '<strong>Last session</strong>' +
-      '<span class="small">' + esc(last.routineName) + '</span>' +
-      '<span class="muted small">' + fmtDate(last.startedAt) + ' · ' + plural(workoutSets(last), 'set') + ' · ' + fmtNum(workoutVolume(last)) + ' ' + unitLabel() + '</span>' +
-      '<button type="button" class="btn btn-sm push-right" data-action="go-history">Open history</button>' +
-    '</div></section>';
+    '<button type="button" class="list-open" data-action="go-history" aria-describedby="last-session-go">' +
+      '<span class="list-main last-session-row">' +
+        '<strong>Last session</strong>' +
+        '<span class="small">' + esc(last.routineName) + '</span>' +
+        '<span class="muted small">' + fmtDate(last.startedAt) + ' · ' + plural(workoutSets(last), 'set') + ' · ' + fmtNum(workoutVolume(last)) + ' ' + unitLabel() + '</span>' +
+      '</span><span class="sr-only" id="last-session-go">Open history</span>' + IC.chev +
+    '</button></section>';
 }
 
 /* A set plan in words: "2 warm-ups · top 1 × 6–8 @ 70 RIR 1 · back-off 2 ×
@@ -6481,12 +6535,10 @@ function htmlRoutineEditor(){
           '><span class="track" aria-hidden="true"></span></span>' +
       '</div>' +
       (ui.routineError ? '<p class="error-text mt-2" role="alert">' + esc(ui.routineError) + '</p>' : '') +
-      '<div class="section-title mt-5"><h2>Exercises</h2><span class="rule"></span>' +
-        '<span class="muted xs">sets × rep range · target RIR / weight</span></div>' +
-      /* One way in for both kinds of pair: the dialog asks which. */
+      '<div class="section-title mt-5"><h2>Exercises</h2><span class="rule"></span></div>' +
+      /* One way in for both kinds of pair: the dialog asks which and says what each does. */
       '<div class="ov-tools routine-tools">' +
-        toolRowHTML('Pair exercises', d.items.length < 2 ? 'Add two exercises to pair them.'
-            : 'A superset alternates two exercises set by set; either of lets you do one or the other.',
+        toolRowHTML('Pair exercises', d.items.length < 2 ? 'Add two exercises to pair them.' : '',
           '<button type="button" class="btn btn-sm" id="routine-pair-open" data-action="pair-choose"' + (d.items.length < 2 ? ' disabled' : '') + '>' +
             IC.plus + '<span>Pair exercises…</span></button>') +
       '</div>';
@@ -6717,7 +6769,7 @@ function historyTabsHTML(){
 }
 const historyPanel = (id, body) => '<div class="history-panel" data-history-panel="' + id + '"' + (historyTab() === id ? '' : ' hidden') + '>' + body + '</div>';
 function viewHistoryContent(){
-  const head = '<div class="view-head"><div><h1>History</h1>' +
+  const head = '<div class="view-head"><div class="is-line"><h1>History</h1>' +
     '<p class="view-sub">' + plural(state.workouts.length, 'logged workout') + '</p></div></div>';
   const ws = sortedWorkouts().map(visibleHistoryWorkout);
   if (!ws.length){
@@ -6774,10 +6826,10 @@ function viewHistoryContent(){
            long ago it was share the muted line under it, which keeps the time
            axis of the list readable without the date fighting the name for
            attention. */
-        '<span class="hist-cell hist-title"><b>' + esc(w.routineName) + '</b><br>' +
+        '<span class="hist-cell hist-title"><b>' + esc(w.routineName) + '</b>' +
           '<span class="k">' + fmtDate(w.startedAt) + ' · ' + relDays(w.startedAt) +
-            (w.exercises.some(ex => ex.excludeFromProgression) ? ' · <span class="status-chip skip">Not in progression</span>' : '') + '</span>' +
-          (query ? '<br><span class="k">' + esc(w.exercises.filter(ex => normalizedExerciseName(ex.name).includes(query) ||
+            (w.exercises.some(ex => ex.excludeFromProgression) ? ' <span class="status-chip skip">Not in progression</span>' : '') + '</span>' +
+          (query ? '<span class="k">' + esc(w.exercises.filter(ex => normalizedExerciseName(ex.name).includes(query) ||
             normalizedExerciseName((historyExerciseById(canonicalExerciseId(ex.exerciseId)) || {}).name).includes(query))
             .map(ex => ex.name).join(' · ')) + '</span>' : '') + '</span>' +
         '<span class="hist-cell hide-m">' + dur + '</span>' +
@@ -7542,8 +7594,8 @@ function viewExercises(){
   const head = '<div class="view-head"><div><h1>Exercises</h1>' +
     '<p class="view-sub">' + plural(active.length, 'exercise') + (archived.length ? ' · ' + archived.length + ' archived' : '') + '</p></div>' +
     '<button type="button" class="btn" data-action="ex-form-toggle">' + IC.plus + '<span>New exercise</span></button></div>';
-  /* What archiving does is said only once there is an archived exercise. */
-  let html = (archived.length ? '<p class="hint mb-3">Archived exercises are hidden in History and add-exercise menus. Unarchive them here to show them again.</p>' : '') +
+  /* What archiving does is said while the archived exercises are shown. */
+  let html = (archived.length && ui.showArchivedExercises ? '<p class="hint mb-3">Archived exercises are hidden in History and add-exercise menus. Unarchive them here to show them again.</p>' : '') +
     '<div class="form-row mb-4"><label class="field flex-2"><span class="cap">Search</span>' +
     '<input type="search" id="ex-search" data-bind="exfilter" value="' + esc(ui.exerciseFilter) + '" ' +
     'placeholder="Name, category or movement" autocomplete="off"></label>' +
@@ -7837,7 +7889,7 @@ const actions = {
     render();
     if (!ui.notesOpen) announce('Session note saved');
   },
-  'last-toggle'(){ const ex = currentExercise(); if (!ex) return; ui.lastOpenFor = ui.lastOpenFor === ex.exerciseId ? null : ex.exerciseId; render(); },
+  'last-toggle'(){ const ex = currentExercise(); if (!ex) return; ui.lastOpen = { id:ex.exerciseId, open:!lastSessionOpen(ex) }; render(); },
 
   'history-tab'(d){ ui.historyTab = HISTORY_TABS.some(([id]) => id === d.tab) ? d.tab : 'sessions'; ui.focus = null; render(); },
   'trend-mode'(d){ ui.trendMode = d.mode === 'muscle' ? 'muscle' : 'exercise'; render(); },

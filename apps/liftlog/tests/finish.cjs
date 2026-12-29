@@ -99,7 +99,12 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await start();
     const day = await page.evaluate(() => new Date(window.testAPI.state.workouts[0].startedAt).toLocaleDateString(undefined, { month:'short', day:'numeric' }));
     assert.equal(await page.locator('#main .prev-perf').count(), 0, 'no standing last-session row');
-    await page.locator('#main [data-action="last-toggle"]').click();
+    /* with no note and at most two icons it starts open on the title's row; the icon hides and shows it */
+    const history = page.locator('#main [data-action="last-toggle"]');
+    assert.equal(await history.getAttribute('aria-expanded'), 'true');
+    await history.click();
+    assert.equal(await page.locator('#last-line').count(), 0);
+    await history.click();
     assert.ok((await page.locator('#last-line').textContent()).startsWith(day), 'the last-session line names the day as the rest of the app does');
 
     /* The flag on the last exercise opens the overview while sets are open, and Finish once none are. */

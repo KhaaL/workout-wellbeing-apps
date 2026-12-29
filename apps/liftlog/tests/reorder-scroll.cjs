@@ -60,6 +60,8 @@ async function dragAndHold(page, handle, y, ms, scroller){
       t.ui.routineDraft = null; t.startRoutine('r1'); t.ui.overviewOpen = true; t.render();
     });
     const body = page.locator('#overview-dlg-body');
+    /* the sheet slides in; measure it once it is still */
+    await page.evaluate(() => Promise.all(document.querySelector('#overview-dlg').getAnimations({ subtree:true }).map(a => a.finished)));
     const top = (await body.boundingBox()).y;
     const sheet = await dragAndHold(page, page.locator('#overview-dlg-body [data-drag]').last(), top + 10, 4000, '#overview-dlg-body');
     assert.ok(sheet.scrolled < -300 && sheet.at < 1, 'holding a session exercise at the top scrolls the sheet to its start');
