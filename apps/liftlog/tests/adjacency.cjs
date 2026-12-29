@@ -155,7 +155,17 @@ const lib = [
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].excludeFromProgression), undefined, 'never flagged on its own');
     await page.locator('#main [data-action="exclude-suggested"]').click();
     assert.deepEqual(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].excludeFromProgression), { reason:'order-conflict' });
-    await page.locator('#main [data-action="exclude-clear"]').click();
+    /* An icon beside the title marks it. The tap gives the reason and the way back. */
+    const mark = page.locator('#main .ex-links [data-action="exclude-info"]'), why = page.getByRole('dialog', { name:'Not in progression: Order conflict' });
+    assert.equal(await mark.getAttribute('aria-label'), 'Not in progression: Order conflict');
+    assert.equal((await page.locator('#main').innerText()).includes('Not in progression'), false, 'the reason takes no line of its own');
+    await mark.click();
+    assert.deepEqual(await why.locator('h2, button').allTextContents(), ['Not in progression: Order conflict', 'Count it again', 'Cancel']);
+    await why.getByRole('button', { name:'Cancel' }).click();
+    assert.deepEqual(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].excludeFromProgression), { reason:'order-conflict' }, 'Cancel changes nothing');
+    await mark.click();
+    await why.getByRole('button', { name:'Count it again' }).click();
+    await mark.waitFor({ state:'detached' });
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].excludeFromProgression), undefined);
 
     /* A wait already spent at the station counts: after 3:20 nothing is added. */
@@ -226,6 +236,6 @@ const lib = [
     assert.deepEqual(kept.sort(), ['order-conflict', 'sleep']);
 
     assert.deepEqual(errors, []);
-    console.log('adjacency: 39 checks passed');
+    console.log('adjacency: 43 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

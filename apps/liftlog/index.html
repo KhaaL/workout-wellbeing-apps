@@ -619,6 +619,9 @@ button.ab-slot{ cursor:pointer; }
 .ov-action{ display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:52px; padding:0 var(--sp-1); border:0; border-bottom:1px solid var(--border);
   background:none; font:inherit; font-size:var(--fs-sm); font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
 .ov-action:last-child{ border-bottom:0; }
+.session-note-row{ padding-block:0; }
+.session-note-row .ov-action{ white-space:nowrap; }
+.session-note-row .ov-action-aside{ flex:1; min-width:0; margin:0; overflow:hidden; text-overflow:ellipsis; text-align:left; }
 .ov-action-aside{ margin-left:auto; font-size:var(--fs-xs); font-weight:400; color:var(--muted); text-align:right; }
 @media (hover:hover){ .ov-action:hover{ background:var(--surface); } }
 .routine-tools, .hedit-tools{ border:1px solid var(--border); border-radius:var(--radius); }
@@ -1811,6 +1814,8 @@ const IC = {
   boxhalf:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M19.5 4.5v12a3 3 0 01-3 3h-12z" fill="currentColor" stroke="none"/></svg>',
   boxcheck:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path d="M8.5 12.2l2.6 2.6 4.9-5.4"/></svg>',
   history:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 102.6-6.1L3.5 8.5"/><path d="M3.5 4v4.5H8M12 7.5V12l3 2"/></svg>',
+  /* left out of progression: a rising trend, struck out */
+  notrend:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l5-5 4 4 8-8M15 8h5v5M4 4l16 16"/></svg>',
   help:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.7 2.7 0 015.2.9c0 1.8-2.6 2.1-2.6 3.9"/><path d="M12 17.3h.01"/></svg>',
   grip:'<svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   pen:'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17zM13.5 6.5l3 3"/></svg>',
@@ -2134,7 +2139,7 @@ function freshUI(){
     prevView:null,
     overviewOpen:false,         /* whether the session-overview drawer is expanded */
     detail:null,                /* {kind, id} of the item shown in the detail sheet */
-    notesOpen:null,             /* session-notes field: null follows the note (open if it has text), true/false is the user's choice */
+    notesOpen:false,            /* the session note's field is open; closed, its row shows the first line */
     lastOpenFor:null,           /* exerciseId whose last-session line is open in the active workout */
     routineDraft:null,          /* object while editing a routine */
     routineError:'',
@@ -2918,6 +2923,7 @@ function normalizeExclusion(x){
   const note = typeof x.note === 'string' ? x.note.trim().slice(0, 200) : '';
   return note ? { reason:x.reason, note } : { reason:x.reason };
 }
+const exclusionText = x => (EXCLUDE_REASONS[x.reason] || 'Other') + (x.note ? ' (' + x.note + ')' : '');
 /* Asks for a reason (and an optional note). Resolves to the flag or null. */
 function askExclusion(title, reason){
   return new Promise(resolve => {
@@ -5049,6 +5055,8 @@ function applyFocus(){
     if (Math.abs(delta) > 1) window.scrollBy(0, delta);
   }
   if (caret && caret.id === el.id && caret.value === el.value && el.setSelectionRange) el.setSelectionRange(caret.start, caret.end);
+  /* a note is added to: selected text would be replaced by the next key */
+  else if (el.tagName === 'TEXTAREA') el.setSelectionRange(el.value.length, el.value.length);
   else if (el.select) el.select();
 }
 function renderNav(){
@@ -5345,13 +5353,14 @@ function stepForward(){
   else if (workoutReadyToFinish(w)) confirmFinishWorkout();
   else { ui.overviewOpen = true; ui.focus = 'overview-title'; render(); }
 }
-/* Collapsed to a button until there is something to say — it used to sit
-   between the sets and the timer at full height, in the middle of the flow. */
-function noteIsOpen(w){ return ui.notesOpen === null ? !!(w.notes || '').trim() : ui.notesOpen; }
+/* The session note is one row below the exercise: its first line, or the way
+   to add one. A tap opens the field in the same place. */
 function htmlSessionNote(w){
-  const open = noteIsOpen(w);
-  /* closed: "Session note…" in the overview is the way in */
-  if (!open) return '';
+  if (!ui.notesOpen){
+    const first = (w.notes || '').split('\n').map(line => line.trim()).find(Boolean) || '';
+    return '<div class="pad divider-top session-note-row">' +
+      ovActionHTML(first ? 'Session note' : 'Add session note…', 'id="session-note-open" data-action="toggle-session-note"', first) + '</div>';
+  }
   return '<div class="pad divider-top session-note">' +
     '<label class="field"><span class="cap">Session note</span>' +
     '<textarea id="wnotes" data-bind="wnotes" rows="4" placeholder="How did it feel? Supports **bold**, _italic_, # headings, - lists, [links](url)">' + esc(w.notes || '') + '</textarea></label>' +
@@ -5669,12 +5678,15 @@ function htmlDoneSetRow(ex, s, n, metric){
       IC.boxcheck + '</button>' +
   '</div>';
 }
-/* The icons beside the title: instructions, the how-to link and last session's
-   work. Read from the library rather than from the session's own copy of the
+/* The icons beside the title: left out of progression, instructions, the
+   how-to link and last session's work. Read from the library rather than from the session's own copy of the
    exercise: a link corrected today should work in a session started yesterday. */
 function htmlExerciseLinks(ex){
   const def = exerciseById(ex.exerciseId), last = exerciseStats(ex.exerciseId).last, open = ui.lastOpenFor === ex.exerciseId;
-  const html = htmlInstructionsButton(def, ex.name, true) + htmlHowTo((def || {}).url, ex.name, true) +
+  const x = ex.excludeFromProgression, why = x ? 'Not in progression: ' + exclusionText(x) : '';
+  const html = (x ? '<button type="button" class="how-to" data-action="exclude-info" aria-haspopup="dialog" ' +
+      'aria-label="' + esc(why) + '" title="' + esc(why) + '">' + IC.notrend + '</button>' : '') +
+    htmlInstructionsButton(def, ex.name, true) + htmlHowTo((def || {}).url, ex.name, true) +
     (last ? '<button type="button" class="how-to" data-action="last-toggle" aria-expanded="' + open + '" aria-controls="last-line" ' +
       'aria-label="Last session of ' + esc(ex.name) + ', ' + esc(fmtShortDate(last.date)) + '" title="Last session">' + IC.history + '</button>' : '');
   return html ? '<span class="ex-links is-icons">' + html + '</span>' : '';
@@ -5774,8 +5786,6 @@ function htmlOrderNote(w, ex){
     '<p>' + (c.kind === 'overlap' ? 'Alternates with ' : 'After ') + esc(c.by.name) + ' · fewer reps likely</p>' +
     (x ? '' : '<button type="button" class="btn btn-sm btn-quiet" data-action="exclude-suggested" data-idx="' + idx + '" ' +
       'aria-label="Do not count ' + esc(ex.name) + ' in progression">Don’t count</button>') + '</div>';
-  if (x) html += '<div class="order-warn is-excluded" role="note"><p>Not in progression: ' + esc(EXCLUDE_REASONS[x.reason] || 'Other') +
-    (x.note ? ' (' + esc(x.note) + ')' : '') + '</p><button type="button" class="btn btn-sm btn-quiet" data-action="exclude-clear" data-idx="' + idx + '">Count it again</button></div>';
   return html;
 }
 /* Warm-ups go above the first working set, so the button that adds them sits
@@ -5881,8 +5891,6 @@ function openOverviewMenu(){
   const w = state.activeWorkout; if (!w) return;
   const items = [], add = (label, run, hint, cls) => items.push({ label, run, hint, cls });
   if (canPairSession(w)) add('Superset…', () => actions['pair-open']({ scope:'session', kind:'supersetOf' }), 'This workout only.');
-  /* the note opens below the exercise */
-  add((w.notes || '').trim() ? 'Session note…' : 'Add session note…', () => actions['open-session-note']());
   /* for a session that does not show your level; History's editor has the
      same choice as a tool row (progressionToolHTML) */
   if (w.exercises.length && w.exercises.every(ex => ex.excludeFromProgression))
@@ -7780,9 +7788,12 @@ const actions = {
     setExclusion([ex], { reason:'order-conflict' }); save(); render();
     toast(ex.name + ' left out of progression: order conflict', { label:'Undo', run:() => { setExclusion([ex], null); save(); render(); } });
   },
-  'exclude-clear'(d){
-    const ex = state.activeWorkout && state.activeWorkout.exercises[Number(d.idx)]; if (!ex) return;
-    setExclusion([ex], null); save(); render(); toast(ex.name + ' counts in progression again');
+  /* the icon beside the title: why the exercise is left out, and the way back */
+  'exclude-info'(d, el){
+    const ex = currentExercise(), x = ex && ex.excludeFromProgression; if (!x) return;
+    actionMenu('Not in progression: ' + exclusionText(x), el, [{ label:'Count it again', run:() => {
+      setExclusion([ex], null); ui.focus = 'overview-toggle-btn'; save(); render(); toast(ex.name + ' counts in progression again');
+    } }]);
   },
   'exclude-all'(d){
     const w = d.scope === 'history' ? editingWorkout() : state.activeWorkout; if (!w) return;
@@ -7811,14 +7822,11 @@ const actions = {
   'open-overview'(){ ui.overviewOpen = true; ui.focus = 'add-ex-select'; render(); },
   /* The note saves as it is typed; closing flushes that save and hides the field. */
   'toggle-session-note'(){
-    const w = state.activeWorkout; if (!w) return;
-    if (noteIsOpen(w)){
-      ui.notesOpen = false; flushSave(); ui.focus = 'overview-toggle-btn'; render(); announce('Session note saved');
-    } else { ui.notesOpen = true; ui.focus = 'wnotes'; render(); }
-  },
-  'open-session-note'(){
     if (!state.activeWorkout) return;
-    ui.overviewOpen = false; ui.notesOpen = true; ui.focus = 'wnotes'; render();
+    ui.notesOpen = !ui.notesOpen; ui.focus = ui.notesOpen ? 'wnotes' : 'session-note-open';
+    if (!ui.notesOpen) flushSave();
+    render();
+    if (!ui.notesOpen) announce('Session note saved');
   },
   'last-toggle'(){ const ex = currentExercise(); if (!ex) return; ui.lastOpenFor = ui.lastOpenFor === ex.exerciseId ? null : ex.exerciseId; render(); },
 

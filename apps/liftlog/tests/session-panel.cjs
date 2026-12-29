@@ -64,25 +64,30 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
       return { name:document.querySelector('#workout-title').textContent, below:t.top >= s.bottom - 1, onScreen:t.bottom <= innerHeight, last:!!document.querySelector('#last-line') }; });
     assert.deepEqual(view, { name:names.row, below:true, onScreen:true, last:false }, 'the next exercise opens with its title visible');
 
-    /* 4. The timer bar holds the timer only: the session note opens from the overview. */
+    /* 4. The session note is a row below the exercise's buttons: one tap opens the field in its place, Done closes it. */
     assert.equal(await page.locator('#timer-panel #session-note-btn, #timer-panel [data-action="toggle-session-note"]').count(), 0, 'no note button in the bar');
-    await page.locator('#overview-toggle-btn').click();
-    await page.locator('#overview-more').click();
-    await page.getByRole('button', { name:'Add session note…' }).click();
-    await page.locator('#wnotes').waitFor();
-    assert.equal(await page.locator('#wnotes').isVisible(), true, 'the overview row opens the note field');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes');
-    await page.fill('#wnotes', 'Felt strong, seat one notch down');
+    const noteRow = page.locator('#session-note-open'), note = () => page.evaluate(() => window.testAPI.state.activeWorkout.notes);
+    assert.equal(await noteRow.textContent(), 'Add session note…');
+    assert.equal(await noteRow.evaluate(el => el.getBoundingClientRect().top >= document.querySelector('.sets-foot').getBoundingClientRect().bottom), true, 'below + Set and More…');
+    await noteRow.click();
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes', 'the field takes the focus');
+    await page.fill('#wnotes', 'Felt strong, seat one notch down\nSecond line');
     await page.locator('#session-note-btn').click();
     assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes the note');
-    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.notes), 'Felt strong, seat one notch down', 'the text is kept');
+    assert.equal(await note(), 'Felt strong, seat one notch down\nSecond line', 'the text is kept');
     assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => localStorage.getItem(k).includes('Felt strong, seat one notch down'))), true, 'and already written to storage');
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'overview-toggle-btn', 'focus goes to the overview button');
-    /* A session that already has a note shows it, and Done still closes it. */
-    await page.evaluate(() => { window.testAPI.ui.notesOpen = null; window.testAPI.render(); });
-    assert.equal(await page.inputValue('#wnotes'), 'Felt strong, seat one notch down', 'a note with text starts open');
-    await page.locator('#session-note-btn').click();
-    assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes a note that has text');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'session-note-open', 'focus goes back to the row');
+    assert.deepEqual(await noteRow.evaluate(el => [...el.childNodes].map(n => n.textContent)), ['Session note', 'Felt strong, seat one notch down'], 'the row shows the first line');
+    /* Typing in a note that has text adds to it. */
+    await noteRow.click(); await page.keyboard.type('!');
+    assert.equal(await note(), 'Felt strong, seat one notch down\nSecond line!', 'the text is not replaced');
+    await page.fill('#wnotes', 'A long first line '.repeat(20)); await page.locator('#session-note-btn').click();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'a long line is cut to fit');
+    /* The row is there once every exercise is done, too. */
+    const at = await page.evaluate(() => { const t = window.testAPI, w = t.state.activeWorkout, i = w.currentExerciseIndex; w.currentExerciseIndex = w.exercises.length; t.render(); return i; });
+    assert.equal(await page.getByText('All exercises done').count(), 1);
+    assert.equal(await noteRow.count(), 1, 'the note is still one tap away');
+    await page.evaluate(i => { const t = window.testAPI; t.state.activeWorkout.currentExerciseIndex = i; t.render(); }, at);
 
     /* 5. The Add set row holds Set and More…; a superset partner is switched from the rest bar. */
     const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim() }));

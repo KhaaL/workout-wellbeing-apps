@@ -35,7 +35,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       await page.setViewportSize({ width, height });
       assert.equal(new Set(await sheet.locator('.dlg-actions button').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().top))).size, 1, 'one row at ' + width + ' px');
       await page.locator('#overview-more').click();
-      assert.deepEqual(await more.locator('button').allTextContents(), ['Superset…', 'Add session note…', 'Exclude all from progression…',
+      assert.deepEqual(await more.locator('button').allTextContents(), ['Superset…', 'Exclude all from progression…',
         'Go to History', 'Go to Exercises', 'Go to Settings', 'Discard workout…', 'Cancel']);
       await more.getByRole('button', { name:'Cancel' }).scrollIntoViewIfNeeded();
       assert.equal(await more.getByRole('button', { name:'Cancel' }).evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true, 'the whole menu is reachable at ' + height + ' px');
@@ -58,20 +58,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.waitForFunction(() => window.testAPI.state.activeWorkout.exercises.length === 4);
     assert.equal(await sheet.evaluate(d => d.open), true, 'the overview stays open');
     assert.equal(await page.locator('#session-add-open').count(), 0, 'nothing left to add, so the row is gone');
-
-    /* 3b. The session note opens below the exercise and closes with Done. */
-    await page.locator('#overview-more').click();
-    await more.getByRole('button', { name:'Add session note…' }).click();
-    await page.waitForFunction(() => !document.querySelector('#overview-dlg').open);
-    assert.equal(await page.evaluate(() => document.activeElement.id), 'wnotes', 'the note field takes the focus');
-    await page.fill('#wnotes', 'Seat at 4');
-    await page.getByRole('button', { name:'Done', exact:true }).click();
-    assert.equal(await page.locator('#wnotes').count(), 0, 'Done closes the note');
-    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.notes), 'Seat at 4');
-    await page.locator('#overview-toggle-btn').click();
-    await page.locator('#overview-more').click();
-    assert.equal(await more.getByRole('button', { name:'Session note…' }).count(), 1, 'a session with a note says Session note…');
-    await more.getByRole('button', { name:'Cancel' }).click();
 
     /* 4. Tapping a row's name opens that exercise. */
     await sheet.locator('#ov-jump-2').click();
@@ -100,6 +86,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     assert.deepEqual(errors, []);
-    console.log('overview: 21 checks passed');
+    console.log('overview: 17 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
