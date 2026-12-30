@@ -98,7 +98,7 @@ const LiftlogSettings = (() => {
             'When off, a field opens the number pad and you tap Done.</p>' +
           '<div class="switch-row">' +
             '<label for="sw-picker"><strong>Show the value picker</strong></label>' +
-            '<span class="switch"><input type="checkbox" id="sw-picker" data-change="setting" data-field="valuePicker"' + (s.valuePicker ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
+            '<input class="switch" type="checkbox" id="sw-picker" data-change="setting" data-field="valuePicker"' + (s.valuePicker ? ' checked' : '') + '>' +
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
@@ -110,17 +110,17 @@ const LiftlogSettings = (() => {
           '</div>' +
           '<div class="switch-row">' +
             '<label for="sw-autorest"><strong>Auto-start after each set</strong></label>' +
-            '<span class="switch"><input type="checkbox" id="sw-autorest" data-change="setting" data-field="autoRest"' + (s.autoRest ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
+            '<input class="switch" type="checkbox" id="sw-autorest" data-change="setting" data-field="autoRest"' + (s.autoRest ? ' checked' : '') + '>' +
           '</div>' +
           '<div class="switch-row">' +
             '<label for="sw-sound"><strong>Sound when rest ends</strong><br><span class="hint">A short alarm. Screen readers announce the end either way.</span></label>' +
-            '<span class="switch"><input type="checkbox" id="sw-sound" data-change="setting" data-field="sound"' + (s.sound ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span>' +
+            '<input class="switch" type="checkbox" id="sw-sound" data-change="setting" data-field="sound"' + (s.sound ? ' checked' : '') + '>' +
           '</div>' +
           '<div class="switch-row">' +
             '<label for="sw-vibrate"><strong>Vibrate when rest ends</strong>' +
               (navigator.vibrate ? '' : '<br><span class="hint">This browser cannot vibrate. iPhones do not let web apps vibrate.</span>') + '</label>' +
-            '<span class="switch"><input type="checkbox" id="sw-vibrate" data-change="setting" data-field="vibrate"' +
-              (s.vibrate ? ' checked' : '') + (navigator.vibrate ? '' : ' disabled') + '><span class="track" aria-hidden="true"></span></span>' +
+            '<input class="switch" type="checkbox" id="sw-vibrate" data-change="setting" data-field="vibrate"' +
+              (s.vibrate ? ' checked' : '') + (navigator.vibrate ? '' : ' disabled') + '>' +
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +

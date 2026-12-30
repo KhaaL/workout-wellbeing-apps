@@ -37,7 +37,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     /* 3. The routine editor's weight is "Weight", with the unit hidden on a phone. */
     await page.evaluate(() => { window.testAPI.navigate('today'); window.testAPI.openDetail('routine', 'r'); });
     await page.locator('#detail-edit').click();
-    assert.equal(await visible(page.locator('#routine-form .target-weight .cap')), 'WEIGHT');
+    assert.equal(await visible(page.locator('#routine-form .target-weight .cap')), 'Weight');
 
     /* 4. The empty finish dialog: Cancel left, Save anyway right, Discard workout apart on its own line. */
     await page.evaluate(() => { const t = window.testAPI; t.ui.routineDraft = null; t.startRoutine('r'); t.navigate('today'); });

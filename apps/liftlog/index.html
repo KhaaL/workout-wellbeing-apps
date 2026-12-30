@@ -146,7 +146,7 @@ html.session-active .ex-panel{ margin-bottom:var(--sp-4); }
 html.session-active .actionbar{ margin-top:auto; }
 html.session-active body{ padding-bottom:0; }        /* the bar pads its own safe area */
 html.session-active .app-footer{ display:none; }     /* keyboard help is still ? and Settings */
-.view-head{ display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-4); flex-wrap:wrap; margin-bottom:var(--sp-5); }
+.view-head{ padding-top:20px; display:flex; align-items:baseline; justify-content:space-between; gap:var(--sp-4); flex-wrap:wrap; margin-bottom:var(--sp-5); }
 .view-head h1{ font-weight:700; letter-spacing:-.022em; }
 .view-head > .is-line{ display:flex; flex-wrap:wrap; align-items:baseline; column-gap:var(--sp-3); }
 .view-sub{ color:var(--muted); font-size:var(--fs-sm); }
@@ -184,10 +184,10 @@ html.session-active .app-footer{ display:none; }     /* keyboard help is still ?
 
 .field{ display:flex; flex-direction:column; gap:3px; min-width:0; }
 .field > .cap{
-  font-size:10.5px; font-weight:650; letter-spacing:.05em; text-transform:uppercase; color:var(--muted);
+  font-size:var(--fs-sm); font-weight:600; color:var(--muted);
 }
 /* the instructions label sits beside its Preview button, so it is not a direct child of .field */
-.md-field-head > .cap{ font-size:10.5px; font-weight:650; letter-spacing:.05em; text-transform:uppercase; color:var(--muted); }
+.md-field-head > .cap{ font-size:var(--fs-sm); font-weight:600; color:var(--muted); }
 input[type="text"],input[type="number"],input[type="search"],input[type="datetime-local"],select,textarea{
   font:inherit; font-size:var(--fs-sm); color:var(--text);
   background:var(--surface); border:1px solid var(--border-strong); border-radius:var(--radius);
@@ -230,7 +230,6 @@ select{ appearance:none; padding-right:30px; background-image:linear-gradient(45
    the strip up over the banner's own last line instead — so drop it while the
    banner is showing, and the strip tucks under the banner. */
 #save-banner:not([hidden]) ~ main .session-strip{ margin-top:0; }
-.hint{ color:var(--muted); font-size:var(--fs-xs); }
 
 kbd{
   font-family:var(--font-mono); font-size:12px;
@@ -385,7 +384,8 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
   display:grid; grid-template-columns:var(--sets-cols); gap:var(--sp-2); align-items:end;
 }
 .sets-head{ padding:0 0 var(--sp-1); }
-.sets-head span{ font-size:10.5px; font-weight:650; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.sets-head span{ font-size:12px; font-weight:600; color:var(--muted); }
+.sets-head span::first-letter,.hset-head span::first-letter{ text-transform:uppercase; }
 .sets-head .sets-head-per, .sets-head .sets-head-per span{ color:var(--surface); white-space:nowrap; }
 /* Inverted: the accent fills the label and the text takes the card's colour. */
 .sets-head .sets-head-per{ background:var(--accent); border-radius:4px; padding:1px 5px; justify-self:start; }
@@ -486,7 +486,7 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .hset-row .field{ margin:0; min-width:0; }
 .hset-row .field input{ width:100%; min-width:0; padding-inline:6px; }
 .hset-head{ margin-top:var(--sp-3); }
-.hset-head span{ font-size:10.5px; font-weight:650; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
+.hset-head span{ font-size:12px; font-weight:600; color:var(--muted); }
 .hset-done,.hset-more{ min-height:44px; min-width:44px; padding-inline:0; justify-content:center; }
 .hset-done[aria-pressed="true"]{ background:var(--success-soft); border-color:var(--success); color:var(--success); }
 .hset-more{ color:var(--muted); }
@@ -790,7 +790,7 @@ button.ab-slot{ cursor:pointer; }
 /* load suggestions: one row per movement whose target was met */
 .cue-table{ width:100%; border-collapse:collapse; font-size:var(--fs-sm); font-variant-numeric:tabular-nums; }
 .cue-table th,.cue-table td{ text-align:left; padding:var(--sp-2); border-top:1px solid var(--border); vertical-align:middle; }
-.cue-table thead th{ border-top:0; color:var(--muted); font-size:var(--fs-xs); font-weight:650; text-transform:uppercase; letter-spacing:.04em; }
+.cue-table thead th{ border-top:0; color:var(--muted); font-size:var(--fs-xs); font-weight:650; }
 .cue-table th:first-child,.cue-table td:first-child{ padding-left:0; }
 .cue-table tbody th{ font-weight:650; }
 .cue-table .cue-date,.cue-table .cue-last,.cue-last-m{ color:var(--muted); }
@@ -1079,21 +1079,8 @@ html.is-reordering, html.is-reordering *{ overflow-anchor:none; }
   font-size:var(--fs-sm); font-weight:600; color:var(--muted); background:var(--surface);
   transition:all .12s ease;
 }
-.radio-pill input:checked + span{ border-color:var(--accent); color:var(--accent); background:var(--accent-soft); }
 .radio-pill input:focus-visible + span{ outline:2px solid var(--focus); outline-offset:2px; }
 .switch-row{ display:flex; align-items:center; justify-content:space-between; gap:var(--sp-4); padding:var(--sp-2) 0; }
-.switch{ position:relative; width:44px; height:25px; flex:none; }
-.switch input{ position:absolute; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; z-index:1; }
-.switch .track{
-  position:absolute; inset:0; background:var(--border-strong); border-radius:99px; transition:background .15s ease;
-}
-.switch .track::after{
-  content:""; position:absolute; top:3px; left:3px; width:19px; height:19px; border-radius:50%;
-  background:var(--surface); box-shadow:var(--shadow-sm); transition:transform .15s ease;
-}
-.switch input:checked + .track{ background:var(--accent-strong); }
-.switch input:checked + .track::after{ transform:translateX(19px); }
-.switch input:focus-visible + .track{ outline:2px solid var(--focus); outline-offset:2px; }
 
 table.shortcuts{ width:100%; border-collapse:collapse; font-size:var(--fs-sm); }
 table.shortcuts td{ padding:7px var(--sp-2); border-bottom:1px solid var(--border); vertical-align:middle; }
@@ -1186,7 +1173,7 @@ dialog::backdrop{ background:rgb(15 17 20 / .5); }
 .detail-section{ padding:var(--sp-4); border-bottom:1px solid var(--border); }
 .detail-section:last-child{ border-bottom:0; }
 .detail-section > h3{
-  font-size:var(--fs-xs); text-transform:uppercase; letter-spacing:.05em;
+  font-size:var(--fs-sm);
   color:var(--muted); font-weight:650; margin-bottom:var(--sp-2);
 }
 .detail-facts{ display:grid; grid-template-columns:max-content 1fr; gap:var(--sp-1) var(--sp-4); font-size:var(--fs-sm); margin:0; }
@@ -1922,12 +1909,12 @@ function supersetWarning(a, b){
 function straightSetsSwitch(id, attrs, on){
   return '<div class="switch-row"><label for="' + id + '"><strong>Straight sets only</strong><br>' +
     '<span class="hint">For a heavy or technical lift that needs full rest. Pairing it in a superset gets a warning.</span></label>' +
-    '<span class="switch"><input type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span></div>';
+    '<input class="switch" type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '></div>';
 }
 function unilateralSwitch(id, attrs, on){
   return '<div class="switch-row"><label for="' + id + '"><strong>Unilateral exercise</strong><br>' +
     '<span class="hint">One side at a time (split squat, single-leg RDL): two taps per set, one per side, each starting the rest</span></label>' +
-    '<span class="switch"><input type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '><span class="track" aria-hidden="true"></span></span></div>';
+    '<input class="switch" type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '></div>';
 }
 function groupOptions(value, family){
   return '<option value=""' + (value ? '' : ' selected') + '>Automatic (' + defaultGroup(family) + ')</option>' +
@@ -2425,7 +2412,10 @@ if (window.matchMedia){
    its height, because at the very end of the page it is no longer pinned. */
 function liftToasts(){
   /* an open sheet covers the bar, and its own actions sit on that edge instead */
-  const bar = $('dialog.dlg-sheet[open] .dlg-actions') || $('.actionbar');
+  /* outside a session the phone navigation holds the bottom edge */
+  const nav = $('.app-header .header-inner');
+  const bar = $('dialog.dlg-sheet[open] .dlg-actions') || $('.actionbar') ||
+    (nav && getComputedStyle(nav).position === 'fixed' ? nav : null);
   let lift = 20;
   if (bar){
     const r = bar.getBoundingClientRect();
@@ -6536,8 +6526,8 @@ function htmlRoutineEditor(){
         '<label for="routine-plan"><strong>One-off plan</strong><br><span class="hint">' +
           (d.plan ? 'Listed under Planned, and gone once its session is saved; History keeps what it prescribed.'
                   : 'For a single session: it disappears once that session is saved.') + '</span></label>' +
-        '<span class="switch"><input type="checkbox" id="routine-plan" data-change="routine-plan"' + (d.plan ? ' checked' : '') +
-          '><span class="track" aria-hidden="true"></span></span>' +
+        '<input class="switch" type="checkbox" id="routine-plan" data-change="routine-plan"' + (d.plan ? ' checked' : '') +
+          '>' +
       '</div>' +
       (ui.routineError ? '<p class="error-text mt-2" role="alert">' + esc(ui.routineError) + '</p>' : '') +
       '<div class="section-title mt-5"><h2>Exercises</h2><span class="rule"></span></div>' +

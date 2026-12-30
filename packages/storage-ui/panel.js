@@ -142,8 +142,8 @@ WorkoutStorage.createStoragePanel = function(options) {
   cloudActions.id='cloudActions';
   for(const [id,domId] of Object.entries(CLOUD_IDS))cloudActions.append(button(domId,'',css.button,async()=>{await remote[CLOUD_RUN[id]]();refresh();changed();}));
   // Encryption is one switch per app; the recovery key below is shared.
-  const encryptBox=el('input',{type:'checkbox',id:'encryptBackups'}),encryptStatus=hint('',{id:'encryptStatus'});
-  const encryptRow=el('div',{},el('label',{className:'sp-check'},encryptBox,el('span',{text:'Encrypt cloud backups'})),encryptStatus);
+  const encryptBox=el('input',{type:'checkbox',id:'encryptBackups',className:'switch'}),encryptStatus=hint('',{id:'encryptStatus'});
+  const encryptRow=el('div',{},el('label',{className:'switch-row sp-switch'},el('span',{text:'Encrypt cloud backups'}),encryptBox),encryptStatus);
   encryptBox.addEventListener('change',()=>{const on=encryptBox.checked;encryptBox.checked=!on;Promise.resolve().then(()=>switchEncryption(on)).catch(error=>toast(error.message)).finally(()=>{refresh();changed();});});
   const cloudBlock=block('Cloud backup',cloudDescription,encryptRow,cloudActions,snapshots);
 

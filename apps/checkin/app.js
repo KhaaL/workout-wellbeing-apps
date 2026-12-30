@@ -359,11 +359,11 @@
   function itemRow(it){
     const name=el('input',{type:'text',value:it.name,maxLength:60,required:true,autocomplete:'off'});name.setAttribute('aria-label','Name of '+it.name);
     name.addEventListener('change',()=>editItems(()=>C.renameItem(S(),it.id,name.value),'Renamed to '+name.value.trim()+'. History uses the new name.'));
-    const pinned=el('input',{type:'checkbox',checked:it.pinned});
+    const pinned=el('input',{type:'checkbox',className:'switch',checked:it.pinned});
     pinned.addEventListener('change',()=>editItems(()=>{it.pinned=pinned.checked;},it.name+(pinned.checked?' shows on Today.':' is hidden from Today.')));
     const archive=el('button',{type:'button',className:'btn archive',textContent:'Archive'});archive.setAttribute('aria-label','Archive '+it.name);
     archive.addEventListener('click',()=>editItems(()=>C.archiveItem(S(),it.id,true),it.name+' archived. Its history is kept.'));
-    return el('li',{className:'item-row'},name,el('label',{className:'check'},pinned,'On Today'),archive);
+    return el('li',{className:'item-row'},name,el('label',{className:'switch-row'},'On Today',pinned),archive);
   }
   function archivedRow(it){
     const restore=el('button',{type:'button',className:'btn',textContent:'Restore'});restore.setAttribute('aria-label','Restore '+it.name);

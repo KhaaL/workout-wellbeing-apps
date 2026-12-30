@@ -17,8 +17,8 @@
 *{box-sizing:border-box}body{margin:0}button{touch-action:manipulation;cursor:pointer}button:disabled{opacity:.5;cursor:default}
 .btn{border:1px solid var(--border-strong);padding:12px 16px;background:var(--surface);color:var(--text);min-height:48px;border-radius:var(--radius)}.btn-primary{background:var(--accent-strong);color:var(--on-accent);border-color:var(--accent-strong)}.btn-danger{color:var(--danger);border-color:var(--danger)}.btn-danger-solid{background:var(--danger-strong);color:var(--on-accent);border-color:var(--danger-strong)}
 main{max-width:640px;margin:auto;padding:16px 16px 32px}h1{font-size:var(--fs-xl);line-height:1.2;letter-spacing:-.02em;margin:4px 0 8px}h2{font-size:var(--fs-lg);margin:0}h3{font-size:var(--fs-base);margin:0}p{margin:8px 0}
-.hint{color:var(--muted);font-size:14px}.panel{padding:16px;margin-bottom:16px}.stack{display:grid;gap:12px}
-.field{display:grid;gap:6px;min-width:0;font-size:14px;font-weight:600}.field input,.field select,.field textarea{width:100%;padding:10px 12px;min-width:0;font-weight:400}.field textarea{resize:vertical}
+.panel{padding:16px;margin-bottom:16px}.stack{display:grid;gap:12px}
+.field{display:grid;gap:6px;min-width:0;font-size:var(--fs-sm);font-weight:600}.field input,.field select,.field textarea{width:100%;padding:10px 12px;min-width:0;font-weight:400}.field textarea{resize:vertical}
 .check{display:flex;gap:12px;align-items:center;min-height:48px;font-size:15px}.check input{width:22px;height:22px;accent-color:var(--accent-strong);flex:none}
 summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:650}summary::before{content:'＋';margin-right:10px;color:var(--muted)}details[open]>summary::before{content:'−'}
 .form-actions{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}.form-actions>*{flex:1}
@@ -54,7 +54,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .ongoing-list:not(:empty){margin-bottom:16px}.ongoing-head strong{margin-right:auto}
 .remove-btn{flex:none;width:44px;height:44px;margin:-8px -6px -8px 0;border:0;background:none;color:var(--muted);font-size:24px;line-height:1;border-radius:var(--radius)}
 .name-btn{border:0;background:none;padding:6px 0;margin:-6px 0;color:inherit;font:inherit;text-align:left;text-decoration:underline dotted var(--muted);text-underline-offset:4px;min-height:44px}.legend-btn{font-weight:650}.legend-btn span{color:var(--muted)}
-.ongoing-head .name-btn{margin-right:auto}.start-btn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:var(--radius);min-height:36px}
+.ongoing-head .name-btn{margin-right:auto}.start-btn{border:1px solid var(--border-strong);background:var(--surface);color:var(--text);font:inherit;font-size:12px;font-variant-numeric:tabular-nums;padding:4px 10px;border-radius:var(--radius);min-height:48px}
 .start-dialog h2{margin:0}
 .timeline-list{list-style:none;margin:8px 0;padding:0}.timeline-row{display:grid;grid-template-columns:minmax(0,1fr) 68px 40px;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
 .timeline-row input,.timeline-row select,.timeline-add input,.timeline-add select{min-height:44px;padding:6px 4px;min-width:0;width:100%;font:inherit}
@@ -71,7 +71,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
 .level-btn[aria-pressed=true],.level-btn[data-tone][aria-pressed=true]{background:var(--tone,var(--accent-strong));border:1px solid var(--tone,var(--accent-strong));color:var(--on-tone,var(--on-accent));box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--tone,var(--accent-strong))}
 .item-list{list-style:none;margin:8px 0;padding:0}
 .item-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border)}
-.item-row input[type=text]{width:100%;min-height:44px;padding:8px 10px}.item-row .check{min-height:44px;font-size:14px;gap:8px}
+.item-row input[type=text]{width:100%;min-height:44px;padding:8px 10px}.item-row .switch-row{flex-direction:column;justify-content:center;gap:2px;font-size:12px}
 .add-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
 .toast{position:fixed;bottom:calc(var(--nav-h) + env(safe-area-inset-bottom) + 16px);left:50%;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);background:var(--text);color:var(--bg);border-radius:var(--radius);padding:8px 8px 8px 16px;z-index:60;box-shadow:var(--shadow-md);font-size:14px;display:flex;align-items:center;gap:12px}
 .toast[hidden]{display:none}.toast button{background:none;border:0;color:var(--bg);font-weight:700;text-decoration:underline;min-height:40px;padding:0 8px}
@@ -81,7 +81,7 @@ fieldset{min-width:0;border:0;padding:0;margin:0 0 16px}legend{font-weight:650;p
    prints each day's score in its cell, so a score never depends on color alone there. */
 .trend-grid{display:grid;gap:2px;margin:8px 0 0}
 .trend-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:8px;align-items:center}
-button.trend-row{width:100%;min-height:32px;padding:2px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;border-radius:var(--radius-sm)}
+button.trend-row{width:100%;min-height:48px;padding:2px 0;border:0;background:none;color:var(--text);font:inherit;text-align:left;border-radius:var(--radius-sm)}
 button.trend-row:hover .trend-name{text-decoration:underline}
 button.trend-row.archived .trend-name{color:var(--muted);font-style:italic}.trend-archived{margin-top:4px;font-size:14px}
 .trend-name{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trend-static .trend-name{color:var(--muted);font-weight:400}
