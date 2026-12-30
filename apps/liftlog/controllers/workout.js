@@ -413,12 +413,13 @@ function secondSide(ex, s){
   return context.isUnilateral(ex) && s.firstSide ? context.otherSide(s.firstSide) : undefined;
 }
 /* A pick that fills a set's last field logs the set, as its done box would.
-   The toast names what was logged and offers Undo for 6 seconds. */
+   The toast names what was logged and offers Undo for 6 seconds. The one-set
+   card passes no field: it lists the logged figures itself. */
 function logPickedSet(setId, field){
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s || s.completed) return;
   const before = structuredClone(s), n = ex.sets.indexOf(s) + 1;
-  toggleSet(setId, false, restTouched => context.toast('Set ' + n + ' logged: ' + context.loggedSetText(ex, s),
+  toggleSet(setId, false, restTouched => context.toast('Set ' + n + ' logged' + (field ? ': ' + context.loggedSetText(ex, s) : ''),
     { label:'Undo', run:() => undoPickedLog(w, ex, setId, before, field, restTouched) }));
 }
 /* Undo reopens the set with the figures it had before the log, goes back to

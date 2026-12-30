@@ -527,8 +527,9 @@ step, saves only on confirmation, and contains the less frequent warm-up/delete
 actions. Direct row entry and Done remain available. Shared frequent controls have
 48px touch targets, and navigation/action bars yield space to the software keyboard.
 
-**One-set view (trial)** in Settings shows only the next set, with plus and minus
-buttons and one Done button that names what it logs. **Show all sets** opens the
+**One-set view** in Settings shows only the next set, with plus and minus
+buttons and one Done button. A count left untouched shows the bottom of the
+target range, which is what Done logs. **Show all sets** opens the
 table for that exercise. Supersets and unilateral exercises always use the table.
 The switch is stored on the device, outside saved data and backups.
 

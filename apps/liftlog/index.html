@@ -477,13 +477,18 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .one-set .btn.set-edit-btn{ flex:none; min-width:48px; }
 .one-set-head h3{ margin:0; font-size:var(--fs-lg); }
 .one-set-head p,.one-set-logged{ margin:0; font-variant-numeric:tabular-nums; }
-.one-set-field{ display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:var(--sp-1) var(--sp-2); align-items:center; }
+.one-set-field{ display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:var(--sp-1) var(--sp-2); }
 .one-set-cap{ grid-column:1 / -1; text-align:center; font-size:12px; font-weight:600; color:var(--muted); }
 .one-set-field .field{ grid-column:2; margin:0; }
 .one-set-field .cap{ display:none; }
 /* The type selector outranks the shared field size in components.css. */
 .one-set .one-set-field .field input[type="number"]{ min-height:56px; padding-inline:4px; text-align:center; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
-.one-set .one-set-field input::placeholder{ font-weight:400; opacity:.6; }
+/* An untouched count is what Done logs, so it reads as a value. */
+.one-set .one-set-field input[id^="sr-"]::placeholder{ color:var(--text); opacity:1; }
+/* Boxes mark what is used for every set; the rest is text until touched. */
+.one-set .btn.set-edit-btn,.one-set + .sets-foot .btn{ border-color:transparent; background:none; }
+.one-set + .sets-foot{ border-top:0; padding-top:0; margin-left:calc(-1 * var(--sp-2)); }
+.one-set + .sets-foot .btn{ color:var(--muted); padding-inline:var(--sp-2); }
 .one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .btn.one-set-step{ min-height:56px; padding:0; font-size:26px; }
 .btn.one-set-done{ min-height:60px; font-size:var(--fs-md); font-variant-numeric:tabular-nums; }
@@ -5534,14 +5539,14 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
     'data-bind="set" data-change="set-reps" data-id="' + esc(s.id) + '" data-field="' + (timedField ? 'durationSeconds' : 'reps') + '" ' +
-    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(hasTarget ? targetRangeLabel(target) : '0') + '"></label>');
+    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(opts.wrap ? dueCount(ex, s) : hasTarget ? targetRangeLabel(target) : '0') + '"></label>');
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
     html += wrap(metric.field, '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
       '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
       'aria-label="Set ' + n + ' ' + metric.label + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
-      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null ? target.targetRir : '–') + '"></label>');
+      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null && !opts.wrap ? target.targetRir : '–') + '"></label>');
   }
   return html;
 }
@@ -5791,8 +5796,9 @@ function htmlExerciseLinks(ex){
 }
 /* ---------- one-set view (a trial, switched on in Settings) ----------
    The card shows the first open set only: its fields with a minus and a plus
-   button, and one Done button that names what it logs. It writes through the
-   same functions as the table. Supersets, unilateral exercises and finished
+   button, and one Done button. An untouched count shows the figure Done logs,
+   and the caption holds the target. It writes through the same functions as
+   the table. Supersets, unilateral exercises and finished
    exercises show the table, and "Show all sets" opens it for one exercise. */
 function oneSetPossible(ex){
   const w = state.activeWorkout;
@@ -5807,12 +5813,6 @@ function dueCount(ex, s){
   const own = toNum(ex.unit === 'time' ? setDuration(s) : s.reps);
   return own != null ? own : toNum(setTarget(ex, s).targetRepsMin) || 0;
 }
-function oneSetDoneText(ex, s){ return 'Done · ' + loggedSetText(ex, { ...s, [countField(ex)]:dueCount(ex, s) }); }
-/* Typing does not redraw the card, so the button's text is updated here. */
-function paintOneSetDone(){
-  const b = $('#main .one-set-done'), ex = b && currentExercise(), s = ex && ex.sets.find(x => x.id === b.dataset.id);
-  if (s) b.querySelector('span').textContent = oneSetDoneText(ex, s);
-}
 function stepSetValue(setId, field, dir, focusId){
   const ex = currentExercise(), s = ex && ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
   const load = isLoadField(field), now = load ? shownLoad(ex, s) ?? 0 : dueCount(ex, s);
@@ -5824,26 +5824,28 @@ function stepSetValue(setId, field, dir, focusId){
 }
 function htmlOneSet(ex, metric, prevWork){
   const i = ex.sets.findIndex(x => !x.completed), s = ex.sets[i], n = i + 1, warm = isWarmup(s), picker = activePicker(ex);
-  const t = setTarget(ex, s), timed = ex.unit === 'time', per = implementCountOf(ex), id = esc(s.id);
+  const t = setTarget(ex, s), timed = ex.unit === 'time', per = implementCountOf(ex), id = esc(s.id), unit = exerciseLoadLabel(ex);
   const last = warm ? null : prevWork[ex.sets.slice(0, i).filter(x => !isWarmup(x)).length];
   const logged = ex.sets.filter(x => x.completed);
-  const facts = [!warm && t.targetRepsMin != null ? 'Target ' + esc(targetRangeLabel(t)) + (timed ? ' s' : ' reps') : '',
-    last ? 'Last time ' + setSummary(last, ex) : ''].filter(Boolean).join(' · ');
+  /* The weight caption names the unit, so last time's set repeats it only when it differs. */
+  const lastText = last && (exerciseLoadLabel(ex, last.unit || 'kg') === unit ? doneSetText(last, ex) : setSummary(last, ex));
+  const target = v => warm || v == null ? '' : ' (target ' + esc(v) + ')';
   const step = (field, dir, name) => '<button type="button" class="btn one-set-step" id="' + (dir < 0 ? 'sm-' : 'sp-') + field + '" data-action="one-set-step" data-id="' + id + '" ' +
     'data-field="' + field + '" data-dir="' + dir + '" aria-label="' + (dir < 0 ? 'Less ' : 'More ') + name + '">' + (dir < 0 ? '−' : '+') + '</button>';
   const wrap = (field, label) => {
     const load = isLoadField(field), name = load ? 'weight' : timed ? 'seconds' : 'reps';
-    const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(exerciseLoadLabel(ex)) + ')'
-      : isEffortField(field) ? metric.label : timed ? 'Seconds' : 'Reps';
+    const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(unit) + ')'
+      : isEffortField(field) ? metric.label + target(field === 'rir' ? t.targetRir : null)
+      : (timed ? 'Seconds' : 'Reps') + target(t.targetRepsMin == null ? null : targetRangeLabel(t));
     return '<div class="one-set-field"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
       (isEffortField(field) ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
   };
-  return '<div class="one-set' + (warm ? ' is-warmup' : '') + '" role="group" aria-label="Set ' + n + ' of ' + ex.sets.length + ' for ' + esc(ex.name) + '">' +
+  return '<div class="one-set" role="group" aria-label="Set ' + n + ' of ' + ex.sets.length + ' for ' + esc(ex.name) + '">' +
     '<div class="one-set-head"><div><h3>Set ' + n + ' of ' + ex.sets.length + roleWords(s) + '</h3>' +
-      (facts ? '<p class="muted small">' + facts + '</p>' : '') + '</div>' +
+      (lastText ? '<p class="muted small">Last time ' + lastText + '</p>' : '') + '</div>' +
       '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + id + '" aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button></div>' +
     setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:picker.field, wrap }) +
-    '<button type="button" class="btn btn-primary one-set-done" id="sd-' + id + '" data-action="one-set-done" data-id="' + id + '">' + IC.check + '<span>' + esc(oneSetDoneText(ex, s)) + '</span></button>' +
+    '<button type="button" class="btn btn-primary one-set-done" id="sd-' + id + '" data-action="one-set-done" data-id="' + id + '" aria-label="Done, set ' + n + roleWords(s) + '">Done</button>' +
     (logged.length ? '<p class="muted small one-set-logged">Logged: ' + logged.map(x => doneSetText(x, ex)).join(', ') + '</p>' : '') +
   '</div>';
 }
@@ -8672,7 +8674,6 @@ document.addEventListener('input', e => {
   const t = e.target;
   const fn = t.dataset && binders[t.dataset.bind];
   if (fn) fn(t);
-  if (t.dataset && t.dataset.bind === 'set') paintOneSetDone();
   if (t.dataset && 'md' in t.dataset){ const count = document.getElementById(t.id + '-count'); if (count) count.textContent = instructionsCount(t.value.length); }
 });
 
