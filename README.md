@@ -519,6 +519,9 @@ Ride adjustments do not change defaults; saved defaults do not rewrite a running
 ride's recorded plan. Bike's theme is stored as a device preference, outside workout
 backups. Liftlog keeps its existing theme setting and backup compatibility.
 
+On a phone, a swipe left on Liftlog's exercise card opens the next exercise and
+a swipe right the previous one, like the arrows above it.
+
 Liftlog's set editor provides larger numeric adjustments using the configured load
 step, saves only on confirmation, and contains the less frequent warm-up/delete
 actions. Direct row entry and Done remain available. Shared frequent controls have

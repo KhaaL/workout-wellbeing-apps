@@ -333,6 +333,8 @@ kbd{
 .seg.is-skipped > i{ background:var(--warning); }
 
 .ex-panel{ border-color:var(--accent); border-top:3px solid var(--accent); }
+/* The browser keeps vertical scrolling and pinch zoom; sideways movement goes to GESTURES.swipe. */
+.ex-panel[data-swipe]{ touch-action:pan-y pinch-zoom; }
 .ex-name{ font-size:var(--fs-lg); font-weight:700; letter-spacing:-.02em; }
 /* Deliberately quiet: the link is worth having on the exercise you have not
    done before, and worth ignoring on the hundred you have. It keeps a 44px
@@ -5280,7 +5282,7 @@ function htmlActiveWorkout(w){
 
   let html = htmlSessionStrip(w);
 
-  html += '<section class="panel ex-panel" aria-label="Active workout">' +
+  html += '<section class="panel ex-panel" data-swipe="exercise" aria-label="Active workout">' +
     '<div class="pad workout-pad">' +
       '<div class="workout-head">' +
         '<div>' +
@@ -8177,6 +8179,7 @@ const SWALLOW_MS = 400;
      cancelOnMove / cancelOnScroll   what abandons the press before recognition
      grab        preventDefault the pointerdown (stops a selection starting)
      swallow     eat the click a recognised gesture ends in
+     keepMenu    leave the browser's long-press and right-click menu alone
      onStart(g)      false to decline the press
      onRecognise(g)  false to decline at the last moment (an axis test, say)
      onMove(g)       pointer moved, after recognition
@@ -8202,6 +8205,49 @@ GESTURES.longpress = {
 GESTURES.drag = {
   attr:'data-drag', hold:0, slop:0, grab:true, swallow:true,
   onStart: sortStart, onMove: sortMove, onEnd: sortEnd
+};
+
+/* A sideways swipe on the exercise card runs the same steps as the arrows in
+   the strip: left for next, right for previous. Touch only, because a mouse
+   drag selects text. It leaves alone fields, a second finger (pinch), and
+   presses near the screen edge, where phones have their own back swipe. The
+   card follows the finger only when there is an exercise on that side. Past
+   the last exercise the arrow finishes or opens the overview; a swipe stops. */
+const SWIPE_MIN = 60, SWIPE_EDGE = 24;
+const swipeSideways = g => Math.abs(g.dx) > 2 * Math.abs(g.dy);
+function swipeStep(g){
+  const w = state.activeWorkout;
+  if (!w || !g.dx) return null;
+  const i = Math.min(currentMemberIndex(w), w.exercises.length);
+  if (g.dx < 0) return i + 1 < w.exercises.length ? stepForward : null;
+  return i > 0 ? goToPreviousExercise : null;
+}
+/* Unhandled, a fast sideways swipe counts as a fling, and Chromium drops the
+   next tap for about 300 ms. The listener is on the card for one press only,
+   so scrolling elsewhere never waits for it. */
+function holdSideways(e){
+  if (press && press.r === GESTURES.swipe && press.dx && swipeSideways(press) && e.cancelable) e.preventDefault();
+}
+GESTURES.swipe = {
+  attr:'data-swipe', hold:0, slop:16, swallow:true, keepMenu:true,
+  onStart(g){
+    const e = g.event;
+    if (e.pointerType === 'mouse' || !e.isPrimary || e.target.closest('input,textarea,select') ||
+      e.clientX < SWIPE_EDGE || e.clientX > window.innerWidth - SWIPE_EDGE) return false;
+    g.el.addEventListener('touchmove', holdSideways, { passive:false });
+    for (const type of ['touchend', 'touchcancel'])
+      document.addEventListener(type, () => g.el.removeEventListener('touchmove', holdSideways), { once:true });
+  },
+  onRecognise: swipeSideways,
+  onMove(g){ g.el.style.transform = swipeStep(g) ? 'translateX(' + Math.round(g.dx / 3) + 'px)' : ''; },
+  onEnd(g, ok){
+    g.el.style.transform = '';
+    const step = ok && Math.abs(g.dx) >= SWIPE_MIN && swipeSideways(g) && swipeStep(g);
+    if (!step) return;
+    /* a tap on an arrow takes the focus from an open field first; so does this */
+    if (document.activeElement && document.activeElement.matches('input,textarea,select')) document.activeElement.blur();
+    step();
+  }
 };
 
 function gestureFor(target){
@@ -8276,7 +8322,8 @@ window.addEventListener('scroll', () => {
 /* iOS Safari raises the callout menu on a long press over any gesture surface,
    even with -webkit-touch-callout:none on the element's own text. */
 document.addEventListener('contextmenu', e => {
-  if (gestureFor(e.target)) e.preventDefault();
+  const found = gestureFor(e.target);
+  if (found && !found.r.keepMenu) e.preventDefault();
 });
 
 /* ---------- SORTABLE LISTS ---------- */
