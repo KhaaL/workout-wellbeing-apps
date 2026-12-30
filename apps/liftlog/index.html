@@ -137,6 +137,11 @@ html.session-active main{
   min-height:calc(100vh - var(--header-h));
   min-height:calc(100dvh - var(--header-h));
 }
+/* On a phone the shared shell fixes the bar to the screen edge and pads body by
+   its height. A screen-tall main plus that padding scrolls when nothing needs to. */
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){
+  html.session-active main{ min-height:0; }
+}
 html.session-active .ex-panel{ margin-bottom:var(--sp-4); }
 html.session-active .actionbar{ margin-top:auto; }
 html.session-active body{ padding-bottom:0; }        /* the bar pads its own safe area */

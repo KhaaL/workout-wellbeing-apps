@@ -104,7 +104,21 @@ const LIB = [
     assert.ok((await box('#main .ex-notes')).top >= (await box('#workout-title')).bottom - 1);
     assert.ok(beside(await box('#workout-title'), await box('.workout-head-actions')), 'a long note does not push Finish down');
 
+    /* 10. A short exercise that fits above the bar does not scroll; a long one scrolls clear of the bar, which stays at the bottom edge. */
+    const setCount = n => page.evaluate(n => { const t = window.testAPI, w = t.state.activeWorkout, entry = w.exercises[1]; w.currentExerciseIndex = 1;
+      entry.sets = Array.from({ length:n }, (_, i) => ({ ...entry.sets[0], id:'n' + i })); t.render(); scrollTo(0, 0); }, n);
+    const settled = () => page.waitForFunction(() => { const bar = document.querySelector('.actionbar').getBoundingClientRect();
+      return Math.abs(bar.bottom - innerHeight) <= 1 && (innerWidth > 700 || document.documentElement.style.getPropertyValue('--action-h') === Math.ceil(bar.height) + 'px'); });
+    for (const [width, height] of [[360, 700], [390, 844], [1000, 900]]){
+      await page.setViewportSize({ width, height });
+      await setCount(1); await settled();
+      assert.equal(await page.evaluate(() => { scrollTo(0, 1e5); return scrollY; }), 0, width + 'px: one set fits, so the page does not scroll');
+      await setCount(12); await settled();
+      assert.ok(await page.evaluate(() => { scrollTo(0, 1e5); return scrollY; }) > 0, width + 'px: twelve sets scroll');
+      assert.ok((await box('.ex-panel')).bottom <= (await box('.actionbar')).top, width + 'px: the bar covers nothing at the end');
+    }
+
     assert.deepEqual(errors, []);
-    console.log('screen-space: 9 parts passed');
+    console.log('screen-space: 10 parts passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
