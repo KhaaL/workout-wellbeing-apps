@@ -104,7 +104,9 @@ the newest backup file directly. No app restores a legacy base object; browse
 earlier cloud backups instead.
 
 Conditional sync updates one shared object and requires enforced write
-conditions. Verify provider compatibility before selecting it. Retain downloaded
+conditions. Before replacing the object it keeps the previous copy as
+`<object-path>.snapshots/<revision time>-<content hash>.json`, so retries and
+other devices keep each copy once. Verify provider compatibility before selecting it. Retain downloaded
 backups; snapshots accumulate without automatic retention/deletion.
 
 ## Encrypted backups

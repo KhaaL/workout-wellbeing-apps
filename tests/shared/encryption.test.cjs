@@ -301,3 +301,26 @@ test('a connection fixed in another app ends this app’s credentials pause, and
     await d.remote.remoteStartupSync();assert.equal(d.pause(),after);
   }
 });
+
+test('conditional sync: retries keep the replaced cloud copy once, also when it is sealed first',async()=>{
+  for(const encrypted of [false,true]){
+    const d=device();d.remote.saveRemoteConfig({...cfg});edit(d,'one');await d.remote.autoRemoteBackup();await later();
+    const first=d.objects.get(cfg.objectKey),kept=()=>[...d.objects].filter(([name])=>name.includes('.snapshots/'));
+    if(encrypted){await d.addKey(KEY);await d.remote.setEncryption(true);}
+    // The main upload fails, and so does the first response for the kept copy.
+    const send=d.ctx.fetch;d.ctx.fetch=async(url,options)=>{if(options.method==='PUT'&&!url.includes('.snapshots/'))throw new TypeError('network');return send(url,options);};
+    loseResponse(d,url=>url.includes('.snapshots/'));edit(d,'two');
+    for(let attempt=0;attempt<5;attempt++)await d.remote.autoRemoteBackup();
+    assert.equal(kept().length,1);const [name,body]=kept()[0];assert.equal(isSealed(body),encrypted);assert.equal(name.includes('/encrypted-'),encrypted);
+    assert.deepEqual(encrypted?unseal(body,'checkin',KEY):JSON.parse(body),JSON.parse(first));
+    d.ctx.fetch=send;await d.remote.autoRemoteBackup();assert.equal(kept().length,1);assert.equal(d.remote.readRemoteWork().pending,false);
+    // The next version is a different copy and gets its own file.
+    await later();edit(d,'three');await d.remote.autoRemoteBackup();assert.equal(kept().length,2);assert.equal(d.pause(),null);
+  }
+});
+test('conditional sync: a kept copy that cannot be saved still blocks the replacement',async()=>{
+  const d=device();d.remote.saveRemoteConfig({...cfg});edit(d,'one');await d.remote.autoRemoteBackup();await later();
+  const first=d.objects.get(cfg.objectKey),send=d.ctx.fetch;
+  d.ctx.fetch=async(url,options)=>options.method==='PUT'&&url.includes('.snapshots/')?new Response('<Error><Code>AccessDenied</Code></Error>',{status:403}):send(url,options);
+  edit(d,'two');await d.remote.autoRemoteBackup();assert.equal(d.objects.get(cfg.objectKey),first);assert.equal(d.remote.readRemoteWork().pending,true);
+});

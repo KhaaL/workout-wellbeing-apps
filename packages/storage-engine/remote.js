@@ -545,7 +545,7 @@ function encryptBackups(){ try { return localStorage.getItem(ENCRYPT_KEY) != nul
 const needsEncryptedCopy = cfg => encryptBackups() && !cfg.lastBackupEncrypted;
 const sealBackup = async text => encryptBackups() ? encryption.seal(text,APP_ID) : text;
 // The name shows which files are encrypted without opening them.
-const snapshotName = (encrypted,id) => (encrypted ? 'encrypted-' : '') + new Date().toISOString().replace(/[:.]/g,'-') + '-' + id + '.json';
+const snapshotName = (encrypted,id,at = Date.now()) => (encrypted ? 'encrypted-' : '') + new Date(at).toISOString().replace(/[:.]/g,'-') + '-' + id + '.json';
 function acceptPlainBackups(){ const cfg = loadRemoteConfig(); if (cfg) localStorage.setItem(PLAIN_KEY,scopeKey(cfg)); }
 async function setEncryption(on){
   if (on){
@@ -825,12 +825,16 @@ function remoteReviewChoice(mode){
 function remoteRestore(){ return remoteReviewChoice('cloud'); }
 function remotePublishLocal(){ return remoteReviewChoice('local'); }
 function remoteResumeSync(){ return remoteReviewChoice('automatic'); }
+/* The name comes from the copy itself, its revision time and a hash of its bytes,
+   so a retry or another device that keeps the same copy finds it there (412)
+   and adds no second file. */
 async function preserveRemoteSnapshot(cfg,remote,ctx){
   // With encryption on, a plain copy is sealed before it is kept under a dated path.
   const raw = remote.encrypted ? remote.raw : await sealBackup(remote.raw);
-  const key = snapshotPrefix(cfg) + snapshotName(encryption.isEncryptedText(raw),uid());
+  const id = (await sha256Hex(remote.raw)).slice(0,32), latest = 8.64e15; // the last time a Date can hold
+  const key = snapshotPrefix(cfg) + snapshotName(encryption.isEncryptedText(raw),id,Math.min(remote.at,latest));
   const snapshot = await s3Request({...cfg,objectKey:key},'PUT',raw,{headers:{'if-none-match':'*'}},ctx);
-  if (!snapshot.ok) throw responseError(snapshot,await snapshot.text(),cfg,'preserve snapshot');
+  if (!snapshot.ok && snapshot.status !== 412) throw responseError(snapshot,await snapshot.text(),cfg,'preserve snapshot');
 }
 /* Separate backups on a device with only its starting data: nothing is
    uploaded. If the cloud already holds backups for this app, the person is
