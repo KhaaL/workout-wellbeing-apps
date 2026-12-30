@@ -471,6 +471,22 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-summary .set-text.reps-under{ color:var(--warning); }
 .set-summary .set-text.reps-over{ color:var(--success); }
 .set-row.is-compact .set-done-btn{ min-height:36px; }
+/* One-set view: the next set alone, in controls large enough for a thumb. */
+.one-set{ margin-top:var(--sp-3); display:grid; gap:var(--sp-3); }
+.one-set-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:var(--sp-2); }
+.one-set .btn.set-edit-btn{ flex:none; min-width:48px; }
+.one-set-head h3{ margin:0; font-size:var(--fs-lg); }
+.one-set-head p,.one-set-logged{ margin:0; font-variant-numeric:tabular-nums; }
+.one-set-field{ display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:var(--sp-1) var(--sp-2); align-items:center; }
+.one-set-cap{ grid-column:1 / -1; text-align:center; font-size:12px; font-weight:600; color:var(--muted); }
+.one-set-field .field{ grid-column:2; margin:0; }
+.one-set-field .cap{ display:none; }
+/* The type selector outranks the shared field size in components.css. */
+.one-set .one-set-field .field input[type="number"]{ min-height:56px; padding-inline:4px; text-align:center; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
+.one-set .one-set-field input::placeholder{ font-weight:400; opacity:.6; }
+.one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
+.btn.one-set-step{ min-height:56px; padding:0; font-size:26px; }
+.btn.one-set-done{ min-height:60px; font-size:var(--fs-md); font-variant-numeric:tabular-nums; }
 .sets-foot{ display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:center; margin-top:var(--sp-3); padding-top:var(--sp-3); border-top:1px solid var(--border); }
 .sets-foot .next-up{ margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
@@ -2021,6 +2037,15 @@ function updateSaveBanner(){
 /* WorkoutStorage.createPersistence holds the four answers (unavailable,
    declined, best-effort, persistent) and when each may be asked again. */
 const LS_PERSIST_ASKED = 'liftlog.v1.persist-asked';
+/* The one-set view is a trial, so its switch stays on this device: saved data
+   and backups keep their format, and ending the trial needs no migration. */
+const LS_ONE_SET = 'liftlog.v1.one-set-view';
+let oneSetView = false;
+try{ oneSetView = localStorage.getItem(LS_ONE_SET) === '1'; }catch(e){ /* storage blocked: off */ }
+function setOneSetView(on){
+  oneSetView = on; ui.allSetsFor = null;
+  try{ localStorage.setItem(LS_ONE_SET, on ? '1' : '0'); }catch(e){ /* lasts until the page closes */ }
+}
 const persistence = WorkoutStorage.createPersistence({askedKey:LS_PERSIST_ASKED,onChange:()=>{if(ui.view==='settings')render();}});
 function refreshStorageState(){persistence.refresh();}
 /* fromUser: the Settings button, where undoing an earlier refusal is the point. */
@@ -5077,7 +5102,8 @@ function trendCandidates(){
 let typingCaret = null;
 function applyFocus(){
   if (!ui.focus) return;
-  const el = document.getElementById(ui.focus);
+  /* The one-set card has no row for a set just logged or added: its Done takes the focus. */
+  const el = document.getElementById(ui.focus) || (/^s[dwre]-/.test(ui.focus) ? $('#main .one-set-done') : null);
   ui.focus = null;
   const caret = typingCaret; typingCaret = null;
   if (!el) return;
@@ -5485,36 +5511,37 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
      instead of the phone keyboard; "…" in the picker brings the keyboard
      back. A hardware keyboard types as before. */
   const pick = field => opts.picker ? 'inputmode="none" data-action="pick-open" data-field-pick="' + field + '" ' : '';
+  const wrap = opts.wrap || ((field, label) => label);
   const repsLabel = ex.unit === 'time' ? 'sec' : 'reps';
   let html = '';
   if (ex.unit !== 'time'){
     const weightField = bodyweight ? 'addedWeight' : 'weight';
     const per = bodyweight ? 1 : implementCountOf(ex);
     const weightValue = bodyweight ? s.addedWeight : perImplement(ex, s.weight);
-    html += '<label class="field' + (isLoadField(opts.picking) ? ' is-picking' : '') + '"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
+    html += wrap(weightField, '<label class="field' + (isLoadField(opts.picking) ? ' is-picking' : '') + '"><span class="cap">' + esc(wLabel) + '</span><span class="input-wrap">' +
       '<input id="sw-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(weightField) : 'inputmode="decimal" ') + 'min="0" step="0.5" ' +
       'aria-label="Set ' + n + (bodyweight ? ' added load' : per === 2 ? ' weight per hand' : per > 1 ? ' weight of each of ' + per : ' weight') + ' in ' + esc(wLabel) + '" ' +
       'data-bind="set" data-change="set-weight" data-id="' + esc(s.id) + '" data-field="' + weightField + '" ' +
       (per > 1 ? 'data-per="' + per + '" ' : '') +
-      'value="' + esc(weightValue != null ? weightValue : '') + '" placeholder="0"></span></label>';
+      'value="' + esc(weightValue != null ? weightValue : '') + '" placeholder="0"></span></label>');
   }
   const timedField = ex.unit === 'time';
   const midVal = timedField ? setDuration(s) : s.reps;
   const target = setTarget(ex, s), hasTarget = target.targetRepsMin != null;
   const range = repRangeState(ex, s);
-  html += '<label class="field' + (opts.picking === (timedField ? 'durationSeconds' : 'reps') ? ' is-picking' : '') + '"><span class="cap">' + esc(repsLabel) + '</span>' +
+  html += wrap(timedField ? 'durationSeconds' : 'reps', '<label class="field' + (opts.picking === (timedField ? 'durationSeconds' : 'reps') ? ' is-picking' : '') + '"><span class="cap">' + esc(repsLabel) + '</span>' +
     '<input id="sr-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(timedField ? 'durationSeconds' : 'reps') : 'inputmode="numeric" ') + 'min="0" step="1" ' +
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
     'data-bind="set" data-change="set-reps" data-id="' + esc(s.id) + '" data-field="' + (timedField ? 'durationSeconds' : 'reps') + '" ' +
-    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(hasTarget ? targetRangeLabel(target) : '0') + '"></label>';
+    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(hasTarget ? targetRangeLabel(target) : '0') + '"></label>');
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
-    html += '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
+    html += wrap(metric.field, '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
       '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
       'aria-label="Set ' + n + ' ' + metric.label + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
-      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null ? target.targetRir : '–') + '"></label>';
+      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null ? target.targetRir : '–') + '"></label>');
   }
   return html;
 }
@@ -5542,6 +5569,7 @@ const shownLoad = (ex, s) => toNum(ex.unit === 'bw' ? s.addedWeight : perImpleme
 function activePicker(ex){
   if (!state.settings.valuePicker) return { setId:null, field:null };
   const vp = ui.valuePicker, open = ex.sets.find(x => !x.completed);
+  if (oneSetShown(ex)) return vp && vp.setId === open.id ? vp : { setId:null, field:null };
   if (vp && ex.sets.some(x => x.id === vp.setId && !x.completed)) return vp;
   return open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
 }
@@ -5650,6 +5678,12 @@ function pickValue(setId, field, value){
     cascadeWeight(setId, field === 'weight' ? Math.round(value * implementCountOf(ex) * 100) / 100 : value);
   } else if (field === countField(ex)) setReps(setId, normalizeSetNumber(field, value));
   else { s[field] = normalizeSetNumber(field, value); save({changed:['activeWorkout']}); }
+  /* The one-set card has its own Done, so a pick only fills the field and closes the strip. */
+  if (oneSetShown(ex)){
+    ui.valuePicker = null; ui.focus = 'sd-' + setId; render();
+    if (!isLoadField(field)) announce(n + (isEffortField(field) ? field.toUpperCase() + ' ' : '') + fmtNum(value) + '.');
+    return;
+  }
   const metric = setMetric(ex);
   const lastField = isEffortField(field) || (field === countField(ex) && !metric);
   const counted = toNum(countField(ex) === 'durationSeconds' ? setDuration(s) : s.reps) != null;
@@ -5755,6 +5789,64 @@ function htmlExerciseLinks(ex){
       'aria-label="Last session of ' + esc(ex.name) + ', ' + esc(fmtShortDate(last.date)) + '" title="Last session">' + IC.history + '</button>' : '');
   return html ? '<span class="ex-links is-icons">' + html + '</span>' : '';
 }
+/* ---------- one-set view (a trial, switched on in Settings) ----------
+   The card shows the first open set only: its fields with a minus and a plus
+   button, and one Done button that names what it logs. It writes through the
+   same functions as the table. Supersets, unilateral exercises and finished
+   exercises show the table, and "Show all sets" opens it for one exercise. */
+function oneSetPossible(ex){
+  const w = state.activeWorkout;
+  return oneSetView && !!w && !!ex && !isUnilateral(ex) && ex.sets.some(s => !s.completed) &&
+    supersetRun(w, w.exercises.indexOf(ex)).length < 2;
+}
+/* The table chosen for an exercise lasts for this session only. */
+const allSetsKey = ex => state.activeWorkout.id + '/' + ex.exerciseId;
+function oneSetShown(ex){ return oneSetPossible(ex) && ui.allSetsFor !== allSetsKey(ex); }
+/* The count Done logs: the typed one, else the bottom of the target range (fillSetDefaults). */
+function dueCount(ex, s){
+  const own = toNum(ex.unit === 'time' ? setDuration(s) : s.reps);
+  return own != null ? own : toNum(setTarget(ex, s).targetRepsMin) || 0;
+}
+function oneSetDoneText(ex, s){ return 'Done · ' + loggedSetText(ex, { ...s, [countField(ex)]:dueCount(ex, s) }); }
+/* Typing does not redraw the card, so the button's text is updated here. */
+function paintOneSetDone(){
+  const b = $('#main .one-set-done'), ex = b && currentExercise(), s = ex && ex.sets.find(x => x.id === b.dataset.id);
+  if (s) b.querySelector('span').textContent = oneSetDoneText(ex, s);
+}
+function stepSetValue(setId, field, dir, focusId){
+  const ex = currentExercise(), s = ex && ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
+  const load = isLoadField(field), now = load ? shownLoad(ex, s) ?? 0 : dueCount(ex, s);
+  const value = roundPick(Math.max(0, now + dir * (load ? state.settings.loadStep : field === 'durationSeconds' ? 5 : 1)));
+  announce(fmtNum(value) + ' ' + (load ? unitLabel() : field === 'reps' ? 'reps' : 'seconds') + '.');
+  if (load) cascadeWeight(setId, field === 'weight' ? Math.round(value * implementCountOf(ex) * 100) / 100 : value);
+  else setReps(setId, value);
+  ui.focus = focusId; render();
+}
+function htmlOneSet(ex, metric, prevWork){
+  const i = ex.sets.findIndex(x => !x.completed), s = ex.sets[i], n = i + 1, warm = isWarmup(s), picker = activePicker(ex);
+  const t = setTarget(ex, s), timed = ex.unit === 'time', per = implementCountOf(ex), id = esc(s.id);
+  const last = warm ? null : prevWork[ex.sets.slice(0, i).filter(x => !isWarmup(x)).length];
+  const logged = ex.sets.filter(x => x.completed);
+  const facts = [!warm && t.targetRepsMin != null ? 'Target ' + esc(targetRangeLabel(t)) + (timed ? ' s' : ' reps') : '',
+    last ? 'Last time ' + setSummary(last, ex) : ''].filter(Boolean).join(' · ');
+  const step = (field, dir, name) => '<button type="button" class="btn one-set-step" id="' + (dir < 0 ? 'sm-' : 'sp-') + field + '" data-action="one-set-step" data-id="' + id + '" ' +
+    'data-field="' + field + '" data-dir="' + dir + '" aria-label="' + (dir < 0 ? 'Less ' : 'More ') + name + '">' + (dir < 0 ? '−' : '+') + '</button>';
+  const wrap = (field, label) => {
+    const load = isLoadField(field), name = load ? 'weight' : timed ? 'seconds' : 'reps';
+    const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(exerciseLoadLabel(ex)) + ')'
+      : isEffortField(field) ? metric.label : timed ? 'Seconds' : 'Reps';
+    return '<div class="one-set-field"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
+      (isEffortField(field) ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
+  };
+  return '<div class="one-set' + (warm ? ' is-warmup' : '') + '" role="group" aria-label="Set ' + n + ' of ' + ex.sets.length + ' for ' + esc(ex.name) + '">' +
+    '<div class="one-set-head"><div><h3>Set ' + n + ' of ' + ex.sets.length + roleWords(s) + '</h3>' +
+      (facts ? '<p class="muted small">' + facts + '</p>' : '') + '</div>' +
+      '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + id + '" aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button></div>' +
+    setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:picker.field, wrap }) +
+    '<button type="button" class="btn btn-primary one-set-done" id="sd-' + id + '" data-action="one-set-done" data-id="' + id + '">' + IC.check + '<span>' + esc(oneSetDoneText(ex, s)) + '</span></button>' +
+    (logged.length ? '<p class="muted small one-set-logged">Logged: ' + logged.map(x => doneSetText(x, ex)).join(', ') + '</p>' : '') +
+  '</div>';
+}
 function htmlCurrentExercise(w, ex){
   const run = supersetRun(w, w.currentExerciseIndex);
   const next = w.exercises[run[run.length - 1] + 1] || null;
@@ -5786,8 +5878,9 @@ function htmlCurrentExercise(w, ex){
   /* Working rows show last session's working set in the same position, so a
      warm-up ramp on either day does not shift the figures. */
   const prevWork = prev ? prev.sets.filter(s => !isWarmup(s)) : [];
+  const one = oneSetShown(ex);
   let workIdx = 0;
-  ex.sets.forEach((s, i) => {
+  if (!one) ex.sets.forEach((s, i) => {
     const isCur = i === currentIdx;
     const prevMatch = isWarmup(s) ? null : prevWork[workIdx++];
     const prevSet = prevMatch ? setSummary(prevMatch, ex) : '';
@@ -5822,12 +5915,14 @@ function htmlCurrentExercise(w, ex){
     prevHTML +
     (cue ? loadCueHTML(cue, ex) : '') +
     warmupButtonHTML(ex) +
-    '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
+    (one ? htmlOneSet(ex, metric, prevWork)
+      : '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>') +
     /* A superset partner has no button here: the rest bar's other clock is
        one, and it switches to that member. */
     '<div class="sets-foot">' +
       '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
       '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
+      (oneSetPossible(ex) ? '<button type="button" class="btn" id="sets-view" data-action="sets-view"' + (one ? ' data-all="1"' : '') + '>' + (one ? 'Show all sets' : 'Show one set') + '</button>' : '') +
       (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
         'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
         (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
@@ -7764,7 +7859,7 @@ function settingsContext(){
   return {
     state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
     cloudSummaryText,storageAttention:hasRescuedData,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
-    historyImportSummaryHTML
+    historyImportSummaryHTML,oneSetView
   };
 }
 function viewSettings(){return LiftlogSettings.render(settingsContext());}
@@ -7831,9 +7926,14 @@ const actions = {
   'add-exercise-open'(){ openAddExerciseDialog(); },
 
   'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
+  'one-set-done'(d, el, e){ if (!repeatedSetTap(e)) logPickedSet(d.id, null); },
+  'one-set-step'(d, el){ stepSetValue(d.id, d.field, Number(d.dir), el.id); },
+  'sets-view'(d){ ui.allSetsFor = d.all ? allSetsKey(currentExercise()) : null; ui.focus = 'sets-view'; render(); },
   'pick-open'(d){ openPicker(d.id, d.fieldPick); },
   'pick-value'(d, el, e){
     if (repeatedLogPick(e)) return;
+    /* the strip closes under the finger, so a double tap must not reach Done */
+    if (oneSetShown(currentExercise())) repeatedSetTap(e);
     if (pickValue(d.id, d.field, Number(d.value))) lastLogPick = e.detail ? { at:e.timeStamp, x:e.clientX, y:e.clientY } : null;
   },
   'pick-type'(d){ typePickerValue(d.id, d.field); },
@@ -8572,6 +8672,7 @@ document.addEventListener('input', e => {
   const t = e.target;
   const fn = t.dataset && binders[t.dataset.bind];
   if (fn) fn(t);
+  if (t.dataset && t.dataset.bind === 'set') paintOneSetDone();
   if (t.dataset && 'md' in t.dataset){ const count = document.getElementById(t.id + '-count'); if (count) count.textContent = instructionsCount(t.value.length); }
 });
 
@@ -8627,6 +8728,7 @@ const changeHandlers = {
     if (t.checked && key === 'vibrate') buzz();
     toast(SETTING_LABEL[key] + ' ' + (t.checked ? 'on' : 'off'));
   },
+  'one-set-view'(t){ setOneSetView(t.checked); toast('One-set view ' + (t.checked ? 'on' : 'off')); },
   'load-step'(t){
     const n = toNum(t.value);
     const v = n > 0 ? clamp(n, ...LOAD_STEP_BOUNDS) : LOAD_STEP_DEFAULT[unitLabel()];

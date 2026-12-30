@@ -5,7 +5,7 @@ const LiftlogSettings = (() => {
     const {
       state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
       cloudSummaryText,storageAttention,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
-      historyImportSummaryHTML
+      historyImportSummaryHTML,oneSetView
     }=context;
     function bodyweightSettingsHTML(){
       const entries = state.bodyweights || [];
@@ -99,6 +99,14 @@ const LiftlogSettings = (() => {
           '<div class="switch-row">' +
             '<label for="sw-picker"><strong>Show the value picker</strong></label>' +
             '<input class="switch" type="checkbox" id="sw-picker" data-change="setting" data-field="valuePicker"' + (s.valuePicker ? ' checked' : '') + '>' +
+          '</div>' +
+        '</div>' +
+        '<div class="setting-block">' +
+          '<h3>One-set view (trial)</h3><p class="desc">Shows only the next set, with plus and minus buttons and one Done button. ' +
+            'Supersets and unilateral exercises keep the table. This choice stays on this device.</p>' +
+          '<div class="switch-row">' +
+            '<label for="sw-one-set"><strong>Show one set at a time</strong></label>' +
+            '<input class="switch" type="checkbox" id="sw-one-set" data-change="one-set-view"' + (oneSetView ? ' checked' : '') + '>' +
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
