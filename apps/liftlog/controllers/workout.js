@@ -962,23 +962,22 @@ function openWorkSets(w){
   const open = ex => ex.skipped ? 0 : ex.sets.filter(s => !s.completed && !context.isWarmup(s)).length;
   return context.routineGroups(w.exercises).reduce((n, group) => n + context.groupPlannedSets(group, open), 0);
 }
-/* The Finish button asks first when planned work is left, because finishing
-   drops the unlogged rows and the button sits beside every exercise title.
-   A workout with nothing logged gets finishWorkout's own question instead. */
+/* The Finish button always asks: finishing drops unlogged rows, and this is the
+   only place a workout in progress is discarded. A discarded workout goes to
+   Recently deleted, with Undo in the toast, so there is no second question.
+   A workout with nothing logged gets finishWorkout's own wording instead. */
 function confirmFinishWorkout(){
   const w = context.state.activeWorkout; if (!w) return;
-  const open = openWorkSets(w);
-  if (!open || context.workoutSets(w) === 0){ finishWorkout(); return; }
-  context.confirmDlg('Finish workout?', context.plural(open, 'planned set') + (open === 1 ? ' is' : ' are') + ' not logged. Finishing removes ' +
-    (open === 1 ? 'it' : 'them') + ' from this workout.', 'Finish workout')
-    .then(ok => { if (ok) finishWorkout(); });
+  const open = openWorkSets(w), done = context.workoutSets(w);
+  if (!done){ finishWorkout(); return; }
+  context.dialog({ title:'Finish workout?', body:open ? context.plural(open, 'planned set') + (open === 1 ? ' is' : ' are') + ' not logged. Finishing removes ' +
+    (open === 1 ? 'it' : 'them') + ' from this workout.' : context.plural(done, 'set') + ' logged.',
+    buttons:[
+      { label:'Cancel', value:'cancel', cls:'', autofocus:true },
+      { label:'Finish workout', value:'save', cls:'btn-primary' },
+      { label:'Discard workout', value:'discard', cls:'btn-danger btn-apart' }
+    ]}).then(v => { if (v === 'save') finishWorkout(); else if (v === 'discard') context.discardRecoverableWorkout(); });
 }
-function discardWorkout(){
-  /* The session goes to Recently deleted: the toast offers Undo, and Recent
-     changes in History can restore it for 30 days. */
-  context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
-    .then(ok => { if (ok) context.discardRecoverableWorkout(); });
-}
-    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,supersetTurn,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
+    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,supersetTurn,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets};
   }
 };

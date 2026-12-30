@@ -3585,7 +3585,6 @@ function pairSessionExercises(...args){return workoutController().pairSessionExe
 function unpairSessionExercises(...args){return workoutController().unpairSessionExercises(...args);}
 function finishWorkout(...args){return workoutController().finishWorkout(...args);}
 function confirmFinishWorkout(...args){return workoutController().confirmFinishWorkout(...args);}
-function discardWorkout(...args){return workoutController().discardWorkout(...args);}
 
 /* ============================================================
    ACTIONS — routines
@@ -5040,6 +5039,7 @@ function syncOverviewSheet(){
     return refillSheet(dlg, w, () => {
       $('#overview-dlg-body').innerHTML = overviewSheetHTML(w);
       $('#overview-sub').textContent = overviewSubtitle(w);
+      $('#overview-more').hidden = !overviewMenuItems().length;   /* a wide screen with no exercises has none */
       const finish = $('#overview-finish');
       finish.innerHTML = IC.flag + '<span>Finish workout</span>';
       finish.classList.toggle('btn-primary', workoutReadyToFinish(w));
@@ -6131,11 +6131,11 @@ function ovActionHTML(label, attrs, aside){
 }
 /* The session's less frequent actions, one tap behind More… beside Finish. An
    action that cannot run is left out. On a phone the workout screen has no
-   app header, so the other screens are listed here. Discard comes last, in
-   red, and asks first. */
-function openOverviewMenu(){
-  const w = state.activeWorkout; if (!w) return;
-  const items = [], add = (label, run, hint, cls) => items.push({ label, run, hint, cls });
+   app header, so the other screens are listed here. Discarding is a
+   choice in Finish. */
+function overviewMenuItems(){
+  const w = state.activeWorkout, items = []; if (!w) return items;
+  const add = (label, run, hint, cls) => items.push({ label, run, hint, cls });
   if (canPairSession(w)) add('Superset…', () => actions['pair-open']({ scope:'session', kind:'supersetOf' }), 'This workout only.');
   /* for a session that does not show your level; History's editor has the
      same choice as a tool row (progressionToolHTML) */
@@ -6145,9 +6145,9 @@ function openOverviewMenu(){
   if (!$('.app-header').getClientRects().length)
     [['history','History'], ['exercises','Exercises'], ['settings','Settings']].forEach(([view, label], i) =>
       add('Go to ' + label, () => navigate(view), i === 2 ? 'The workout keeps running on these screens.' : ''));
-  add('Discard workout…', () => discardWorkout(), '', 'btn-danger');
-  actionMenu('Session', $('#overview-more'), items, 'More for this session');
+  return items;
 }
+function openOverviewMenu(){ actionMenu('Session', $('#overview-more'), overviewMenuItems(), 'More for this session'); }
 /* A short list of actions in a dialog, as the exercise's More… menu is.
    Each item runs after the dialog closes; Cancel returns focus to the opener.
    `opener` is the opening button's id, which the next render focuses, or the
@@ -8109,7 +8109,6 @@ const actions = {
   'superset-switch'(d){ switchSupersetMember(Number(d.idx)); },
   'jump-to'(d){ const w = state.activeWorkout, ex = w && w.exercises[Number(d.idx)]; reopenExercise(Number(d.idx)); if (ex) announce('Now: ' + ex.name + '.'); },
   'finish-workout'(){ confirmFinishWorkout(); },
-  'discard-workout'(){ discardWorkout(); },
 
   'timer-toggle'(){ toggleTimer(); },
   'timer-add30'(){ addThirty(); },

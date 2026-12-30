@@ -69,14 +69,25 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.evaluate(() => window.testAPI.ui.view), 'settings', 'Back up opens Settings');
     assert.ok(await page.locator('[data-settings-section="storage"]').evaluate(d => d.open), 'with Backups & cloud storage open');
 
-    /* Every planned set logged: Finish saves without a question. */
+    /* Every planned set logged: Finish still asks, because Discard is a choice there. */
     await start();
     for (let i = 0; i < 3; i++) await page.locator('.set-done-btn').nth(i).click();
     for (let i = 0; i < 3; i++) await page.locator('.set-done-btn').nth(i).click();
     await page.evaluate(() => { const w = window.testAPI.state.activeWorkout; w.currentExerciseIndex = 0; window.testAPI.render(); });
     await finish.click();
-    assert.equal(await ask.count(), 0, 'no question when nothing planned is left');
+    assert.match(await ask.textContent(), /6 sets logged\./);
+    assert.deepEqual(await ask.getByRole('button').allTextContents(), ['Cancel', 'Finish workout', 'Discard workout']);
+    await ask.getByRole('button', { name:'Finish workout' }).click();
     assert.match(await toast.textContent(), /^Workout saved: /, 'the reminder is said once per page load');
+
+    /* Discard saves nothing, and Undo in the toast brings the workout back with its sets. */
+    await start(); await page.locator('.set-done-btn').nth(0).click();
+    const saved = await page.evaluate(() => window.testAPI.state.workouts.length);
+    await finish.click(); await ask.getByRole('button', { name:'Discard workout' }).click();
+    assert.deepEqual(await page.evaluate(() => [window.testAPI.state.activeWorkout, window.testAPI.state.workouts.length]), [null, saved]);
+    await page.locator('#toast-region button', { hasText:'Undo' }).click();
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets.filter(s => s.completed).length), 1);
+    await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.ui.overviewOpen = false; t.render(); });
 
     /* Nothing logged keeps its own question. */
     await start();
@@ -119,7 +130,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.exercises.forEach(x => x.sets.forEach(s => { s.completed = true; s.completedAt = Date.now(); s.reps = 8; })); t.render(); });
     assert.equal(await flag.getAttribute('aria-label'), 'Finish workout');
     assert.equal(await flag.evaluate(b => b.classList.contains('is-last')), true);
-    await flag.click();
+    await flag.click(); await ask.getByRole('button', { name:'Finish workout' }).click();
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout), null, 'the flag finishes a complete workout');
     /* A wide screen keeps the header, the title and Finish beside it. */
     await start(); await page.setViewportSize({ width:1000, height:800 });
@@ -131,6 +142,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const more = page.getByRole('dialog', { name:'More for this session' });
     assert.equal(await more.getByRole('button', { name:/^Go to/ }).count(), 0, 'no second navigation where the header has one');
     await more.getByRole('button', { name:'Cancel' }).click();
+    await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.exercises = []; t.state.activeWorkout.currentExerciseIndex = 0; t.render(); });
+    assert.equal(await page.locator('#overview-more').isVisible(), false, 'no empty menu');
     await page.locator('#overview-dlg').getByRole('button', { name:'Close session overview' }).click();
     await page.setViewportSize({ width:390, height:844 });
     assert.deepEqual(errors, []);

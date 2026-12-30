@@ -36,7 +36,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       assert.equal(new Set(await sheet.locator('.dlg-actions button').evaluateAll(bs => bs.map(b => b.getBoundingClientRect().top))).size, 1, 'one row at ' + width + ' px');
       await page.locator('#overview-more').click();
       assert.deepEqual(await more.locator('button').allTextContents(), ['Superset…', 'Exclude all from progression…',
-        'Go to History', 'Go to Exercises', 'Go to Settings', 'Discard workout…', 'Cancel']);
+        'Go to History', 'Go to Exercises', 'Go to Settings', 'Cancel']);
       await more.getByRole('button', { name:'Cancel' }).scrollIntoViewIfNeeded();
       assert.equal(await more.getByRole('button', { name:'Cancel' }).evaluate(b => { const r = b.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), true, 'the whole menu is reachable at ' + height + ' px');
       await more.getByRole('button', { name:'Cancel' }).click();
