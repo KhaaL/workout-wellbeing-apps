@@ -304,11 +304,11 @@ test('Provider checks report unsupported conditions without blocking separate ba
   const before=JSON.stringify(d.bike.state);store.calls.length=0;await d.bike.remote.remoteStartupSync();assert.equal(JSON.stringify(d.bike.state),before);assert.equal(store.calls.length,0);
   await d.bike.remote.remoteBackup();assert.ok(store.calls.some(c=>c.method==='PUT'&&c.key.includes('.snapshots/')));
 });
-test('immutable retries never overwrite an earlier upload and failed read-back does not claim success',async()=>{
+test('immutable retries check the earlier upload first, and a failed read-back does not claim success',async()=>{
   const d=setup(),store=probeStore(d);d.bike.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});d.bike.write('bike-cardio.history.v1',[legacyRecord()]);
   const normal=d.ctx.fetch;let fail=true;d.ctx.fetch=(url,options)=>fail&&options.method==='GET'?Promise.resolve(new Response('<Error><Code>NoSuchKey</Code></Error>',{status:404})):normal(url,options);
   await d.bike.remote.remoteBackup();assert.equal(d.bike.remote.readRemoteWork().pending,true);assert.equal(d.bike.remote.loadRemoteConfig().lastBackupAt,undefined);
-  fail=false;await d.bike.remote.remoteBackup();assert.equal(store.objects.size,2);assert.equal(d.bike.remote.readRemoteWork().pending,false);
+  fail=false;await d.bike.remote.remoteBackup();assert.equal(store.objects.size,1);assert.equal(d.bike.remote.readRemoteWork().pending,false);
 });
 
 test('separate backups skip a file whose data matches the last one; a timestamp alone is not a change',async()=>{

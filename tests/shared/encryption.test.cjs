@@ -13,7 +13,7 @@ const cfg={endpoint:'https://storage.test',region:'test',bucket:'apps',pathStyle
 const plain=value=>JSON.parse(JSON.stringify(value));
 function device(map=new Map()){
   const puts=[],d={lists:0,damage:null},tag=text=>'"'+createHash('md5').update(text).digest('hex')+'"',calls=[],toasts=[],dialogs=[],objects=new Map();
-  const ctx={console,URL,TextEncoder,TextDecoder,AbortController,atob,btoa,Response,crypto:webcrypto,navigator:{onLine:true},location:{protocol:'https:',hostname:'apps.test'},
+  const ctx={console,URL,TextEncoder,TextDecoder,AbortController,CompressionStream,DecompressionStream,atob,btoa,Response,crypto:webcrypto,navigator:{onLine:true},location:{protocol:'https:',hostname:'apps.test'},
     localStorage:{getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k)},setTimeout:()=>1,clearTimeout:()=>{},toasts,dialogs,
     fetch:async(url,options)=>{
       calls.push(options.method);
@@ -61,7 +61,7 @@ test('an encrypted file opens only unchanged, with its own key and in its own ap
   await reject({...file,nonce:flip(file.nonce)},'encrypted-unreadable',/damaged or was changed/);
   await reject({...seal(content,'tabata',KEY),app:'checkin'},'encrypted-unreadable',/damaged or was changed/);
   await reject(seal(content,'tabata',KEY),'encrypted-unreadable',/different app/);
-  await reject({...file,format:2},'encrypted-unreadable',/newer app version/);
+  await reject({...file,format:3},'encrypted-unreadable',/newer app version/);
   for(const part of [{format:0},{keyId:'x'},{nonce:'AAAA'},{nonce:null},{ciphertext:'%'},{ciphertext:'AAAA'}])await reject({...file,...part},'encrypted-unreadable',/damaged/);
   d.map.set(KEY_RECORD,JSON.stringify({version:1,id:keyId(KEY),key:'broken'}));await reject(file,'recovery-key',/Enter it again/);
 });
@@ -189,4 +189,115 @@ test('a full-size backup seals within the limit',async()=>{
   const d=device();await d.addKey(KEY);
   const fits=JSON.stringify({x:'ä'.repeat(4*1024*1024-4)});assert.equal(Buffer.byteLength(fits),8*1024*1024);
   const sealed=await d.encryption.seal(fits,'checkin');assert.ok(sealed.length<=d.encryption.FILE_BYTES);assert.equal(unseal(sealed,'checkin',KEY).x.length,4*1024*1024-4);
+});
+
+test('backups are compressed before encryption; earlier uncompressed files still open',async()=>{
+  const d=device();await d.addKey(KEY);
+  const content={app:'checkin',entries:Array.from({length:2000},(_,index)=>({id:'e'+index,note:'sömn 😴'}))},text=JSON.stringify(content);
+  const sealed=await d.encryption.seal(text,'checkin'),file=JSON.parse(sealed);
+  assert.equal(file.format,2);assert.ok(sealed.length<text.length/5);assert.deepEqual(unseal(sealed,'checkin',KEY),content);
+  for(const format of [1,2])assert.deepEqual(plain(await d.encryption.open(seal(content,'checkin',KEY,format),'checkin')),content);
+  // The format is authenticated, so a file cannot be relabelled.
+  await assert.rejects(d.encryption.open({...file,format:1},'checkin'),/damaged or was changed/);
+  assert.equal(JSON.parse(await d.encryption.seal('{}','checkin')).format,1,'text that gzip does not shrink stays uncompressed');
+});
+
+test('a browser without gzip writes format 1 and says why it cannot open format 2',async()=>{
+  const d=device();await d.addKey(KEY);const text=JSON.stringify({note:'x'.repeat(5000)});
+  d.ctx.CompressionStream=d.ctx.DecompressionStream=undefined;
+  assert.equal(JSON.parse(await d.encryption.seal(text,'checkin')).format,1);
+  await assert.rejects(d.encryption.open(seal(text,'checkin',KEY,2),'checkin'),error=>error.hold==='encrypted-unreadable'&&/Update the browser/.test(error.message));
+});
+
+test('a compressed file cannot expand past 8 MiB',async()=>{
+  const d=device();await d.addKey(KEY);const text=size=>'"'+'x'.repeat(size-2)+'"',max=8*1024*1024;
+  assert.equal((await d.encryption.open(seal(text(max),'checkin',KEY,2),'checkin')).length,max-2);
+  await assert.rejects(d.encryption.open(seal(text(max+1),'checkin',KEY,2),'checkin'),/8 MiB/);
+});
+
+// The server keeps the upload, and the response never reaches this device.
+function loseResponse(d,match){
+  const send=d.ctx.fetch;let lost=0;
+  d.ctx.fetch=async(url,options)=>{const response=await send(url,options);if(options.method==='PUT'&&match(url)&&!lost++)throw new TypeError('network');return response;};
+}
+const later=()=>new Promise(done=>setTimeout(done,3));
+
+test('conditional sync: a lost upload response is not mistaken for another device',async()=>{
+  for(const encrypted of [false,true]){
+    const d=device();if(encrypted){await d.addKey(KEY);await d.remote.setEncryption(true);}
+    d.remote.saveRemoteConfig({...cfg});edit(d,'one');await d.remote.autoRemoteBackup();await later();
+    loseResponse(d,url=>!url.includes('.snapshots/'));edit(d,'two');await d.remote.autoRemoteBackup();
+    assert.equal(d.remote.readRemoteWork().pending,true);await later();
+    edit(d,'three');await d.remote.autoRemoteBackup();
+    assert.equal(d.pause(),null);const text=d.objects.get(cfg.objectKey);
+    assert.equal((encrypted?unseal(text,'checkin',KEY):JSON.parse(text)).entries[0].note,'three');
+    assert.equal(d.remote.loadRemoteConfig().unconfirmed,undefined);
+  }
+});
+
+test('conditional sync: a change from another device after a lost response still pauses',async()=>{
+  const d=device();d.remote.saveRemoteConfig({...cfg});edit(d,'one');await d.remote.autoRemoteBackup();await later();
+  loseResponse(d,url=>!url.includes('.snapshots/'));edit(d,'two');await d.remote.autoRemoteBackup();
+  const other=JSON.stringify(d.data(9e14,'other device'));d.objects.set(cfg.objectKey,other);
+  edit(d,'three');await d.remote.autoRemoteBackup();
+  assert.equal(d.pause(),'conflict');assert.equal(d.objects.get(cfg.objectKey),other);
+});
+
+test('separate files: a lost response leaves one file, and an edit since then makes the second',async()=>{
+  for(const encrypted of [false,true]){
+    const d=device();if(encrypted){await d.addKey(KEY);await d.remote.setEncryption(true);}
+    d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'one');loseResponse(d,()=>true);
+    await d.remote.autoRemoteBackup();await d.remote.autoRemoteBackup();
+    assert.equal(d.uploads(),1);assert.equal(d.remote.readRemoteWork().pending,false);assert.ok(d.remote.loadRemoteConfig().lastBackupAt);
+    edit(d,'two');loseResponse(d,()=>true);await d.remote.autoRemoteBackup();edit(d,'three');await d.remote.autoRemoteBackup();
+    assert.equal(d.objects.size,3);assert.equal(d.pause(),null);
+  }
+});
+test('separate files: an upload that never arrived is sent again',async()=>{
+  const d=device();d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'one');
+  const send=d.ctx.fetch;d.ctx.fetch=async(url,options)=>{if(options.method==='PUT')throw new TypeError('network');return send(url,options);};
+  await d.remote.autoRemoteBackup();await d.remote.autoRemoteBackup();assert.equal(d.objects.size,0);
+  d.ctx.fetch=send;await d.remote.autoRemoteBackup();assert.equal(d.objects.size,1);assert.equal(d.remote.readRemoteWork().pending,false);
+});
+test('separate files: a file that keeps failing its check pauses backups instead of adding files',async()=>{
+  for(const damage of [text=>text.replace('mine','changed'),()=>'{broken']){
+    const d=device();d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'mine');d.damage=damage;
+    for(let attempt=0;attempt<4;attempt++)await d.remote.autoRemoteBackup();
+    assert.equal(d.uploads(),1);assert.equal(d.pause(),'read-back');assert.ok(!d.remote.loadRemoteConfig().lastBackupAt);
+    d.damage=null;await d.remote.remotePublishLocal();assert.equal(d.uploads(),2);assert.equal(d.pause(),null);
+  }
+});
+test('separate files work without an exposed ETag',async()=>{
+  const d=device(),send=d.ctx.fetch;d.ctx.fetch=async(url,options)=>{const response=await send(url,options);response.headers.delete('etag');return response;};
+  d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'one');for(let attempt=0;attempt<3;attempt++)await d.remote.autoRemoteBackup();
+  assert.equal(d.uploads(),1);assert.equal(d.remote.readRemoteWork().pending,false);
+  assert.equal(await d.remote.remoteRestoreSnapshot(d.puts[0][0]),true);
+});
+test('two backups queued together write one file',async()=>{
+  const d=device();d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'one');
+  await Promise.all([d.remote.autoRemoteBackup(),d.remote.remoteBackup()]);assert.equal(d.uploads(),1);
+});
+
+test('rejected credentials pause backups until a working connection is saved',async()=>{
+  for(const syncMode of ['immutable','conditional']){
+    const d=device(),connection={...cfg,syncMode};d.remote.saveRemoteConfig(connection);edit(d,'one');
+    const send=d.ctx.fetch;let calls=0;d.ctx.fetch=async()=>{calls++;return new Response('<Error><Code>InvalidAccessKeyId</Code></Error>',{status:403});};
+    await d.remote.autoRemoteBackup();assert.equal(d.pause(),'credentials');const count=calls;
+    edit(d,'two');await d.remote.autoRemoteBackup();await d.remote.remoteStartupSync();assert.equal(calls,count,'no request while paused');assert.equal(d.pause(),'credentials');
+    assert.ok(!d.map.get(PAUSE).includes('synthetic'),'the pause record holds no secret');
+    await assert.rejects(d.remote.configure({...connection}));assert.equal(d.pause(),'credentials','a failed save keeps the pause');
+    // The same key, accepted again by the server, resumes when the connection is saved.
+    d.ctx.fetch=send;await d.remote.configure({...connection});await d.remote.queue;assert.equal(d.pause(),null);
+    await d.remote.autoRemoteBackup();assert.equal(d.uploads(),1);
+  }
+});
+test('a connection fixed in another app ends this app’s credentials pause, and no other pause',async()=>{
+  for(const [code,after] of [['credentials',null],['import','import']]){
+    const d=device();d.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(d,'one');
+    const send=d.ctx.fetch;d.ctx.fetch=async()=>new Response('<Error><Code>SignatureDoesNotMatch</Code></Error>',{status:403});
+    if(code==='credentials')await d.remote.autoRemoteBackup();else d.remote.pauseRemoteSync('import',{code});
+    assert.equal(d.pause(),code);d.ctx.fetch=send;
+    const shared=JSON.parse(d.map.get('wellbeing.connection.v1'));d.map.set('wellbeing.connection.v1',JSON.stringify({...shared,secretAccessKey:'corrected'}));
+    await d.remote.remoteStartupSync();assert.equal(d.pause(),after);
+  }
 });

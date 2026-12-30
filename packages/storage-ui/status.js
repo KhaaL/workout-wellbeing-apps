@@ -14,6 +14,8 @@ WorkoutStorage.pauseReasons = {
   encrypted:()=>'Paused because the cloud holds encrypted backups and Encrypt cloud backups is off in this app. Turn it on, or resume to save unencrypted ones.',
   'plain-copy':()=>'Paused because the cloud copy is no longer encrypted, although this app encrypts its backups. Choose which copy to keep.',
   'encrypted-unreadable':()=>'Paused because an encrypted cloud backup could not be opened. The cloud file is unchanged.',
+  credentials:()=>'Paused because the storage service rejected the access key or its secret. Check them in the connection settings and save.',
+  'read-back':()=>'Paused because the storage service did not return the last backup file unchanged. Run the provider check under Troubleshooting, then resume.',
   storage:()=>'Paused because this browser could not read or save the pause setting.'
 };
 WorkoutStorage.storageSummary = function(input){
@@ -30,6 +32,7 @@ WorkoutStorage.storageSummary = function(input){
     // person confirms. Conditional sync needs a choice between two copies.
     const code=input.pause?.code,reason=Object.prototype.hasOwnProperty.call(WorkoutStorage.pauseReasons,code)?WorkoutStorage.pauseReasons[code](term):null,pausedAt=Number(input.pause?.at)||null;
     const detail=(reason?reason+' ':'')+(conditional?'Your data stays on this device. Nothing syncs until you choose which copy to keep.':'Your data stays on this device. Nothing uploads until you resume backups.');
+    if(code==='credentials')return {...state('paused',term+' paused',reason+' Your data stays on this device. '+term+' resume'+(conditional?'s':'')+' when a working connection is saved.','configure','Review connection','warning'),pausedAt};
     return {...state('paused',term+' paused',detail,conditional?'review':'resume',conditional?'Choose a copy':'Resume backups…','warning'),pausedAt};
   }
   if(input.online===false)return state('offline','Offline',input.pending?'Your changes are saved here. Uploads will retry when a connection is available.':'Your local data is available. Cloud storage cannot be checked while offline.','download','Download full backup','warning');

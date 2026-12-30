@@ -29,9 +29,9 @@ and are excluded from workout backups.
 
 ## CORS configuration
 
-Allow each app's exact origin with GET, PUT and DELETE; expose `ETag`; explicitly
-allow `authorization`, `content-type`, `x-amz-content-sha256`, `x-amz-date`,
-`if-match` and `if-none-match`. Origins have no path or trailing slash. When the
+Allow each app's exact origin with GET, PUT and DELETE; expose `ETag`
+(required by conditional sync); explicitly allow `authorization`,
+`content-type`, `x-amz-content-sha256`, `x-amz-date`, `if-match` and `if-none-match`. Origins have no path or trailing slash. When the
 apps are served from one site (`https://apps.example.org/liftlog/` and so on),
 that site's single origin covers all three; the example below lists separate
 origins for apps on separate hosts.
@@ -150,21 +150,27 @@ diagnostics file.
   sync pauses for your choice.
 - **Restore from file** opens a downloaded encrypted backup with the saved key.
 
-### File format 1
+### File formats 1 and 2
+
+Format 2 compresses the backup with gzip before encryption, because encrypted
+bytes do not compress. Apps write format 2, and format 1 when the browser has no
+gzip support or gzip does not shrink the content. Apps read both. A version from
+before format 2 cannot open format 2 files: it asks for an app update and pauses
+cloud backups, so update every app on every device.
 
 | Field | Value |
 |---|---|
 | `kind` | `encrypted-backup` |
-| `format` | `1` |
+| `format` | `1` (plain content) or `2` (gzip content) |
 | `app` | `liftlog`, `bike-cardio`, `tabata` or `checkin` |
 | `keyId` | First 8 bytes of SHA-256(`wellbeing-recovery-key-id\n` + key), lowercase hex |
 | `nonce` | 12 random bytes, new for every file, base64 |
 | `ciphertext` | AES-256-GCM output followed by its 16-byte tag, base64 |
 
-The content is the plain backup as UTF-8 JSON, at most 8 MiB. The additional
-authenticated data is `encrypted-backup`, `1`, the app and the key ID, joined
-with newlines. The object path is not included, because conditional sync copies
-files unchanged to dated paths.
+The content is the plain backup as UTF-8 JSON, at most 8 MiB before compression.
+The additional authenticated data is `encrypted-backup`, the format, the app and
+the key ID, joined with newlines. The object path is not included, because
+conditional sync copies files unchanged to dated paths.
 
 The recovery key is 32 random bytes. Its text is those bytes and the first
 3 bytes of SHA-256(`wellbeing-recovery-key-check\n` + key), written as 56
@@ -175,8 +181,10 @@ Crockford base32 characters in groups of 4.
 | Symptom | Check |
 |---|---|
 | Network/CORS failure | Network access, HTTPS, exact origin, allowed headers and browser permissions |
+| Paused: access key or secret rejected | Correct them and choose **Check & save connection**; backups resume by themselves |
+| Paused: last backup file not returned unchanged | Run the provider check, then resume |
 | Signature rejected | Matching key/secret, region, endpoint, addressing and device clock |
 | Key rejected | Key validity and bucket authorization |
 | Listing/upload denied | Bucket read/write permissions |
-| Missing ETag | CORS exposure and endpoint response headers |
+| Missing ETag (conditional sync) | CORS exposure and endpoint response headers |
 | Empty snapshot listing | Object path, paused state and last completed backup |

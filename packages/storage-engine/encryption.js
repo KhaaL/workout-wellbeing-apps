@@ -4,7 +4,7 @@
    for a quantum computer to break. STORAGE.md documents the file format. */
 WorkoutStorage.encryption = (() => {
   'use strict';
-  const STORAGE_KEY='wellbeing.recovery-key.v1',KIND='encrypted-backup',FORMAT=1;
+  const STORAGE_KEY='wellbeing.recovery-key.v1',KIND='encrypted-backup',PLAIN=1,GZIP=2;
   const ALPHABET='0123456789ABCDEFGHJKMNPQRSTVWXYZ',KEY_BYTES=32,CHECK_BYTES=3,KEY_CHARS=56;
   // Base64 adds a third to the content; the rest is the envelope around it.
   const FILE_BYTES=Math.ceil((WorkoutStorage.BACKUP_MAX_BYTES+16)/3)*4+1024;
@@ -66,16 +66,30 @@ WorkoutStorage.encryption = (() => {
       return Uint8Array.from(atob(text),char=>char.charCodeAt(0));
     }catch(error){throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid '+name+'.');}
   }
+  /* Runs bytes through a compression stream and stops above `limit` bytes. */
+  async function pipe(bytes,stream,limit){
+    const writer=stream.writable.getWriter(),reader=stream.readable.getReader(),parts=[];let size=0;
+    // A failed write also fails the read below, which reports it.
+    writer.write(bytes).then(()=>writer.close()).catch(()=>{});
+    for(;;){
+      const {done,value}=await reader.read();if(done)break;
+      size+=value.length;if(size>limit){reader.cancel().catch(()=>{});throw failure('encrypted-unreadable','This encrypted backup exceeds the 8 MiB limit.');}
+      parts.push(value);
+    }
+    const all=new Uint8Array(size);let at=0;for(const part of parts){all.set(part,at);at+=part.length;}
+    return all;
+  }
   /* Returns the backup inside an encrypted file. The app, format and key id are
      authenticated with the content. The object path is not, because sync copies
      a file unchanged to a dated path. */
   async function open(file,app){
     if(!isEncrypted(file))throw new Error('Not an encrypted backup.');
     if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
-    if(file.format!==FORMAT){
-      if(Number.isSafeInteger(file.format)&&file.format>FORMAT)throw failure('encrypted-unreadable','This encrypted backup is from a newer app version. Update the app, then try again.');
+    if(![PLAIN,GZIP].includes(file.format)){
+      if(Number.isSafeInteger(file.format)&&file.format>GZIP)throw failure('encrypted-unreadable','This encrypted backup is from a newer app version. Update the app, then try again.');
       throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid format.');
     }
+    if(file.format===GZIP&&typeof DecompressionStream!=='function')throw failure('encrypted-unreadable','This browser cannot open compressed encrypted backups. Update the browser, then try again.');
     if(file.app!==app)throw failure('encrypted-unreadable','This encrypted backup belongs to a different app.');
     if(typeof file.keyId!=='string'||!/^[0-9a-f]{16}$/.test(file.keyId))throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid key ID.');
     const record=saved();
@@ -87,19 +101,22 @@ WorkoutStorage.encryption = (() => {
     const iv=decode(file.nonce,'nonce'),ciphertext=decode(file.ciphertext,'content');
     if(iv.length!==12||ciphertext.length<=16)throw failure('encrypted-unreadable','This encrypted backup is damaged: invalid length.');
     if(ciphertext.length>WorkoutStorage.BACKUP_MAX_BYTES+16)throw failure('encrypted-unreadable','This encrypted backup exceeds the 8 MiB limit.');
-    const additionalData=utf8([KIND,FORMAT,app,file.keyId].join('\n'));
+    const additionalData=utf8([KIND,file.format,app,file.keyId].join('\n'));
     try{
       const key=await crypto.subtle.importKey('raw',parsed.key,'AES-GCM',false,['decrypt']);
-      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,ciphertext);
+      let plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,ciphertext));
+      if(file.format===GZIP)plain=await pipe(plain,new DecompressionStream('gzip'),WorkoutStorage.BACKUP_MAX_BYTES);
       return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(plain));
-    }catch(error){throw failure('encrypted-unreadable','This encrypted backup is damaged or was changed, so it was not opened.');}
+    }catch(error){if(error.hold)throw error;throw failure('encrypted-unreadable','This encrypted backup is damaged or was changed, so it was not opened.');}
   }
   function encode(bytes){
     let text='';for(let at=0;at<bytes.length;at+=32768)text+=String.fromCharCode(...bytes.subarray(at,at+32768));
     return btoa(text);
   }
   /* Seals backup text with the saved key and a new nonce, then opens the result
-     as a check. Never falls back to plain text: without a usable key it throws. */
+     as a check. The text is compressed first, because encrypted bytes no longer
+     compress. A browser without gzip, or text that gzip does not shrink, gets
+     format 1. Never falls back to plain text: without a usable key it throws. */
   async function seal(text,app){
     if(!available())throw new Error('Encrypted backups need HTTPS and Web Crypto.');
     const record=saved();let parsed;
@@ -107,10 +124,12 @@ WorkoutStorage.encryption = (() => {
     if(!parsed)throw failure('recovery-key','Encrypt cloud backups is on, and this device has no usable recovery key. Add it under Backups & cloud storage → Recovery key.');
     const content=utf8(text);
     if(content.length>WorkoutStorage.BACKUP_MAX_BYTES)throw new Error('Backup exceeds 8 MiB limit');
-    const iv=crypto.getRandomValues(new Uint8Array(12)),additionalData=utf8([KIND,FORMAT,app,parsed.id].join('\n'));
+    const packed=typeof CompressionStream==='function'?await pipe(content,new CompressionStream('gzip'),Infinity):content;
+    const format=packed.length<content.length?GZIP:PLAIN,body=format===GZIP?packed:content;
+    const iv=crypto.getRandomValues(new Uint8Array(12)),additionalData=utf8([KIND,format,app,parsed.id].join('\n'));
     const key=await crypto.subtle.importKey('raw',parsed.key,'AES-GCM',false,['encrypt']);
-    const sealed=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,content));
-    const file={kind:KIND,format:FORMAT,app,keyId:parsed.id,nonce:encode(iv),ciphertext:encode(sealed)};
+    const sealed=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData,tagLength:128},key,body));
+    const file={kind:KIND,format,app,keyId:parsed.id,nonce:encode(iv),ciphertext:encode(sealed)};
     if(JSON.stringify(await open(file,app))!==JSON.stringify(JSON.parse(text)))throw new Error('The encrypted backup failed its check. Nothing was uploaded.');
     return JSON.stringify(file);
   }

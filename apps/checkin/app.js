@@ -435,7 +435,7 @@
   WorkoutUpdates.render($('updatesPanel'),updates);
   // Today follows the day change while it is in view.
   setInterval(()=>{if(view==='today'&&!document.hidden)renderToday();},30000);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden){storage.local.flush();return;}render();storage.remote.remoteStartupSync();});
+  document.addEventListener('visibilitychange',()=>{if(document.hidden){storage.local.flush();storage.remote.flushScheduled();return;}render();storage.remote.remoteStartupSync();});
   window.addEventListener('pagehide',()=>storage.local.flush());
   window.addEventListener('online',()=>storage.remote.remoteStartupSync());
   // Another app on this site saved or forgot the shared connection.

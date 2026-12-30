@@ -45,6 +45,7 @@ test('pause summary names the recorded cause and uses the mode’s own term',()=
   const sync=summary({...verified,mode:'conditional',paused:true,pause:{code:'manual',at:500}});
   assert.equal(sync.title,'Cloud sync paused');assert.equal(sync.actionLabel,'Choose a copy');
   assert.match(sync.detail,/^You paused cloud sync\. .*choose which copy to keep/);
+  for(const mode of ['immutable','conditional'])assert.equal(summary({...verified,mode,paused:true,pause:{code:'credentials',at:500}}).action,'configure');
   for(const code of Object.keys(context.WorkoutStorage.pauseReasons))assert.match(summary({...verified,paused:true,pause:{code}}).detail,/^\S.+\. Your data stays on this device/);
   for(const pause of [undefined,null,{code:null},{code:'toString'},{code:'unknown',at:'later'}]){
     const model=summary({...verified,paused:true,pause});assert.match(model.detail,/^Your data stays on this device/);assert.equal(model.pausedAt,null);

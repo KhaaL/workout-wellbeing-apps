@@ -65,7 +65,7 @@ const config={endpoint:'https://storage.test',region:'test',bucket:'test',object
       await context.setOffline(true);await expectState('offline');
       await context.setOffline(false);await expectState('backed-up');
       denied=true;await page.evaluate(()=>{testAPI.change();testAPI.refresh();});await expectState('pending');
-      await status.getByRole('button',{name:'Back up now',exact:true}).click();await expectState('attention');
+      await status.getByRole('button',{name:'Back up now',exact:true}).click();await expectState('paused');assert.match(await status.textContent(),/rejected the access key/);
       await status.getByRole('button',{name:'Review connection',exact:true}).click();assert.equal(await endpoint.isVisible(),true);
       await page.evaluate(()=>{
         window.originalSetItem=Storage.prototype.setItem;

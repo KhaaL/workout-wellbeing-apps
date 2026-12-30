@@ -321,7 +321,7 @@ create-only writes, rejected stale writes and accepted current-version updates.
 They never write to the configured workout backup. Checks pause automatic sync;
 a proven overwrite-protection failure blocks **conditional sync** writes across
 reloads until a passing recheck, and an inconclusive recheck cannot clear it.
-Separate-file mode remains usable when read/write and ETag checks pass.
+Separate-file mode remains usable when the read and write checks pass.
 Sequential checks verify API behavior, not concurrent consistency guarantees.
 Cleanup needs object-delete permission and `DELETE` in bucket CORS. A failed
 cleanup reports its remaining probe key; an interrupted check can also leave a
@@ -435,9 +435,16 @@ backup**, which restores the newest backup file and then resumes. The former
 single-object backup has no restore button; browse earlier cloud backups
 instead.
 
-This mode needs bucket-list permission to browse files, and GET/PUT with exposed
-ETag. Every device must be able to reach the configured endpoint. Browsers
-contact storage directly; hosting does not relay these requests.
+This mode needs bucket-list permission to browse files, and GET/PUT. An exposed
+ETag is needed only for conditional sync. Every device must be able to reach the
+configured endpoint. Browsers contact storage directly; hosting does not relay
+these requests.
+Each upload is noted on the device before it is sent. If the response is lost,
+the next attempt reads that file first, so a retry adds no second copy. A file
+that keeps failing this check pauses backups. Conditional sync uses the same
+note to recognize its own copy, so a lost response is not taken for a change
+from another device. A rejected access key or secret pauses uploads until a
+working connection is saved in any app that shares it.
 Backups accumulate without automatic retention or deletion. Manage retention
 on the storage server after verifying an off-device recovery copy. Compatibility
 probe cleanup additionally needs DELETE; ordinary backups do not.
