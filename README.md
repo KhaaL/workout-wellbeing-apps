@@ -227,7 +227,7 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `packages/storage-engine/local.js` | Saving, failure reporting, recovery and durable replacement |
 | `packages/storage-engine/encryption.js` | Recovery key, sealing and opening encrypted backups |
 | `packages/storage-engine/remote.js` | S3 signing, separate-file backups, conditional sync, retries and recovery |
-| `packages/storage-ui/` | Shared storage summary, Backups & cloud storage panel, provider checks and backup browser |
+| `packages/storage-ui/` | Shared storage summary and notice, Backups & cloud storage panel, provider checks and backup browser |
 | `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates and read-only activity across apps (`activity.js`) |
 | `apps/bike-cardio/history.js`, `apps/liftlog/comparisons.js` | Comparable workout interpretation |
 | `scripts/build.mjs` | Site build: home page, app folders, per-folder security headers, redirects and offline cache versions |
@@ -445,11 +445,33 @@ that keeps failing this check pauses backups. Conditional sync uses the same
 note to recognize its own copy, so a lost response is not taken for a change
 from another device. A rejected access key or secret pauses uploads until a
 working connection is saved in any app that shares it.
-Backups accumulate without automatic retention or deletion. Manage retention
-on the storage server after verifying an off-device recovery copy. Compatibility
-probe cleanup additionally needs DELETE; ordinary backups do not.
+
+After other failures the wait before a retry doubles, up to 5 minutes. An edit
+keeps that wait. Opening the app, regaining a connection or **Back up now** tries
+again sooner. Tabs of one app take turns through a browser lock, so one change is
+uploaded once. A tab whose data is older than the saved copy uploads nothing and
+asks for a reload.
+
+Backups accumulate without automatic retention or deletion. After an upload,
+once a month, the app lists its backup files and warns from 10,000 files or 1 GB.
+Browsing cloud backups counts them again. See [STORAGE.md](STORAGE.md#old-backup-files)
+before deleting files. Compatibility probe cleanup additionally needs DELETE;
+ordinary backups do not.
 
 ## Shared interface
+
+A notice above the page, outside Settings, says when something needs attention
+(`WorkoutStorage.createStorageNotice`, one entry at a time):
+
+1. Cloud backups are paused. A pause the person chose is mentioned after a week.
+2. Uploads have failed for a day or longer.
+3. This browser's storage is almost full (under 5% left), or has too little room
+   to restore a backup.
+4. Old cloud backup files are adding up.
+
+**Review** opens Settings at the status card, which explains the cause. **Later**
+hides that notice for 7 days (30 for cloud files); a new pause shows again.
+Nothing shows during a workout or in Settings.
 
 Settings in every app begins with the same storage summary: saved on this
 device, upload pending, backed up, cloud backups or cloud sync paused, offline,

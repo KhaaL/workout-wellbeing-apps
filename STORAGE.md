@@ -109,6 +109,22 @@ conditions. Before replacing the object it keeps the previous copy as
 other devices keep each copy once. Verify provider compatibility before selecting it. Retain downloaded
 backups; snapshots accumulate without automatic retention/deletion.
 
+### Old backup files
+
+The apps never delete backup files. They warn from 10,000 files or 1 GB per app.
+What is safe to delete in `<object-path>.snapshots/` depends on the mode:
+
+- **Conditional sync:** every file there is an older copy. A storage rule that
+  deletes files by age, limited to that prefix, leaves the current copy alone.
+- **Separate backup files:** the newest file there is the current backup.
+  Unchanged data is not uploaded again, so a rule that deletes by age also
+  deletes the newest backup when the app is not used for that long. Delete old
+  files by hand and keep the newest, or choose an age far longer than any break
+  and keep downloaded backups.
+
+Limit any rule to that prefix. A rule for the whole bucket can delete the current
+copy in conditional sync and the backups of other apps.
+
 ## Encrypted backups
 
 **Encrypt cloud backups** under Cloud backup is a switch per app and per
@@ -185,8 +201,9 @@ Crockford base32 characters in groups of 4.
 | Network/CORS failure | Network access, HTTPS, exact origin, allowed headers and browser permissions |
 | Paused: access key or secret rejected | Correct them and choose **Check & save connection**; backups resume by themselves |
 | Paused: last backup file not returned unchanged | Run the provider check, then resume |
+| Another tab has newer data | Reload this page; the older tab uploads nothing |
 | Signature rejected | Matching key/secret, region, endpoint, addressing and device clock |
 | Key rejected | Key validity and bucket authorization |
-| Listing/upload denied | Bucket read/write permissions |
+| Listing/upload denied | Bucket read/write permissions; the app keeps retrying, every 5 minutes at most |
 | Missing ETag (conditional sync) | CORS exposure and endpoint response headers |
 | Empty snapshot listing | Object path, paused state and last completed backup |

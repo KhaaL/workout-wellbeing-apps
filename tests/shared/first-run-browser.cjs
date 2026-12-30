@@ -44,7 +44,7 @@ const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
     for(const app of APPS){
       const page=await empty.open(app);await page.locator('.nav-btn[data-view="settings"]').first().click();
       await page.click('text=Backups & cloud storage');await page.click('#cloudBackup');
-      await page.waitForFunction(()=>/Backed up|saved/i.test(document.body.textContent));
+      await page.waitForFunction(app=>JSON.parse(localStorage.getItem(app+'.v1.remote')||'{}').lastBackupAt,app);
     }
     for(const app of APPS)assert.ok(empty.puts.some(k=>k.startsWith('apps/'+app+'-backup.json.snapshots/')),app+' has a cloud backup: '+empty.puts.join(', '));
     await empty.context.close();

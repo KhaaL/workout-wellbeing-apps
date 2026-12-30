@@ -290,7 +290,7 @@ html.workout-screen .bike-app main{padding-block:0}
   let session=null,records=[],selected=null,historyReturn='setup',audio=null,wake=null,muted=false,storageOK=true,lastSaved=0,lastCloudCheckpoint=0,phaseKey='',interval=null,toastTimer=null,gateMode='',highSince=null,lastHighAt=null,lastHighWarning=-60000;
   let cloudBusy=false,remoteStatus='',backupReminded=false;
   const targetFields=Object.keys(BikeTargets.defaults),durationFields=['warmupMinutes','mainMinutes','recoverySeconds','sprintCooldownMinutes','settleMinutes'];
-  let targetsValid=true,appUpdates=null,shell=null,currentView='setup';
+  let targetsValid=true,appUpdates=null,shell=null,attentionNotice=null,currentView='setup';
   const h10=new H10Connection({bluetooth:navigator.bluetooth,secure:window.isSecureContext,protocol:location.protocol,now:()=>Date.now(),visible:()=>!document.hidden,keepTrying:()=>session?.status==='running',setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id),onChange:()=>{if(h10.state!=='connected')H.breakSeries(session?.hr);renderSensors();if(session)render();},onMeasurement:receiveHR});
   const power=new BikeSensorConnection({bluetooth:navigator.bluetooth,secure:window.isSecureContext,protocol:location.protocol,now:()=>Date.now(),visible:()=>!document.hidden,keepTrying:()=>session?.status==='running',setTimeout:(fn,ms)=>setTimeout(fn,ms),clearTimeout:id=>clearTimeout(id),onChange:()=>{if(power.state!=='connected')PowerCore.breakSeries(session?.power);renderPower();},onMeasurement:receivePower});
   const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;};
@@ -346,11 +346,13 @@ html.workout-screen .bike-app main{padding-block:0}
     $('storage-options').open=true;
     const node=storageController().panel.open(target)||$('storage-options').querySelector('summary');node.scrollIntoView({block:'nearest'});node.focus();
   }
+  const storageInput=()=>WorkoutStorage.summaryInput({local:storage.local,remote:storage.remote,status:remoteStatus,busy:cloudBusy||storageController().panel.saving,
+    revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active});
   function renderStorageStatus(){
+    attentionNotice?.refresh();
     if(currentView!=='settings')return;
     const remote=storage.remote;
-    WorkoutStorage.renderStorageSummary($('storage-summary'),WorkoutStorage.summaryInput({local:storage.local,remote,status:remoteStatus,busy:cloudBusy||storageController().panel.saving,
-      revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('bike-cardio.v1'),active:storage.state.active}),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
+    WorkoutStorage.renderStorageSummary($('storage-summary'),storageInput(),{download:exportFullBackup,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
       backup:()=>remote.remoteBackup(),retry:()=>remote.remoteBackup(),review:()=>openStorageOptions('review'),resume:async()=>{await remote.remotePublishLocal();renderBackupControls();},error:error=>toast(error.message)});
   }
   function exportFullBackup(){if(selected&&!$('summary').hidden&&saveMetrics(true)===false&&!$('logForm').checkValidity())return;storage.local.flush();const payload=storage.backup(),problem=WorkoutStorage.exportProblem(payload,{history:10000});downloadJSON(payload,`bike-cardio-backup-${new Date().toISOString().slice(0,10)}.json`);if(problem)toast(problem);else if(!WorkoutStorage.recordFileBackup('bike-cardio.v1'))toast('Backup downloaded; its date could not be saved.');renderBackupControls();}
@@ -868,7 +870,7 @@ html.workout-screen .bike-app main{padding-block:0}
   shell=WorkoutUI.createShell({name:'Bike Cardio',items:[{id:'setup',label:'Workout',icon:'workout'},{id:'history',label:'History',icon:'history'},{id:'settings',label:'Settings',icon:'settings'}],onNavigate:navigate});
   configureAppearance();WorkoutUI.attachSteppers($('setup'));WorkoutUI.attachSteppers($('effortLog'));buildDefaultFields();
   window.addEventListener('pagehide',()=>{save(true);storage.local.flush();});
-  records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderSensors();storageController().mount($('storagePanel'));renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
+  records=read(KEYS.history,[]);applySavedSettings();planUI.render();storage.local.save({touch:false,remote:false,immediate:true});updateRestore();renderSensors();storageController().mount($('storagePanel'));attentionNotice=WorkoutStorage.createStorageNotice({namespace:'bike-cardio.v1',input:storageInput,inSettings:()=>currentView==='settings',open:()=>navigate('settings')});renderBackupControls();if(storage.local.warning)storageWarning(storage.local.warning);storage.remote.remoteStartupSync();setInterval(()=>{if(!session)renderSensors();},1000);
   appUpdates=WorkoutUpdates.create({workerUrl:'./service-worker.js',isActive:()=>!!(session||read(KEYS.active,null)),flush:()=>{if(selected&&!$('summary').hidden&&saveMetrics()===false)return false;return storage.local.flush();},onChange:state=>{if(appUpdates)WorkoutUpdates.render($('appUpdateControls'),appUpdates,state);},onReady:()=>{$('offlineStatus').textContent='Offline app files are ready. Saved rides stay on this browser/device.';}});
   appUpdates.refresh();updateShell();
 

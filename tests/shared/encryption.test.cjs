@@ -324,3 +324,54 @@ test('conditional sync: a kept copy that cannot be saved still blocks the replac
   d.ctx.fetch=async(url,options)=>options.method==='PUT'&&url.includes('.snapshots/')?new Response('<Error><Code>AccessDenied</Code></Error>',{status:403}):send(url,options);
   edit(d,'two');await d.remote.autoRemoteBackup();assert.equal(d.objects.get(cfg.objectKey),first);assert.equal(d.remote.readRemoteWork().pending,true);
 });
+
+// Two tabs of one app: the same saved data, bucket and (when given) browser lock.
+function tabs(locks){
+  const first=device(),share=d=>{d.ctx.fetch=first.ctx.fetch;if(locks)d.ctx.navigator.locks=locks;return d;};
+  return {first:share(first),second:()=>share(device(first.map))};
+}
+function browserLock(){
+  let last=Promise.resolve();const names=new Set();
+  return {names,request(name,run){names.add(name);const job=last.then(run);last=job.catch(()=>{});return job;}};
+}
+test('two tabs upload one change once',async()=>{
+  for(const syncMode of ['immutable','conditional']){
+    const locks=browserLock(),{first,second}=tabs(locks);first.remote.saveRemoteConfig({...cfg,syncMode});edit(first,'one');first.store.local.flush();
+    const other=second();await Promise.all([first.remote.autoRemoteBackup(),other.remote.autoRemoteBackup(),first.remote.remoteBackup()]);
+    assert.equal(first.uploads(),1,syncMode);assert.deepEqual([...locks.names],['checkin.v1.upload']);assert.equal(first.remote.readRemoteWork().pending,false);
+  }
+  // A browser that refuses the lock still backs up, and an upload error is not mistaken for a refusal.
+  const refused=tabs({request:async()=>{throw new Error('SecurityError');}}).first;refused.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(refused,'one');
+  await refused.remote.autoRemoteBackup();assert.equal(refused.uploads(),1);
+  const failing=tabs(browserLock()).first;failing.remote.saveRemoteConfig({...cfg,syncMode:'immutable'});edit(failing,'one');
+  let puts=0;failing.ctx.fetch=async(url,options)=>{if(options.method==='PUT')puts++;return new Response('',{status:500});};await failing.remote.autoRemoteBackup();
+  assert.equal(puts,1);assert.equal(failing.remote.readRemoteWork().attempts,1);
+});
+test('a tab with older data than the saved copy does not back it up',async()=>{
+  for(const syncMode of ['immutable','conditional']){
+    const {first,second}=tabs(browserLock());first.remote.saveRemoteConfig({...cfg,syncMode});edit(first,'one');first.store.local.flush();
+    const older=second();await later();edit(first,'two');await first.remote.autoRemoteBackup();assert.equal(first.uploads(),1);
+    assert.equal(older.store.local.stale,true);assert.equal(first.store.local.stale,false);
+    if(syncMode==='immutable')await older.remote.remoteStartupSync();
+    await older.remote.autoRemoteBackup();await older.remote.remoteBackup();
+    assert.equal(first.uploads(),1);assert.match(older.toasts.at(-1),/newer data. Reload/);
+    assert.equal(JSON.parse(first.puts[0][1]).entries[0].note,'two');assert.equal(first.pause(),null);
+    assert.equal(first.remote.readRemoteWork().pending,false,'the older tab leaves no upload waiting');
+  }
+});
+test('an edit keeps the wait after a failed upload; opening the app or a new connection does not',async()=>{
+  for(const syncMode of ['immutable','conditional']){
+    const d=device();d.remote.saveRemoteConfig({...cfg,syncMode});edit(d,'one');
+    const send=d.ctx.fetch;d.ctx.fetch=async()=>new Response('<Error><Code>AccessDenied</Code></Error>',{status:403});
+    const work=()=>d.remote.readRemoteWork(),wait=()=>Math.round((work().nextAt-Date.now())/1000);
+    await d.remote.autoRemoteBackup();const since=work().failedSince;assert.ok(Date.now()-since<1000);
+    for(let attempt=0;attempt<8;attempt++)await d.remote.autoRemoteBackup();
+    assert.equal(d.pause(),null);assert.equal(wait(),300);edit(d,'two');assert.equal(wait(),300);assert.equal(work().failedSince,since,'the first failure is remembered');
+    d.remote.scheduleRemoteBackup(0);assert.equal(wait(),0,'an explicit time is kept');
+    // A clock set back leaves a wait that is too long.
+    d.map.set('checkin.v1.remote-work',JSON.stringify({...work(),nextAt:Date.now()+9e6}));edit(d,'three');assert.equal(wait(),3);
+    await d.remote.autoRemoteBackup();assert.equal(wait(),300);
+    d.ctx.fetch=send;await d.remote.remoteStartupSync();assert.equal(wait(),3);
+    await d.remote.autoRemoteBackup();assert.equal(d.uploads(),1);assert.equal(work().failedSince,undefined);edit(d,'four');assert.equal(wait(),3);
+  }
+});

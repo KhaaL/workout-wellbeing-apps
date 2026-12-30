@@ -5,7 +5,7 @@
   const format=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');};
   const names={prepare:'Get ready',work:'Work',rest:'Rest',complete:'Complete'};
   let storage=null,shell=null,updates=null,view='setup',lastPhase='',lastCue='',lastCheckpoint=0,lastSavedPhase='',toastTimer=0;
-  let wake=null,wakePending=false,audio=null,bellBuffer=null,whistleBuffer=null,bellDecode=null,cloudBusy=false,remoteStatus='',panel=null,lastResult=null;
+  let wake=null,wakePending=false,audio=null,bellBuffer=null,whistleBuffer=null,bellDecode=null,cloudBusy=false,remoteStatus='',panel=null,notice=null,lastResult=null;
   const bellSources=new Set();
   /* Cues go through one limiter, so they can play near full scale (the samples peak at about -1 dB)
      and three overlapping bell strikes cannot clip. */
@@ -252,10 +252,12 @@
     $('storage-options').open=true;
     const node=panel.open(target)||$('storage-options').querySelector('summary');node.scrollIntoView({block:'nearest'});node.focus();
   }
+  const storageInput=()=>WorkoutStorage.summaryInput({local:storage.local,remote:storage.remote,status:remoteStatus,busy:cloudBusy||panel?.saving,
+    revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('tabata.v1'),active:active()});
   function renderStatus(){
     if(!storage)return;
-    WorkoutStorage.renderStorageSummary($('storage-summary'),WorkoutStorage.summaryInput({local:storage.local,remote:storage.remote,status:remoteStatus,busy:cloudBusy||panel?.saving,
-      revision:storage.state.updatedAt,fileAt:WorkoutStorage.fileBackupAt('tabata.v1'),active:active()}),
+    notice?.refresh();
+    WorkoutStorage.renderStorageSummary($('storage-summary'),storageInput(),
     {download:exportBackup,details:()=>openStorage(),configure:()=>openStorage('configure'),backup:()=>storage.remote.remoteBackup(),retry:()=>storage.remote.remoteBackup(),
       review:()=>openStorage('review'),resume:async()=>{await storage.remote.remotePublishLocal();renderStorage();},error:error=>toast(error.message)});
   }
@@ -266,6 +268,7 @@
       fileAt:()=>WorkoutStorage.fileBackupAt('tabata.v1'),hasData:()=>storage.state.history.length>0},
     recovery:{restore:raw=>storage.restore(raw),describe:raw=>Array.isArray(raw.history)?'It holds '+raw.history.length+' sessions.':''}});
   panel.mount($('storagePanel'));persistence.refresh();
+  notice=WorkoutStorage.createStorageNotice({namespace:'tabata.v1',input:storageInput,inSettings:()=>view==='settings',open:()=>navigate('settings')});
   shell=WorkoutUI.createShell({name:'Tabata',items:[{id:'setup',label:'Timer',icon:'workout'},{id:'settings',label:'Settings',icon:'settings'}],onNavigate:navigate});
   const themeSelect=$('themeChoice');
   for(const theme of WorkoutUI.themes){const option=document.createElement('option');option.value=theme.id;option.textContent=theme.label;themeSelect.append(option);}

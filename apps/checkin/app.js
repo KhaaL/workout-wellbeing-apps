@@ -5,7 +5,7 @@
   const el=(tag,props={},...children)=>{const node=Object.assign(document.createElement(tag),props);node.append(...children.filter(c=>c!=null&&c!==false));return node;};
   const newId=prefix=>prefix+(globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
   const plural=(n,word)=>n+' '+word+(n===1?'':'s');
-  let storage=null,shell=null,updates=null,view='today',shownDay=null,toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,showArchived=false;
+  let storage=null,shell=null,updates=null,view='today',shownDay=null,toastTimer=0,cloudBusy=false,remoteStatus='',panel=null,notice=null,showArchived=false;
   const S=()=>storage.state;
 
   // A modal dialog covers the page, so the toast moves into the open one to stay visible.
@@ -400,10 +400,12 @@
     $('storage-options').open=true;
     const node=panel.open(target)||$('storage-options').querySelector('summary');node.scrollIntoView({block:'nearest'});node.focus();
   }
+  const storageInput=()=>WorkoutStorage.summaryInput({local:storage.local,remote:storage.remote,status:remoteStatus,busy:cloudBusy||panel?.saving,
+    revision:S().updatedAt,fileAt:WorkoutStorage.fileBackupAt('checkin.v1')});
   function renderStatus(){
     if(!storage)return;
-    WorkoutStorage.renderStorageSummary($('storage-summary'),WorkoutStorage.summaryInput({local:storage.local,remote:storage.remote,status:remoteStatus,busy:cloudBusy||panel?.saving,
-      revision:S().updatedAt,fileAt:WorkoutStorage.fileBackupAt('checkin.v1')}),
+    notice?.refresh();
+    WorkoutStorage.renderStorageSummary($('storage-summary'),storageInput(),
     {download:exportBackup,details:()=>openStorage(),configure:()=>openStorage('configure'),backup:()=>storage.remote.remoteBackup(),retry:()=>storage.remote.remoteBackup(),
       review:()=>openStorage('review'),resume:async()=>{await storage.remote.remotePublishLocal();renderStorage();},error:error=>toast(error.message)});
   }
@@ -414,6 +416,7 @@
       fileAt:()=>WorkoutStorage.fileBackupAt('checkin.v1'),hasData:()=>S().entries.length>0},
     recovery:{restore:raw=>storage.restore(raw),describe:raw=>Array.isArray(raw.entries)?'It holds '+plural(raw.entries.length,'check-in')+'.':''}});
   panel.mount($('storagePanel'));persistence.refresh();
+  notice=WorkoutStorage.createStorageNotice({namespace:'checkin.v1',input:storageInput,inSettings:()=>view==='settings',open:()=>navigate('settings')});
 
   /* Navigation. */
   function render(){if(view==='today')renderToday();else if(view==='history')renderHistory();}

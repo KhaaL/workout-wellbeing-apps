@@ -110,19 +110,22 @@ globalThis.WorkoutStorage = (() => {
     }
     /* A restore keeps the replaced data as a recovery copy, so it needs room
        for the data twice. low: that room is running out. An earlier recovery
-       copy is replaced, so its room counts as free. */
+       copy is replaced, so its room counts as free. full: under 5% is left for
+       every app on the site, so an ordinary save may soon fail. */
     function space() {
       try {
-        let used = 0;
-        for (let i = 0; i < storage.length; i++) { const key = storage.key(i); if (key !== options.recoveryKey) used += key.length + (storage.getItem(key) || '').length; }
+        let used = 0, recovery = 0;
+        for (let i = 0; i < storage.length; i++) { const key = storage.key(i), size = key.length + (storage.getItem(key) || '').length; if (key === options.recoveryKey) recovery = size; else used += size; }
         const own = (storage.getItem(options.key) || '').length, free = LOCAL_CAPACITY - used;
-        return {own, free, low:free < own * 1.25};
+        return {own, free, low:free < own * 1.25, full:free - recovery < LOCAL_CAPACITY * .05};
       } catch (error) { return null; }
     }
     // conflict: another tab saved over this tab's baseline. This tab's memory
     // is then stale, so it must not reach the cloud, where it would replace
     // the newer copy on the next sync.
     return {load, save, flush, commit, rescue, space, get failed(){return failed;}, get blocked(){return blocked;}, get conflict(){return conflict;},
+      // stale: another tab saved, and this tab has no change of its own.
+      get stale(){ try { return !blocked && baseline !== undefined && storage.getItem(options.key) !== baseline; } catch (error) { return false; } },
       get pending(){return pending;}, get warning(){return warning;}, get existing(){return existing;}, set existing(value){existing = value;}};
   }
   /* Upgrade cleanup. Earlier versions could hold a paused workout for

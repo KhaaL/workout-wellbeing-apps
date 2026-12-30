@@ -25,6 +25,7 @@ WorkoutStorage.storageSummary = function(input){
   const state=(id,title,detail,action=base.action,actionLabel=base.actionLabel,tone=base.tone)=>({...base,id,title,detail,action,actionLabel,tone});
   if(input.failed||input.blocked)return state('attention','Needs attention','Changes may only be in memory. Keep this page open and download a backup.','download','Download full backup','danger');
   if(input.localPending)return state('saving','Saving on this device…','Keep this page open until saving finishes.',null,null);
+  if(input.stale)return state('stale','Newer data in another tab','Another tab of this app saved newer data. Reload this page to continue here.',null,null,'warning');
   if(!input.configured)return state('local','Saved on this device','Cloud backup is not set up. Download a backup to keep a copy off this device.','configure','Set up cloud backup');
   if(input.status==='conflict')return state('attention','Needs attention','Local and cloud copies differ. Review them before choosing which copy to keep.','review','Review copies','warning');
   if(input.paused){
@@ -70,9 +71,9 @@ WorkoutStorage.applyCloudActions = function(buttons,mode,paused){
 /* The status card's input from the shared engine. Apps pass what only they
    know: the remote status, busy flag and saved revision. */
 WorkoutStorage.summaryInput = function({local,remote,status,busy,revision,fileAt,active}){
-  const cfg=remote.loadRemoteConfig();
-  return {space:()=>local.space?.(),failed:local.failed,blocked:local.blocked,localPending:local.pending,configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),
-    online:navigator.onLine,status,errorCategory:remote.diagnosticsPayload().lastError?.category,busy:!!busy,pending:!!remote.readRemoteWork()?.pending,
+  const cfg=remote.loadRemoteConfig(),work=remote.readRemoteWork();
+  return {space:()=>local.space?.(),stale:!!local.stale,files:cfg?remote.cloudFiles?.():null,failedSince:Number(work?.failedSince)||null,failed:local.failed,blocked:local.blocked,localPending:local.pending,configured:!!cfg,paused:remote.remoteSyncPaused(),pause:remote.remotePauseInfo(),
+    online:navigator.onLine,status,errorCategory:remote.diagnosticsPayload().lastError?.category,busy:!!busy,pending:!!work?.pending,
     revision,cloudAt:cfg?.lastBackupAt,cloudRevision:cfg?.lastUploadedModifiedAt,fileAt,active:!!active,mode:remote.syncMode(cfg)};
 };
 /* When a full backup file was last downloaded on this device. Device-only:
@@ -82,7 +83,7 @@ WorkoutStorage.recordFileBackup = function(namespace){try{localStorage.setItem(n
 WorkoutStorage.renderStorageSummary = function(container,input,actions){
   if(!container)return;
   // Read only while the card is on screen: it measures everything stored.
-  const model={...WorkoutStorage.storageSummary(input),spaceLow:!!input.space?.()?.low},signature=JSON.stringify(model);
+  const model={...WorkoutStorage.storageSummary(input),space:WorkoutStorage.spaceWarning(input.space?.()),files:WorkoutStorage.cloudFilesWarning(input.files,input.mode)},signature=JSON.stringify(model);
   if(container.dataset.summary===signature)return;
   container.dataset.summary=signature;container.dataset.state=model.id;container.className='storage-summary';
   if(!container.querySelector('.storage-summary-live')){const live=document.createElement('div');live.className='storage-summary-live';live.setAttribute('role','status');live.setAttribute('aria-live','polite');container.append(live);const buttons=document.createElement('div');buttons.className='shared-actions';container.append(buttons);}
@@ -93,7 +94,7 @@ WorkoutStorage.renderStorageSummary = function(container,input,actions){
   const date=value=>new Date(value).toLocaleString();const backup=document.createElement('p');backup.className='hint';backup.textContent=(model.pausedAt?'Paused '+date(model.pausedAt)+'. ':'')+(model.cloudAt?'Last verified cloud backup: '+date(model.cloudAt)+'.':model.configured?'No verified cloud backup yet.':'');
   if(model.fileAt){const file=document.createElement('span');file.textContent=' Last backup download: '+date(model.fileAt)+'.';backup.append(file);}
   live.append(title,detail);if(backup.textContent)live.append(backup);
-  if(model.spaceLow){const space=document.createElement('p');space.className='storage-space';space.textContent='Your data is getting large for this browser’s storage. Replacing it from a backup on this device may not fit; a device without data has room. Keep a recent backup off this device.';live.append(space);}
+  for(const [name,text] of [['storage-space',model.space],['storage-files',model.files]])if(text){const note=document.createElement('p');note.className=name;note.textContent=text;live.append(note);}
   const buttons=container.querySelector('.shared-actions'),focused=document.activeElement?.closest('.storage-summary')===container?document.activeElement.dataset.storageAction:null;buttons.replaceChildren();
   function button(id,label,primary){const b=document.createElement('button');b.type='button';b.className='btn'+(primary?' btn-primary':'');b.dataset.storageAction=id;b.textContent=label;b.addEventListener('click',()=>Promise.resolve().then(()=>actions[id]?.()).catch(error=>actions.error?.(error)));buttons.append(b);}
   // Only a state that needs attention gets a highlighted button.

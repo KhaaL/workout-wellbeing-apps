@@ -43,6 +43,8 @@ WorkoutStorage.renderRemoteTools = function(container, remote, download, parts) 
   button('Browse cloud backups','browseSnapshots',()=>remote.remoteListSnapshots(),controls,!remote.remoteCryptoAvailable());
   if(state.snapshots?.offset)button('Newer backups','previousSnapshots',()=>remote.remoteListSnapshots('previous'),controls);
   if(state.snapshots?.token)button('Older backups','nextSnapshots',()=>remote.remoteListSnapshots(true),controls);
+  const files=remote.cloudFiles?.(),many=WorkoutStorage.cloudFilesWarning(files,state.mode);
+  if(files)paragraph(many||`${files.files.toLocaleString()} backup file${files.files===1?'':'s'}, ${(files.bytes/1024**2).toFixed(1)} MB in total, counted ${new Date(files.at).toLocaleDateString()}. The app never deletes them.`).id='snapshotTotals';
   const list=element('div');list.id='snapshotList';
   if(state.snapshots&&!state.snapshots.items.length)paragraph('No earlier backups found at this path.',list);
   for(const [index,item]of (state.snapshots?.items||[]).entries()){

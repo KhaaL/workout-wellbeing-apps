@@ -3956,7 +3956,7 @@ const remoteEngine = LiftlogStorage.createRemote({
   prepare:(...args)=>prepareBackup(...args),validate:(...args)=>validateBackup(...args),backup:()=>backupPayload(),
   onStatus:(...args)=>setRemoteStatus(...args),toast:(...args)=>toast(...args),confirm:(...args)=>confirmDlg(...args),choose:(...args)=>dialog(...args),
   onBusy:value=>{ui.remoteBusy=value;storagePanel?.setBusy(value);render();},onRefresh:()=>render(),
-  onToolsChange:()=>storagePanel?.refresh(),
+  onToolsChange:()=>{storagePanel?.refresh();renderStorageStatus();},
   onBrowse:()=>{navigate('settings');openStorageOptions('snapshots');},
   onRestore:()=>{applyTheme();cancelRestBeep();if(state.activeWorkout)restoreTimer();else loadTimer(state.settings.defaultRest);resetUI();render();}
 });
@@ -4061,7 +4061,7 @@ async function deleteFinishedWorkout(id){
 
 /* Backups & cloud storage is the shared panel; Liftlog supplies its data. It
    keeps one root element, so render() moves the same nodes back into place. */
-let storagePanel=null;
+let storagePanel=null,storageNotice=null;
 function hasRescuedData(){try{return localStorage.getItem(LS_RESCUE_KEY)!=null||localStorage.getItem(LS_REMOTE_RESTORE_KEY)!=null;}catch(e){return false;}}
 function createStoragePanel(){
   storagePanel=WorkoutStorage.createStoragePanel({appName:'Liftlog',namespace:'liftlog.v1',remote:remoteEngine,persistence,
@@ -4091,6 +4091,7 @@ function cloudSummaryText(){
   return loadRemoteConfig() ? WorkoutStorage.storageSummary(storageSummaryInput()).title : 'Not set up';
 }
 function renderStorageStatus(){
+  storageNotice?.refresh();
   const container=$('#storage-summary');if(!container)return;
   const summary=$('[data-settings-section="storage"] > summary small');if(summary)summary.textContent=cloudSummaryText();
   WorkoutStorage.renderStorageSummary(container,storageSummaryInput(),{download:exportData,details:()=>openStorageOptions(),configure:()=>openStorageOptions('configure'),
@@ -9042,6 +9043,7 @@ function init(){
 
   save({ touch:false, remote:false, immediate:true }); /* persist a first seed without making it newer than remote */
   render();
+  storageNotice=WorkoutStorage.createStorageNotice({namespace:'liftlog.v1',input:storageSummaryInput,inSettings:()=>ui.view==='settings',open:()=>navigate('settings')});
   remoteStartupSync();
   setInterval(tickTimer, 250);
   /* the browser drops a wake lock whenever the page is hidden, and a rest that

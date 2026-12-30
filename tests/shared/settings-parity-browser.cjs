@@ -102,7 +102,7 @@ const EXPECTED={
       await small.locator('.nav-btn:not([data-view="settings"]):visible').first().click();await settings.click();await note.waitFor();
       notes.push(await note.textContent());await small.evaluate(()=>localStorage.removeItem('filler'));
     }
-    assert.equal(new Set(notes).size,1);assert.match(notes[0],/may not fit/);
+    assert.equal(new Set(notes).size,1);assert.match(notes[0],/almost full/);
     await phone.close();
     console.log('PASS every app warns in the same words when browser storage runs low');
     console.log('PASS every app has the same phone title row: menu first, name beside it');

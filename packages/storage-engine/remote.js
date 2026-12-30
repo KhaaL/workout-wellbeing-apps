@@ -26,6 +26,7 @@ const REMOTE_OBJECT_KEY_DEFAULT = app.objectKey;
 const APP_ID = app.namespace.split('.')[0];
 const LS_REMOTE_RESTORE_KEY = app.recoveryKey;
 const REMOTE_BACKUP_DELAY = 3000;
+const REMOTE_RETRY_MAX = 5 * 60 * 1000;
 /* During a workout every logged set is a save. Backing each one up wrote a
    full copy of the data about once a minute, so while a session is active
    automatic backups run at most this often; finishing it, or leaving the
@@ -160,6 +161,20 @@ function coordinateRemote(fn, cfg, candidate, allowPaused){
   const job = remoteQueue.then(async () => { assertRemote(ctx); return fn(ctx); });
   remoteQueue = job.catch(() => {}); return job;
 }
+/* Tabs of one app share its data and backup history, and each has its own
+   queue. The browser lock lets one tab upload at a time; the next one then
+   reads what the first saved and finds nothing left to send. Browsers without
+   the lock upload as before. No dialog may open while it is held. */
+async function oneTabAtATime(ctx, fn){
+  const locks = globalThis.navigator?.locks;
+  if (!locks?.request) return fn();
+  let started = false;
+  try { return await locks.request(app.namespace + '.upload', () => { started = true; assertRemote(ctx); return fn(); }); }
+  catch(e){ if (started) throw e; assertRemote(ctx); return fn(); } // the lock itself was refused
+}
+/* This tab's copy is older than the saved one: another tab wrote it. Uploading
+   would make old data the newest backup. */
+const STALE_TAB = 'Another tab of this app has newer data. Reload this page to continue here.';
 function readRemoteWork(){
   try { const w = JSON.parse(localStorage.getItem(REMOTE_WORK_KEY));
     return w && w.identity === remoteIdentity(loadRemoteConfig() || {}) ? w : null;
@@ -386,11 +401,21 @@ async function remoteRunAction(fn){ app.onBusy?.(true); try { return await fn();
 /* Compare migrated data, not export envelopes, backup dates or recovery cursors. */
 
 
-function scheduleRemoteBackup(delay){
+/* After a failed upload an edit keeps the longer wait: it does not make the
+   storage service answer. retry: opening the app or getting a connection back
+   may, so those try again soon. */
+function scheduleRemoteBackup(delay, {retry} = {}){
   if (!loadRemoteConfig() || !remoteCryptoAvailable()) return;
-  try { const old = readRemoteWork() || {}; writeRemoteWork({ ...old, pending:true, revision:remoteSnapshotTime(app.state), nextAt:delay == null ? nextBackupAt() : Date.now() + delay }); }
-  catch(e){ setRemoteStatus('error','Cannot persist pending backup; keep this page open'); return; }
+  let waiting = null;
+  try {
+    const old = readRemoteWork() || {}, now = Date.now(), due = Number(old.nextAt) || 0;
+    let nextAt = delay == null ? nextBackupAt() : now + delay;
+    // A wait past the longest one comes from a changed clock.
+    if (delay == null && !retry && old.attempts > 0 && due > now && due <= now + REMOTE_RETRY_MAX){ nextAt = Math.max(nextAt,due); waiting = old.error; }
+    writeRemoteWork({ ...old, pending:true, revision:remoteSnapshotTime(app.state), nextAt });
+  } catch(e){ setRemoteStatus('error','Cannot persist pending backup; keep this page open'); return; }
   armRemoteRetry();
+  if (waiting && !remoteSyncPaused() && navigator.onLine !== false){ setRemoteStatus('error',waiting + ' — retry pending'); return; }
   setRemoteStatus(remoteSyncPaused() ? 'paused' : 'pending', remoteSyncPaused() ? 'Local changes retained — cloud sync paused' : navigator.onLine === false ? 'Waiting for a connection' : 'Changes waiting to back up');
 }
 function armRemoteRetry(){
@@ -410,8 +435,8 @@ async function retryRemoteError(e, ctx){
   }
   setRemoteStatus('error',e.message + ' — retry pending');
   const old = readRemoteWork() || {}, attempts = Math.min((old.attempts || 0) + 1, 10);
-  try { writeRemoteWork({ pending:true, revision:remoteSnapshotTime(app.state), attempts,
-    nextAt:Date.now() + Math.min(300000, 3000 * 2 ** (attempts - 1)), error:e.message }); }
+  try { writeRemoteWork({ pending:true, revision:remoteSnapshotTime(app.state), attempts, failedSince:Number(old.failedSince) || Date.now(),
+    nextAt:Date.now() + Math.min(REMOTE_RETRY_MAX, 3000 * 2 ** (attempts - 1)), error:e.message }); }
   catch(storageError){ setRemoteStatus('error', e.message + ' — retry could not be saved; retry manually'); return; }
   setRemoteStatus('error',e.message + ' — retry pending'); armRemoteRetry();
 }
@@ -609,6 +634,7 @@ async function appendRemoteBackup(cfg,ctx){
   cfg=loadRemoteConfig()||cfg; // an upload queued before this one may have finished
   if(app.local.blocked)throw new Error('Restore a valid local backup before uploading');
   if(!flushSave())throw new Error('Backup paused — local changes could not be saved');
+  if(app.local.stale){setRemoteStatus('pending',STALE_TAB);return 'stale';}
   if(cfg.lastBackupMode==='immutable'&&cfg.lastUploadedModifiedAt===remoteSnapshotTime(app.state)&&!readRemoteWork()?.pending&&!needsEncryptedCopy(cfg)){setRemoteStatus('synced','Current revision is already backed up');return 'same';}
   const payload=backupPayload();enforceBackupLimits(payload);validateBackup(payload);
   /* A save that changed nothing a backup holds (a timestamp, which exercise
@@ -667,18 +693,22 @@ function resumeImmutableBackups(cfg){
     if(expected!==localRevisionKey())throw new Error('Local data changed during review — choose again; backups remain paused');
     if(!encryptBackups()&&ENCRYPTED_PAUSES.includes(remotePauseInfo()?.code))acceptPlainBackups();
     let result;
-    try{result=await appendRemoteBackup(cfg,ctx);}catch(error){if(error.hold)holdRemote(error.hold,error.message,ctx);throw error;}
+    try{result=await oneTabAtATime(ctx,()=>appendRemoteBackup(cfg,ctx));}catch(error){if(error.hold)holdRemote(error.hold,error.message,ctx);throw error;}
     if(result==='encrypted'){toast(SWITCH_OFF);return;}
+    if(result==='stale')throw new Error(STALE_TAB);
     resumeReviewedSync(ctx);armRemoteRetry();
     setRemoteStatus('synced','Separate backups resumed');toast('Separate cloud backup saved — backups resumed');
   },cfg,false,true)).then(choice=>choice==='restore'?remoteRestoreLatest().catch(()=>false):undefined);
 }
-async function putRemoteBackup(cfg, ctx){
-  if(syncMode(cfg)==='immutable')return appendRemoteBackup(cfg,ctx);
+function putRemoteBackup(cfg, ctx){
+  return oneTabAtATime(ctx,() => syncMode(cfg) === 'immutable' ? appendRemoteBackup(cfg,ctx) : syncRemoteBackup(cfg,ctx));
+}
+async function syncRemoteBackup(cfg, ctx){
   cfg = loadRemoteConfig() || cfg;
   if(app.local.blocked)throw new Error('Restore a valid local backup before uploading');
   const localSaved = flushSave();
   if(app.local.conflict)throw new Error('Another tab changed this app’s data. Reload before backing up');
+  if(app.local.stale){setRemoteStatus('pending',STALE_TAB);return 'stale';}
   if (!localSaved) setRemoteStatus('warning','Local saving failed — checking cloud backup');
   for (let attempt = 0; attempt < 3; attempt++){
     assertRemote(ctx);
@@ -716,7 +746,7 @@ async function autoRemoteBackup(){
   if (remoteSyncPaused()){ setRemoteStatus('paused','Local copy protected — cloud sync paused'); return; }
   if (!cfg || !remoteCryptoAvailable() || navigator.onLine === false) return;
   return coordinateRemote(async ctx => {
-    try { await putRemoteBackup(cfg, ctx); }
+    try { if (await putRemoteBackup(cfg, ctx) === 'uploaded') countCloudFiles(); }
     catch(e){ await retryRemoteError(e, ctx); }
   }, cfg).catch(() => {});
 }
@@ -726,7 +756,8 @@ function remoteBackup(){
   clearTimeout(remoteBackupTimer); remoteBackupTimer = 0;
   return remoteRunAction(() => coordinateRemote(async ctx => {
     try { const result = await putRemoteBackup(cfg, ctx); assertRemote(ctx);
-      if (result === 'uploaded') toast('Cloud backup complete' + (app.local.failed ? ' — local save failed' : ''));
+      if (result === 'uploaded'){ toast('Cloud backup complete' + (app.local.failed ? ' — local save failed' : '')); countCloudFiles(); }
+      else if (result === 'stale') toast(STALE_TAB);
       else if (result === 'pristine') toast('Nothing to back up yet: this device holds only its starting data');
     } catch(e){ await retryRemoteError(e, ctx); throw e; }
   },cfg));
@@ -876,9 +907,10 @@ async function remoteStartupSync(){
   if (!cfg || !remoteCryptoAvailable()) return;
   if (navigator.onLine === false){ setRemoteStatus('pending','Waiting for a connection'); return; }
   if(syncMode(cfg)==='immutable'){
+    if(app.local.stale){setRemoteStatus('pending',STALE_TAB);return;}
     // Each device owns its local state. Never select another device's backup
     // by timestamps or silently restore the former single-object backup.
-    if(hasData()&&(readRemoteWork()?.pending||cfg.lastBackupMode!=='immutable'||needsEncryptedCopy(cfg)||remoteSnapshotTime(app.state)!==cfg.lastUploadedModifiedAt))scheduleRemoteBackup();
+    if(hasData()&&(readRemoteWork()?.pending||cfg.lastBackupMode!=='immutable'||needsEncryptedCopy(cfg)||remoteSnapshotTime(app.state)!==cfg.lastUploadedModifiedAt))scheduleRemoteBackup(null,{retry:true});
     else if(pristine())return offerCloudBackups(cfg);
     else setRemoteStatus('synced','Separate backups enabled — browse cloud backups to restore another device’s copy');
     return;
@@ -890,7 +922,7 @@ async function remoteStartupSync(){
       const remote = await readRemoteBackup(cfg,ctx);
       await recognizeOwnCopy(cfg,remote,ctx);
       const result = reconcileRemote(remote,expected,ctx);
-      if (result === 'upload') scheduleRemoteBackup();
+      if (result === 'upload') scheduleRemoteBackup(null,{retry:true});
       else if (result === 'pristine') setRemoteStatus('synced','Cloud sync on — the cloud is empty; your first change uploads this device’s data');
       else if (['same','restored'].includes(result)) markRemoteSuccess(cfg,remoteSnapshotTime(app.state),ctx,result === 'restored' ? 'Restored from cloud' : 'Up to date',remote.encrypted);
     } catch(e){ await retryRemoteError(e,ctx); }
@@ -1069,6 +1101,48 @@ function parseSnapshotList(raw,cfg){
   if(truncated==='true'&&(!token||token.length>8192))throw new Error('Snapshot continuation token is missing or invalid.');
   return {items,token};
 }
+// Reads metadata across every provider page, without downloading any backup.
+async function listSnapshots(cfg,ctx){
+  const items=new Map(),tokens=new Set();let token=null;
+  do {
+    const res=await s3Request(cfg,'GET','',{list:{token,max:1000}},ctx);
+    if(!res.ok)throw responseError(res,await res.text(),cfg,'list snapshots');
+    let page;try{page=parseSnapshotList(await res.text(),cfg);}catch(error){throw diagnosticError('listing','Snapshot listing is invalid. Check the provider’s ListObjectsV2 support.',cfg,'list snapshots');}
+    for(const item of page.items)items.set(item.key,item);
+    if(items.size>100000)throw diagnosticError('listing','Too many snapshots to browse. Reduce retained backup files and reload the list.',cfg,'list snapshots');
+    token=page.token;
+    if(token&&tokens.has(token))throw diagnosticError('listing','The provider repeated its pagination token. Reload the snapshot list.',cfg,'list snapshots');
+    if(token)tokens.add(token);
+    if(tokens.size>1000)throw diagnosticError('listing','Snapshot listing did not finish. Check the provider’s pagination and reload.',cfg,'list snapshots');
+  }while(token);
+  assertRemote(ctx);
+  return [...items.values()];
+}
+/* The app never deletes a backup file. The number and total size of the files
+   are read after an upload once a month, and with every full listing, so the
+   apps can say when they add up. A failed count tries again after a day and
+   changes nothing else. */
+const FILES_KEY=app.namespace+'.cloud-files',FILES_MONTH=30*86400000;
+const FILES_MANY=10000,FILES_LARGE=1024**3;
+function recordCloudFiles(cfg,items,at=Date.now()){
+  try{localStorage.setItem(FILES_KEY,JSON.stringify({scope:scopeKey(cfg),at,...items&&{files:items.length,bytes:items.reduce((sum,item)=>sum+item.size,0)}}));}catch(e){}
+}
+function savedCloudFiles(cfg){const saved=readRecord(FILES_KEY);return saved?.scope===scopeKey(cfg)?saved:null;}
+function cloudFiles(){
+  const cfg=loadRemoteConfig(),saved=cfg&&savedCloudFiles(cfg);
+  if(!Number.isSafeInteger(saved?.files)||!Number.isFinite(saved.bytes))return null;
+  return {files:saved.files,bytes:saved.bytes,at:saved.at,many:saved.files>=FILES_MANY||saved.bytes>=FILES_LARGE,folder:snapshotPrefix(cfg)};
+}
+function countCloudFiles(){
+  const cfg=loadRemoteConfig(),age=cfg&&Date.now()-(savedCloudFiles(cfg)?.at??0);
+  if(!cfg||typeof DOMParser!=='function'||age>=0&&age<FILES_MONTH)return;
+  coordinateRemote(async ctx=>{
+    const diagnostic=lastDiagnostic;
+    try{recordCloudFiles(cfg,await listSnapshots(cfg,ctx));}
+    catch(error){assertRemote(ctx);lastDiagnostic=diagnostic;recordCloudFiles(cfg,null,Date.now()-FILES_MONTH+86400000);}
+    toolsChanged();
+  },cfg).catch(()=>{});
+}
 async function remoteListSnapshots(next=false){
   const cfg=configured(),scope=scopeKey(cfg),previous=next&&snapshotPage?.scope===scope?snapshotPage:null;
   if(next&&(!previous||!snapshotIndex||snapshotIndex.scope!==scope))throw new Error('Reload the snapshot list first.');
@@ -1077,22 +1151,9 @@ async function remoteListSnapshots(next=false){
     let offset=0;
     if(next){offset=next==='previous'?Math.max(0,previous.offset-20):previous.offset+20;}
     else {
-      // S3 lists by key ascending. Read metadata across every provider page
-      // before showing the newest backups, without downloading their bodies.
-      const items=new Map(),tokens=new Set();let token=null;
-      do {
-        const res=await s3Request(cfg,'GET','',{list:{token,max:1000}},ctx);
-        if(!res.ok)throw responseError(res,await res.text(),cfg,'list snapshots');
-        let page;try{page=parseSnapshotList(await res.text(),cfg);}catch(error){throw diagnosticError('listing','Snapshot listing is invalid. Check the provider’s ListObjectsV2 support.',cfg,'list snapshots');}
-        for(const item of page.items)items.set(item.key,item);
-        if(items.size>100000)throw diagnosticError('listing','Too many snapshots to browse. Reduce retained backup files and reload the list.',cfg,'list snapshots');
-        token=page.token;
-        if(token&&tokens.has(token))throw diagnosticError('listing','The provider repeated its pagination token. Reload the snapshot list.',cfg,'list snapshots');
-        if(token)tokens.add(token);
-        if(tokens.size>1000)throw diagnosticError('listing','Snapshot listing did not finish. Check the provider’s pagination and reload.',cfg,'list snapshots');
-      }while(token);
-      assertRemote(ctx);
-      snapshotIndex={scope,items:[...items.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||b.key.localeCompare(a.key))};
+      // S3 lists by key ascending, so every page is read before the newest show.
+      const items=await listSnapshots(cfg,ctx);recordCloudFiles(cfg,items);
+      snapshotIndex={scope,items:items.sort((a,b)=>Date.parse(b.at)-Date.parse(a.at)||b.key.localeCompare(a.key))};
     }
     const total=snapshotIndex.items.length;
     snapshotPage={scope,offset,total,items:snapshotIndex.items.slice(offset,offset+20),token:offset+20<total?String(offset+20):null};
@@ -1160,7 +1221,7 @@ async function remoteRestoreSnapshot(key,options={}){
     toolsChanged();return true;
   });
 }
-return {encryptBackups,setEncryption,syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
+return {cloudFiles,encryptBackups,setEncryption,syncMode,remoteCheckProvider,remoteListSnapshots,remotePreviewSnapshot,remoteDownloadSnapshot,remoteRestoreSnapshot,remoteTools,diagnosticsPayload,remoteSyncPaused,remotePauseInfo,pauseRemoteSync,pauseRemoteSyncAction,assertRemote,coordinateRemote,readRemoteWork,validateRemoteConfig,loadRemoteConfig,saveRemoteConfig,clearRemoteConfig,connectionScope,sharedConnection,useSharedConnection,get defaultObjectKey(){return REMOTE_OBJECT_KEY_DEFAULT;},remoteCryptoAvailable,s3Request,scheduleRemoteBackup,readRemoteBackup,commitSnapshot,installRemoteSnapshot,putRemoteBackup,autoRemoteBackup,remoteBackup,remoteRestore,remotePublishLocal,remoteResumeSync,remoteStartupSync,remoteTestConnection,configure,configPayload,configDraft,get generation(){return remoteGeneration;},get queue(){return remoteQueue;},get controllers(){return remoteControllers;},flushScheduled(){
   /* A phone locks between sets; during a workout that is not leaving, so the
      wait between backups holds. pagehide still backs up at once. */
   if(remoteBackupTimer&&!(app.isActive?.()&&(readRemoteWork()?.nextAt||0)>Date.now()+REMOTE_BACKUP_DELAY)){clearTimeout(remoteBackupTimer);remoteBackupTimer=0;return autoRemoteBackup();}
