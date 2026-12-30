@@ -98,10 +98,42 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
 
     await done.tap(); assert.equal(await card.locator('h3').textContent(), 'Set 2 of 3');
 
-    /* 8. Unilateral exercises and supersets keep the table. */
-    await begin([item('one')]); assert.equal(await card.count(), 0); assert.equal(await table.count(), 3); assert.equal(await page.locator('#sets-view').count(), 0);
-    await begin([item('squat', { supersetOf:'s' }), item('row', { supersetOf:'s' })]);
-    assert.equal(await card.count(), 0); assert.ok(await table.count() >= 3);
+    /* 8a. A unilateral set takes one Done per side, each with its own Undo; figures typed in between stay. */
+    const heading = () => card.locator('h3').textContent(), undo = () => page.locator('#toast-region button', { hasText:'Undo' }).tap();
+    const half = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].firstSide ?? null);
+    await begin([item('one')]);
+    assert.equal(await heading(), 'Set 1 of 3 · Left'); assert.equal(await done.textContent(), 'Done left');
+    await done.tap();
+    assert.equal(await heading(), 'Set 1 of 3 · Right'); assert.equal(await done.textContent(), 'Done right');
+    assert.equal(await half(), 'left'); assert.equal((await sets())[0][0], false);
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the left side rests');
+    assert.match(await page.locator('#toast-region').textContent(), /Set 1: left side done/);
+    await step('More reps'); await undo();
+    assert.equal(await half(), null); assert.equal(await heading(), 'Set 1 of 3 · Left'); assert.equal(await shown(), '40 | 9');
+    assert.equal(await page.evaluate(() => window.testAPI.timer.running), false, 'its rest is taken back');
+    await done.tap(); await done.tap();
+    assert.deepEqual((await sets())[0], [true, 40, 9]); assert.equal(await heading(), 'Set 2 of 3 · Left');
+    await undo(); assert.equal(await heading(), 'Set 1 of 3 · Right', 'undo of the set keeps the first side');
+    await page.evaluate(() => { window.testAPI.setTapGap = 500; }); await page.waitForTimeout(600);
+    await done.tap(); await page.waitForTimeout(600);
+    const at = await done.boundingBox();
+    for (let i = 0; i < 2; i++) await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    assert.equal(await heading(), 'Set 2 of 3 · Right', 'a double tap logs one side');
+    await page.evaluate(() => { window.testAPI.setTapGap = 0; });
+
+    /* 8b. In a superset Done hands over to the partner, the line names it, and a tap on the line switches early. */
+    const title = () => page.locator('#workout-title').textContent(), partner = card.locator('.one-set-partner');
+    await begin([item('squat', { sets:2, supersetOf:'s' }), item('row', { sets:1, supersetOf:'s' })]);
+    assert.equal(await partner.textContent(), 'Superset · then Row');
+    await done.tap(); assert.equal(await title(), 'Row'); assert.equal(await partner.textContent(), 'Superset · then Squat');
+    await undo(); assert.equal(await title(), 'Squat'); assert.equal(await heading(), 'Set 1 of 2');
+    await partner.tap(); assert.equal(await title(), 'Row'); assert.equal((await sets())[0][0], false, 'switching logs nothing');
+    await done.tap(); assert.equal(await title(), 'Squat'); assert.equal(await partner.count(), 0, 'no partner line once the partner is finished');
+    await done.tap(); await done.tap(); assert.equal((await sets()).every(s => s[0]), true);
+
+    /* 8c. A unilateral exercise in a superset logs both sides before it hands over. */
+    await begin([item('one', { supersetOf:'s' }), item('row', { supersetOf:'s' })]);
+    await done.tap(); assert.equal(await title(), 'Split Squat (R), right side next'); await done.tap(); assert.equal(await title(), 'Row');
 
     /* 9. Nothing overflows sideways at 320 px, and the controls are at least 48 px. */
     await page.setViewportSize({ width:320, height:568 }); await begin([item('squat', { weight:142.5 })], 'rir');
@@ -113,9 +145,10 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
 
     /* 10. The card fits one screen with every optional part present, at each size, with the picker closed and open. */
     const full = { url:'https://example.com/a', instructions:'Brace.', notes:'Controlled reps, elbows close to the body, and a slow way down on every single repetition.' };
-    for (const [width, height] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568], [320, 454], [844, 390], [667, 331]]){
+    for (const [width, height, kind] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568], [320, 454], [844, 390], [667, 331]].flatMap(size => [[...size, 'plain'], [...size, 'superset'], [...size, 'unilateral']])){
       await page.setViewportSize({ width, height });
-      await begin([item('squat', { weight:142.5 }), item('row')], 'rir');
+      await begin([item('squat', { weight:142.5, ...(kind === 'superset' && { supersetOf:'s' }) }), item('row', kind === 'superset' ? { supersetOf:'s' } : {})], 'rir');
+      if (kind === 'unilateral') await page.evaluate(() => { window.testAPI.state.exercises[0].unilateral = true; window.testAPI.state.activeWorkout.exercises[0].unilateral = true; });
       await page.evaluate(full => { const t = window.testAPI, s = t.state, at = Date.now() - 3 * 864e5; Object.assign(s.exercises[0], full); s.activeWorkout.exercises[0].notes = full.notes;
         s.workouts = [1, 2, 3].map(n => ({ id:'w' + n, routineName:'Day', startedAt:at - n * 2 * 864e5, finishedAt:at - n * 2 * 864e5 + 36e5, notes:'', exercises:[{ exerciseId:'squat', name:'Squat', category:'Legs', unit:'kg', loadMode:'total',
           targetRepsMin:8, targetRepsMax:12, sets:[1, 2, 3].map(i => ({ id:'h' + n + i, weight:140, reps:12, rir:2, unit:'kg', completed:true })) }] })); t.render(); }, full);
@@ -124,10 +157,11 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
         const got = await page.evaluate(() => { const d = document.documentElement, q = s => document.querySelector(s).getBoundingClientRect(), hit = q('.one-set-done');
           return { over:d.scrollHeight - d.clientHeight, side:d.scrollWidth - d.clientWidth, clear:hit.height >= 43.5 && hit.bottom <= q('.actionbar').top,
             onTop:!!document.elementFromPoint(hit.left + hit.width / 2, hit.top + hit.height / 2).closest('.one-set-done') }; });
-        assert.deepEqual(got, { over:0, side:0, clear:true, onTop:true }, width + 'x' + height + ' ' + when);
+        assert.deepEqual(got, { over:0, side:0, clear:true, onTop:true }, width + 'x' + height + ' ' + kind + ' ' + when);
       };
       await fits('first set'); await card.locator('input[id^="sr-"]').tap(); await fits('picker open');
       await page.getByRole('button', { name:'9 reps', exact:true }).tap(); await done.tap(); await fits('a set logged, with its toast');
+      if (kind !== 'plain'){ await done.tap(); await fits('both rests running'); }
     }
 
     /* 11. The note and the load suggestion are one line each; a tap opens the table, which spells them out. */

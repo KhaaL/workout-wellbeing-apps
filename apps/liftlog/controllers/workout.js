@@ -414,11 +414,21 @@ function secondSide(ex, s){
 }
 /* A pick that fills a set's last field logs the set, as its done box would.
    The toast names what was logged and offers Undo for 6 seconds. The one-set
-   card passes no field: it lists the logged figures itself. */
+   card passes no field: it lists the logged figures itself. Its first tap on a
+   unilateral set logs one side only, which has its own Undo. */
 function logPickedSet(setId, field){
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s || s.completed) return;
   const before = structuredClone(s), n = ex.sets.indexOf(s) + 1;
+  if (context.isUnilateral(ex) && !s.firstSideAt){
+    toggleSet(setId);
+    context.toast('Set ' + n + ': ' + s.firstSide + ' side done', { label:'Undo', run:() => {
+      const at = w.exercises.indexOf(ex);
+      if (context.state.activeWorkout !== w || at === -1) return;
+      pointAt(w, at); undoFirstSide(setId);
+    } });
+    return;
+  }
   toggleSet(setId, false, restTouched => context.toast('Set ' + n + ' logged' + (field ? ': ' + context.loggedSetText(ex, s) : ''),
     { label:'Undo', run:() => undoPickedLog(w, ex, setId, before, field, restTouched) }));
 }
@@ -969,6 +979,6 @@ function discardWorkout(){
   context.confirmDlg('Discard workout?','This session and every set logged in it are removed. It stays in Recently deleted on this device for 30 days.','Discard workout',true)
     .then(ok => { if (ok) context.discardRecoverableWorkout(); });
 }
-    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
+    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,supersetTurn,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets,discardWorkout};
   }
 };

@@ -532,7 +532,8 @@ buttons and one Done button. A count left untouched shows the bottom of the
 target range, which is what Done logs. The card fits
 one screen: when space is short it leaves out the logged sets, the note and then
 the other lines. **Show all sets** opens the
-table for that exercise. Supersets and unilateral exercises always use the table.
+table for that exercise. In a superset the card follows the exercise whose turn
+it is and names the partner; a unilateral set takes one Done per side.
 The switch is stored on the device, outside saved data and backups.
 
 When the last session met an exercise's full prescription (every working set at

@@ -102,8 +102,7 @@ const LiftlogSettings = (() => {
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
-          '<h3>One-set view</h3><p class="desc">Shows only the next set, with plus and minus buttons and one Done button. ' +
-            'Supersets and unilateral exercises keep the table.</p>' +
+          '<h3>One-set view</h3><p class="desc">Shows only the next set, with plus and minus buttons and one Done button.</p>' +
           '<div class="switch-row">' +
             '<label for="sw-one-set"><strong>Show one set at a time</strong></label>' +
             '<input class="switch" type="checkbox" id="sw-one-set" data-change="one-set-view"' + (oneSetView ? ' checked' : '') + '>' +
