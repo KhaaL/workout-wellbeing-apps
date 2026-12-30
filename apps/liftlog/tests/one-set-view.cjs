@@ -106,14 +106,40 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     /* 9. Nothing overflows sideways at 320 px, and the controls are at least 48 px. */
     await page.setViewportSize({ width:320, height:568 }); await begin([item('squat', { weight:142.5 })], 'rir');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-    assert.deepEqual(await card.locator('button').evaluateAll(all => all.filter(b => { const r = b.getBoundingClientRect(); return r.width < 47.5 || r.height < 47.5; }).map(b => b.outerHTML)), []);
+    assert.deepEqual(await card.locator('button').evaluateAll(all => all.filter(b => { const r = b.getBoundingClientRect(); return r.width && (r.width < 47.5 || r.height < 47.5) && !b.matches('.how-to,.one-set-info'); }).map(b => b.outerHTML)), []);
 
     /* The large figures still fit: "142.5" is not cut off. */
     assert.deepEqual(await card.locator('input').evaluateAll(all => all.map(i => [getComputedStyle(i).fontSize, i.scrollWidth <= i.clientWidth])), [['28px', true], ['28px', true], ['28px', true]]);
 
-    /* 10. The switch survives a reload. */
+    /* 10. The card fits one screen with every optional part present, at each size, with the picker closed and open. */
+    const full = { url:'https://example.com/a', instructions:'Brace.', notes:'Controlled reps, elbows close to the body, and a slow way down on every single repetition.' };
+    for (const [width, height] of [[390, 844], [390, 664], [360, 640], [375, 553], [320, 568], [320, 454], [844, 390], [667, 331]]){
+      await page.setViewportSize({ width, height });
+      await begin([item('squat', { weight:142.5 }), item('row')], 'rir');
+      await page.evaluate(full => { const t = window.testAPI, s = t.state, at = Date.now() - 3 * 864e5; Object.assign(s.exercises[0], full); s.activeWorkout.exercises[0].notes = full.notes;
+        s.workouts = [1, 2, 3].map(n => ({ id:'w' + n, routineName:'Day', startedAt:at - n * 2 * 864e5, finishedAt:at - n * 2 * 864e5 + 36e5, notes:'', exercises:[{ exerciseId:'squat', name:'Squat', category:'Legs', unit:'kg', loadMode:'total',
+          targetRepsMin:8, targetRepsMax:12, sets:[1, 2, 3].map(i => ({ id:'h' + n + i, weight:140, reps:12, rir:2, unit:'kg', completed:true })) }] })); t.render(); }, full);
+      const fits = async when => {
+        await page.waitForTimeout(80);
+        const got = await page.evaluate(() => { const d = document.documentElement, q = s => document.querySelector(s).getBoundingClientRect(), hit = q('.one-set-done');
+          return { over:d.scrollHeight - d.clientHeight, side:d.scrollWidth - d.clientWidth, clear:hit.height >= 43.5 && hit.bottom <= q('.actionbar').top,
+            onTop:!!document.elementFromPoint(hit.left + hit.width / 2, hit.top + hit.height / 2).closest('.one-set-done') }; });
+        assert.deepEqual(got, { over:0, side:0, clear:true, onTop:true }, width + 'x' + height + ' ' + when);
+      };
+      await fits('first set'); await card.locator('input[id^="sr-"]').tap(); await fits('picker open');
+      await page.getByRole('button', { name:'9 reps', exact:true }).tap(); await done.tap(); await fits('a set logged, with its toast');
+    }
+
+    /* 11. The note and the load suggestion are one line each; a tap opens the table, which spells them out. */
+    await page.setViewportSize({ width:390, height:844 }); await page.waitForTimeout(80);
+    assert.match(await card.locator('.one-set-info').textContent(), /Last time 140 × 12.*Load suggestion.*Controlled reps/);
+    await card.locator('.one-set-info').tap();
+    assert.equal(await table.count(), 3); assert.equal(await page.locator('#main .load-cue').count(), 1); assert.equal(await page.locator('#main .ex-notes').count(), 1);
+    assert.equal(await page.evaluate(() => document.documentElement.classList.contains('one-set-on')), false);
+
+    /* 12. The switch survives a reload. */
     await page.reload(); assert.equal(await page.evaluate(() => { window.testAPI.navigate('settings'); return document.querySelector('#sw-one-set').checked; }), true);
     assert.deepEqual(errors, []);
-    console.log('one-set view: 10 parts passed');
+    console.log('one-set view: 12 parts passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

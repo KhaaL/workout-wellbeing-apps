@@ -471,27 +471,61 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .set-summary .set-text.reps-under{ color:var(--warning); }
 .set-summary .set-text.reps-over{ color:var(--success); }
 .set-row.is-compact .set-done-btn{ min-height:36px; }
-/* One-set view: the next set alone, in controls large enough for a thumb. */
-.one-set{ margin-top:var(--sp-3); display:grid; gap:var(--sp-3); }
-.one-set-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:var(--sp-2); }
+/* One-set view: the next set alone, in controls large enough for a thumb, on
+   one screen without scrolling. Captions sit beside the fields to save height;
+   fitOneSet() adds fit-1 to fit-7 until the card ends above the action bar. */
+.one-set{ display:grid; gap:var(--sp-3); }
+.one-set-head{ display:flex; align-items:center; gap:var(--sp-1); min-height:48px; }
+.one-set-head h3{ flex:1; min-width:0; margin:0; font-size:var(--fs-lg); }
 .one-set .btn.set-edit-btn{ flex:none; min-width:48px; }
-.one-set-head h3{ margin:0; font-size:var(--fs-lg); }
-.one-set-head p,.one-set-logged{ margin:0; font-variant-numeric:tabular-nums; }
-.one-set-field{ display:grid; grid-template-columns:56px minmax(0,1fr) 56px; gap:var(--sp-1) var(--sp-2); }
-.one-set-cap{ grid-column:1 / -1; text-align:center; font-size:12px; font-weight:600; color:var(--muted); }
-.one-set-field .field{ grid-column:2; margin:0; }
+.one-set-info,.one-set-logged{ margin:0; font-size:var(--fs-sm); color:var(--muted); font-variant-numeric:tabular-nums; }
+.one-set-info{ margin-top:calc(-1 * var(--sp-3)); }
+button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; padding:0; border:0; background:none; font-family:inherit; text-align:left; cursor:pointer; }
+.one-set-info > span,.one-set-logged{ display:block; line-height:22px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.one-set-info .is-warn{ color:var(--warning); }
+.one-set-info .is-cue{ color:var(--accent); }
+.one-set-fields{ display:grid; gap:var(--sp-2); }
+.one-set-field{ display:grid; grid-template-columns:76px 56px minmax(0,1fr) 56px; gap:var(--sp-2); align-items:stretch; }
+.one-set-cap{ align-self:center; font-size:12px; line-height:1.3; font-weight:600; color:var(--muted); }
+.one-set-field .field{ grid-column:3; margin:0; }
+.one-set-field.is-effort .field{ grid-column:2 / -1; }
 .one-set-field .cap{ display:none; }
 /* The type selector outranks the shared field size in components.css. */
-.one-set .one-set-field .field input[type="number"]{ min-height:56px; padding-inline:4px; text-align:center; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
+.one-set .one-set-field .field input[type="number"]{ height:100%; min-height:56px; padding:0 4px; text-align:center; font-size:28px; font-weight:650; font-variant-numeric:tabular-nums; }
 /* An untouched count is what Done logs, so it reads as a value. */
 .one-set .one-set-field input[id^="sr-"]::placeholder{ color:var(--text); opacity:1; }
 /* Boxes mark what is used for every set; the rest is text until touched. */
-.one-set .btn.set-edit-btn,.one-set + .sets-foot .btn{ border-color:transparent; background:none; }
-.one-set + .sets-foot{ border-top:0; padding-top:0; margin-left:calc(-1 * var(--sp-2)); }
-.one-set + .sets-foot .btn{ color:var(--muted); padding-inline:var(--sp-2); }
+.one-set .btn.set-edit-btn,.one-set .sets-foot .btn{ border-color:transparent; background:none; }
+.ex-body .one-set .sets-foot{ flex-wrap:nowrap; justify-content:space-between; gap:0; border-top:0; padding-top:0; margin:0 calc(-1 * var(--sp-2)); }
+.one-set .sets-foot .btn{ color:var(--muted); padding-inline:var(--sp-2); white-space:nowrap; }
 .one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
-.btn.one-set-step{ min-height:56px; padding:0; font-size:26px; }
-.btn.one-set-done{ min-height:60px; font-size:var(--fs-md); font-variant-numeric:tabular-nums; }
+.btn.one-set-step{ min-height:48px; padding:0; font-size:26px; }
+.btn.one-set-done{ min-height:60px; font-size:var(--fs-md); }
+html.one-set-on .ex-panel{ margin-bottom:var(--sp-2); }
+html.one-set-on .workout-title-row{ min-height:0; }
+@media(max-width:700px),(max-height:550px) and (pointer:coarse){
+  html.one-set-on.session-active.workout-screen:not(.keyboard-open) body{ padding-bottom:calc(var(--action-h) + env(safe-area-inset-bottom)); }
+}
+.fit-1 .one-set{ gap:var(--sp-2); }
+.fit-1 .one-set-info{ margin-top:calc(-1 * var(--sp-2)); }
+.fit-1 .one-set .one-set-field .field input[type="number"],.fit-1 .btn.one-set-done{ min-height:48px; }
+.ex-panel.fit-1 .ex-body{ padding-block:var(--sp-1); }
+.fit-2 .one-set-logged,.fit-3 .is-note,.fit-4 .one-set-info,.fit-5 .sets-foot,.fit-6 .one-set-head{ display:none; }
+.fit-7 .one-set .one-set-field .field input[type="number"],.fit-7 .btn.one-set-step,.fit-7 .btn.one-set-done{ min-height:44px; }
+.fit-7 .one-set-fields{ gap:var(--sp-1); }
+.ex-panel.fit-7 .ex-body{ padding-block:0; }
+/* A phone on its side: the fields go beside the rest of the card. */
+@media (max-height:550px) and (min-width:560px){
+  .one-set{ grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:var(--sp-4); align-content:start; }
+  .one-set > *{ grid-column:1; }
+  .one-set > .one-set-fields{ grid-column:2; grid-row:1 / span 5; align-self:start; }
+  /* Three 44 px rows on the right leave room for the same on the left. */
+  .fit-7 .one-set{ row-gap:0; }
+  .fit-7 .one-set-head,.fit-7 .one-set .sets-foot{ display:flex; min-height:44px; }
+  .fit-7 .one-set :is(.set-edit-btn,.sets-foot .btn){ min-height:44px; }
+}
+/* Keeps "142.5" whole in the narrowest field. */
+@media (max-width:359px){ .one-set-field{ grid-template-columns:62px 48px minmax(0,1fr) 48px; } }
 .sets-foot{ display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:center; margin-top:var(--sp-3); padding-top:var(--sp-3); border-top:1px solid var(--border); }
 .sets-foot .next-up{ margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
@@ -1306,6 +1340,9 @@ pre.code code{ background:none; border:0; padding:0; font-size:inherit; white-sp
   /* a manual popover (see toast()); this undoes the UA's popover box */
   margin:0; border:0; padding:0; background:none; overflow:visible; color:inherit;
 }
+/* The one-set card fills the screen down to the bar, so a toast there would
+   cover Done. It shows over the strip's title instead, between the arrows. */
+html.one-set-on:not(.sheet-open) #toast-region{ inset:calc(var(--sp-2) + env(safe-area-inset-top)) auto auto 50%; width:max-content; }
 .toast{
   background:var(--text); color:var(--bg); font-size:var(--fs-sm); font-weight:600;
   padding:10px var(--sp-4); border-radius:99px; box-shadow:var(--shadow-md);
@@ -4950,6 +4987,7 @@ function render(){
       timer.key === currentRestKey() && timer.seconds !== currentRestSeconds()) loadTimer(currentRestSeconds());
   startGroupGap();
   drawTimer();
+  watchOneSet();
   liftToasts();      /* the bar's height changes with the sheet and the set row */
   syncWakeLock();
   /* before applyFocus: showModal() takes the focus, so anything this render
@@ -5312,13 +5350,14 @@ function htmlActiveWorkout(w){
   const allDone = w.exercises.length > 0 && w.currentExerciseIndex >= w.exercises.length;
 
   let html = htmlSessionStrip(w);
+  const one = !!ex && oneSetShown(ex);   /* that card has its own links, and the note is one tap away */
 
   html += '<section class="panel ex-panel" data-swipe="exercise" aria-label="Active workout">' +
     '<div class="pad workout-pad">' +
       '<div class="workout-head">' +
         '<div>' +
-          (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + htmlExerciseLinks(ex) +
-            (ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : lastSessionInTitle(ex) ? lastLineHTML(ex) : '') + '</div>' : '') +
+          (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + (one ? '' : htmlExerciseLinks(ex)) +
+            (one ? '' : ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : lastSessionInTitle(ex) ? lastLineHTML(ex) : '') + '</div>' : '') +
         '</div>' +
         '<div class="workout-head-actions">' +
           '<button type="button" class="btn' + (workoutReadyToFinish(w) ? ' btn-primary' : '') + '" data-action="finish-workout">' + IC.flag +
@@ -5345,7 +5384,7 @@ function htmlActiveWorkout(w){
       '</div></div></div>';
   }
 
-  html += htmlSessionNote(w);
+  if (!one) html += htmlSessionNote(w);
   html += '</section>';
 
   html += htmlActionBar(ex);
@@ -5784,8 +5823,8 @@ function lastLineHTML(ex){
   return prev && lastSessionOpen(ex)
     ? '<p class="last-line" id="last-line"><strong>' + esc(fmtShortDate(prev.date)) + '</strong> · ' + lastSessionSummary(prev.sets, ex) + '</p>' : '';
 }
-function htmlExerciseLinks(ex){
-  const def = exerciseById(ex.exerciseId), last = exerciseStats(ex.exerciseId).last, open = lastSessionOpen(ex);
+function htmlExerciseLinks(ex, withLast = true){
+  const def = exerciseById(ex.exerciseId), last = withLast && exerciseStats(ex.exerciseId).last, open = lastSessionOpen(ex);
   const x = ex.excludeFromProgression, why = x ? 'Not in progression: ' + exclusionText(x) : '';
   const html = (x ? '<button type="button" class="how-to" data-action="exclude-info" aria-haspopup="dialog" ' +
       'aria-label="' + esc(why) + '" title="' + esc(why) + '">' + IC.notrend + '</button>' : '') +
@@ -5837,18 +5876,58 @@ function htmlOneSet(ex, metric, prevWork){
     const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(unit) + ')'
       : isEffortField(field) ? metric.label + target(field === 'rir' ? t.targetRir : null)
       : (timed ? 'Seconds' : 'Reps') + target(t.targetRepsMin == null ? null : targetRangeLabel(t));
-    return '<div class="one-set-field"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
+    return '<div class="one-set-field' + (isEffortField(field) ? ' is-effort' : '') + '"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
       (isEffortField(field) ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
   };
+  /* What the table spells out is one line each here; a tap opens the table. */
+  const w = state.activeWorkout, clash = orderConflict(w, ex), cue = loadCueFor(ex.exerciseId, ex, {held:true});
+  const lines = [clash ? '<span class="is-warn">' + (clash.kind === 'overlap' ? 'Alternates with ' : 'After ') + esc(clash.by.name) + ' · fewer reps likely</span>' : '',
+    cue ? '<span class="is-cue">Load suggestion · ' + esc(loadCueState(cue)) + '</span>' : '',
+    ex.notes ? '<span class="is-note">' + esc(ex.notes) + '</span>' : ''].join('');
+  const lastLine = lastText ? '<span>Last time ' + lastText + '</span>' : '';
+  const warmups = warmupPlan(ex);
   return '<div class="one-set" role="group" aria-label="Set ' + n + ' of ' + ex.sets.length + ' for ' + esc(ex.name) + '">' +
-    '<div class="one-set-head"><div><h3>Set ' + n + ' of ' + ex.sets.length + roleWords(s) + '</h3>' +
-      (lastText ? '<p class="muted small">Last time ' + lastText + '</p>' : '') + '</div>' +
+    '<div class="one-set-head"><h3>Set ' + n + ' of ' + ex.sets.length + roleWords(s) + '</h3>' + htmlExerciseLinks(ex, false) +
       '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + id + '" aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button></div>' +
-    setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:picker.field, wrap }) +
+    (lines ? '<button type="button" class="one-set-info" data-action="sets-view" data-all="1">' + lastLine + lines + '<span class="sr-only">Show details</span></button>'
+      : lastLine ? '<p class="one-set-info">' + lastLine + '</p>' : '') +
+    '<div class="one-set-fields">' + setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:picker.field, wrap }) + '</div>' +
     '<button type="button" class="btn btn-primary one-set-done" id="sd-' + id + '" data-action="one-set-done" data-id="' + id + '" aria-label="Done, set ' + n + roleWords(s) + '">Done</button>' +
-    (logged.length ? '<p class="muted small one-set-logged">Logged: ' + logged.map(x => doneSetText(x, ex)).join(', ') + '</p>' : '') +
-  '</div>';
+    (logged.length ? '<p class="one-set-logged">Logged: ' + logged.map(x => doneSetText(x, ex)).join(', ') + '</p>' : '') +
+  /* Warm-ups are offered until a set is logged, in the place of "Set". */
+  '<div class="sets-foot">' +
+    (warmups.length ? '<button type="button" class="btn" data-action="add-warmups" aria-label="Add ' + plural(warmups.length, 'warm-up set') + ' to ' + esc(ex.name) + '">' + IC.plus + '<span>' + plural(warmups.length, 'warm-up') + '</span></button>'
+      : '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>') +
+    '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
+    '<button type="button" class="btn" id="sets-view" data-action="sets-view" data-all="1">Show all sets</button>' +
+  '</div></div>';
 }
+/* The card has to end above the action bar. Measured, because the note, the
+   effort field, the picker, the rest clocks and the phone's text size all
+   change the height. Each step first tightens the card, then leaves out what
+   matters least for the next set: the logged sets, the note, the other lines,
+   the buttons below Done, the heading; last, the rows shrink to 44 px. The fields and Done always stay. */
+const ONE_SET_FITS = 7;
+let oneSetSize = null;
+function fitOneSet(){
+  const panel = $('#main .ex-panel:has(.one-set)'), bar = $('#main .actionbar');
+  if (!panel || !bar) return;
+  for (let i = 1; i <= ONE_SET_FITS; i++) panel.classList.remove('fit-' + i);
+  /* hidden while the phone keyboard is open: the browser scrolls to the field */
+  if (!bar.offsetHeight) return;
+  const room = document.documentElement.clientHeight - bar.offsetHeight - parseFloat(getComputedStyle(panel).marginBottom);
+  for (let i = 1; i <= ONE_SET_FITS && panel.getBoundingClientRect().bottom + window.scrollY > room; i++) panel.classList.add('fit-' + i);
+}
+function watchOneSet(){
+  if (oneSetSize){ oneSetSize.disconnect(); oneSetSize = null; }
+  const on = !!$('#main .one-set');
+  document.documentElement.classList.toggle('one-set-on', on);
+  if (!on) return;
+  fitOneSet();
+  oneSetSize = new ResizeObserver(fitOneSet);
+  oneSetSize.observe($('#main .ex-panel')); oneSetSize.observe($('#main .actionbar'));
+}
+window.addEventListener('resize', fitOneSet);
 function htmlCurrentExercise(w, ex){
   const run = supersetRun(w, w.currentExerciseIndex);
   const next = w.exercises[run[run.length - 1] + 1] || null;
@@ -5880,9 +5959,9 @@ function htmlCurrentExercise(w, ex){
   /* Working rows show last session's working set in the same position, so a
      warm-up ramp on either day does not shift the figures. */
   const prevWork = prev ? prev.sets.filter(s => !isWarmup(s)) : [];
-  const one = oneSetShown(ex);
+  if (oneSetShown(ex)) return '<div class="pad ex-body" id="ex-panel-top" tabindex="-1">' + htmlOneSet(ex, metric, prevWork) + '</div>';
   let workIdx = 0;
-  if (!one) ex.sets.forEach((s, i) => {
+  ex.sets.forEach((s, i) => {
     const isCur = i === currentIdx;
     const prevMatch = isWarmup(s) ? null : prevWork[workIdx++];
     const prevSet = prevMatch ? setSummary(prevMatch, ex) : '';
@@ -5917,14 +5996,13 @@ function htmlCurrentExercise(w, ex){
     prevHTML +
     (cue ? loadCueHTML(cue, ex) : '') +
     warmupButtonHTML(ex) +
-    (one ? htmlOneSet(ex, metric, prevWork)
-      : '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>') +
+    '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
     /* A superset partner has no button here: the rest bar's other clock is
        one, and it switches to that member. */
     '<div class="sets-foot">' +
       '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
       '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
-      (oneSetPossible(ex) ? '<button type="button" class="btn" id="sets-view" data-action="sets-view"' + (one ? ' data-all="1"' : '') + '>' + (one ? 'Show all sets' : 'Show one set') + '</button>' : '') +
+      (oneSetPossible(ex) ? '<button type="button" class="btn" id="sets-view" data-action="sets-view">Show one set</button>' : '') +
       (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
         'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
         (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
