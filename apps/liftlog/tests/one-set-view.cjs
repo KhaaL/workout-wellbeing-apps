@@ -88,12 +88,12 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
 
     /* 6b. A count outside the target range colors its border: short in warning, past the top in success. */
     await begin([item('squat')]);
-    const mark = () => card.locator('input[id^="sr-"]').evaluate(el => {
+    const mark = (part = 'borderTopColor') => page.locator('#main input[id^="sr-"]').first().evaluate((el, part) => {
       el.getAnimations().forEach(a => a.finish()); /* the border color fades in */
       const probe = document.body.appendChild(document.createElement('i')), color = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
-      const border = getComputedStyle(el).borderTopColor, found = ['--warning', '--success'].find(v => color(v) === border) || 'none';
+      const shown = getComputedStyle(el)[part], found = ['--warning', '--success'].find(v => color(v) === shown) || 'none';
       probe.remove(); return found;
-    });
+    }, part);
     assert.equal(await mark(), 'none');
     await step('Less reps'); assert.equal(await shown(), '40 | 7'); assert.equal(await mark(), '--warning');
     await step('More reps'); assert.equal(await mark(), 'none');
@@ -102,6 +102,12 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     await step('More reps'); assert.equal(await mark(), '--success');
     await page.evaluate(() => { window.testAPI.state.settings.valuePicker = false; window.testAPI.render(); });
     await card.locator('input[id^="sr-"]').fill('6'); await page.keyboard.press('Tab'); assert.equal(await mark(), '--warning', 'a typed count is marked');
+    /* The table colors the number as well as the border. */
+    const both = async () => [await mark(), await mark('color')], first = table.first().locator('input[id^="sr-"]');
+    await page.locator('#sets-view').tap(); assert.deepEqual(await both(), ['--warning', '--warning']);
+    await first.fill('10'); await page.keyboard.press('Tab'); assert.deepEqual(await both(), ['none', 'none']);
+    await first.fill('13'); await page.keyboard.press('Tab'); assert.deepEqual(await both(), ['--success', '--success']);
+    await page.locator('#sets-view').tap(); assert.equal(await card.count(), 1);
     await page.evaluate(() => { window.testAPI.state.settings.valuePicker = true; });
 
     /* 7. Seconds, added load, effort and a warm-up. Effort is never filled in. */

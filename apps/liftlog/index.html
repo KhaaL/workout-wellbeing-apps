@@ -411,9 +411,10 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
    rather than as an ordinary set. */
 .set-row.is-warmup input{ opacity:.7; }
 /* Where a typed count sits against the target range: short of it, or past the
-   top (the double-progression signal). Inside the range needs no mark. */
-.set-row input.reps-under{ border-color:var(--warning); color:var(--warning); }
-.set-row input.reps-over{ border-color:var(--success); color:var(--success); }
+   top (the double-progression signal). Inside the range needs no mark.
+   The selectors outrank the shared field style in components.css. */
+.set-row .field input[type="number"].reps-under{ border-color:var(--warning); color:var(--warning); }
+.set-row .field input[type="number"].reps-over{ border-color:var(--success); color:var(--success); }
 .set-mark .prev{ font-size:10.5px; color:var(--muted); font-variant-numeric:tabular-nums; line-height:1.2; }
 /* The done cell is also the warm-up control: a long press toggles it, so the
    press must not start a selection or open the platform's callout menu. */
