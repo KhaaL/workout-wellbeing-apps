@@ -42,7 +42,7 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     assert.equal(await card.count(), 1); assert.equal(await table.count(), 0);
     assert.equal(await card.locator('h3').textContent(), 'Set 1 of 3'); assert.equal(await shown(), '40 | 8');
     assert.equal(await done.textContent(), 'Done');
-    assert.deepEqual(await card.locator('.one-set-cap').allTextContents(), ['Weight (kg)', 'Reps (target 8–12)']);
+    assert.deepEqual(await card.locator('.one-set-cap').allTextContents(), ['Weight (kg)', 'Reps 8–12']);
     await step('More weight'); await step('More reps'); await step('More reps'); await step('Less reps');
     assert.equal(await shown(), '42.5 | 9');
     assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Less reps', 'focus stays on the button');
@@ -86,6 +86,24 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     assert.deepEqual(await sets(1), [[true, 40, 10], [true, 40, 8], [true, 40, 8]]);
     await page.evaluate(() => { window.testAPI.state.settings.valuePicker = true; });
 
+    /* 6b. A count outside the target range colors its border: short in warning, past the top in success. */
+    await begin([item('squat')]);
+    const mark = () => card.locator('input[id^="sr-"]').evaluate(el => {
+      el.getAnimations().forEach(a => a.finish()); /* the border color fades in */
+      const probe = document.body.appendChild(document.createElement('i')), color = v => { probe.style.color = 'var(' + v + ')'; return getComputedStyle(probe).color; };
+      const border = getComputedStyle(el).borderTopColor, found = ['--warning', '--success'].find(v => color(v) === border) || 'none';
+      probe.remove(); return found;
+    });
+    assert.equal(await mark(), 'none');
+    await step('Less reps'); assert.equal(await shown(), '40 | 7'); assert.equal(await mark(), '--warning');
+    await step('More reps'); assert.equal(await mark(), 'none');
+    for (let i = 0; i < 4; i++) await step('More reps');
+    assert.equal(await shown(), '40 | 12'); assert.equal(await mark(), 'none');
+    await step('More reps'); assert.equal(await mark(), '--success');
+    await page.evaluate(() => { window.testAPI.state.settings.valuePicker = false; window.testAPI.render(); });
+    await card.locator('input[id^="sr-"]').fill('6'); await page.keyboard.press('Tab'); assert.equal(await mark(), '--warning', 'a typed count is marked');
+    await page.evaluate(() => { window.testAPI.state.settings.valuePicker = true; });
+
     /* 7. Seconds, added load, effort and a warm-up. Effort is never filled in. */
     await begin([item('plank', { weight:null, repsMin:30, repsMax:45 })]);
     assert.equal(await shown(), '30'); await step('More seconds'); assert.equal(await shown(), '35');
@@ -110,6 +128,7 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     await begin([item('squat')]);
     await step('Edit set 1'); await step('Mark as warm-up');
     assert.match(await card.locator('h3').textContent(), /warm-up/);
+    assert.equal(await card.locator('.one-set-range').count(), 0, 'a warm-up has no target range');
 
     await done.tap(); assert.equal(await card.locator('h3').textContent(), 'Set 2 of 3');
 
@@ -157,6 +176,10 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
 
     /* The large figures still fit: "142.5" is not cut off. */
     assert.deepEqual(await card.locator('input').evaluateAll(all => all.map(i => [getComputedStyle(i).fontSize, i.scrollWidth <= i.clientWidth])), [['28px', true], ['28px', true], ['28px', true]]);
+
+    /* A three-digit range of seconds stays on one line in its column. */
+    await begin([item('plank', { weight:null, repsMin:120, repsMax:180 })]);
+    assert.deepEqual(await card.locator('.one-set-range').evaluate(el => [el.textContent, el.scrollWidth <= el.clientWidth, el.getClientRects()[0].height < 20]), ['120–180', true, true]);
 
     /* 10. The card fits one screen with every optional part present, at each size, with the picker closed and open. */
     const full = { url:'https://example.com/a', instructions:'Brace.', notes:'Controlled reps, elbows close to the body, and a slow way down on every single repetition.' };

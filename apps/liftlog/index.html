@@ -487,6 +487,8 @@ button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; pa
 .one-set-fields{ display:grid; gap:var(--sp-2); }
 .one-set-field{ display:grid; grid-template-columns:76px 56px minmax(0,1fr) 56px; gap:var(--sp-2); align-items:stretch; }
 .one-set-cap{ align-self:center; font-size:12px; line-height:1.3; font-weight:600; color:var(--muted); }
+/* The target range under "Reps", large enough to read at arm's length. */
+.one-set-range{ display:block; font-size:16px; line-height:1.25; font-weight:650; color:var(--text); font-variant-numeric:tabular-nums; }
 .one-set-field .field{ grid-column:3; margin:0; }
 .one-set-field.is-effort .field{ grid-column:2 / -1; }
 .one-set-field .cap{ display:none; }
@@ -498,6 +500,9 @@ button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; pa
 .one-set .btn.set-edit-btn,.one-set .sets-foot .btn{ border-color:transparent; background:none; }
 .ex-body .one-set .sets-foot{ flex-wrap:nowrap; justify-content:space-between; gap:0; border-top:0; padding-top:0; margin:0 calc(-1 * var(--sp-2)); }
 .one-set .sets-foot .btn{ color:var(--muted); padding-inline:var(--sp-2); white-space:nowrap; }
+/* A count outside the target range. The selector outranks the shared field border in components.css. */
+.one-set .one-set-field .field input.reps-under{ border-color:var(--warning); }
+.one-set .one-set-field .field input.reps-over{ border-color:var(--success); }
 .one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .btn.one-set-step{ min-height:48px; padding:0; font-size:26px; }
 .btn.one-set-done{ min-height:60px; font-size:var(--fs-md); }
@@ -537,7 +542,7 @@ html.one-set-on .workout-title-row{ min-height:0; }
   .fit-7 .one-set :is(.set-edit-btn,.sets-foot .btn){ min-height:44px; }
 }
 /* Keeps "142.5" whole in the narrowest field. */
-@media (max-width:359px){ .one-set-field{ grid-template-columns:62px 48px minmax(0,1fr) 48px; } }
+@media (max-width:359px){ .one-set-field{ grid-template-columns:62px 48px minmax(0,1fr) 48px; } .one-set-range{ font-size:14px; } }
 .sets-foot{ display:flex; gap:var(--sp-2); flex-wrap:wrap; align-items:center; margin-top:var(--sp-3); padding-top:var(--sp-3); border-top:1px solid var(--border); }
 .sets-foot .next-up{ margin-left:auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
@@ -6056,7 +6061,7 @@ function htmlExerciseLinks(ex, withLast = true){
 /* ---------- one-set view ----------
    The card shows the first open set only: its fields with a minus and a plus
    button, and one Done button. An untouched count shows the figure Done logs,
-   and the caption holds the target. It writes through the same functions as
+   and the target range stands under its caption. It writes through the same functions as
    the table. In a superset the card follows the exercise whose turn it is; a
    unilateral set takes one Done per side. Finished exercises show the table, and "Show all sets" remembers the layout on this device. */
 function oneSetPossible(ex){
@@ -6100,7 +6105,7 @@ function htmlOneSet(ex, metric, prevWork){
     const load = isLoadField(field), name = load ? 'weight' : field === 'rir' ? 'RIR' : timed ? 'seconds' : 'reps';
     const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(unit) + ')'
       : isEffortField(field) ? metric.label + target(field === 'rir' && s.rir != null && s.rir !== t.targetRir ? t.targetRir : null)
-      : (timed ? 'Seconds' : 'Reps') + target(t.targetRepsMin == null ? null : targetRangeLabel(t));
+      : (timed ? 'Seconds' : 'Reps') + (warm || t.targetRepsMin == null ? '' : ' <span class="one-set-range">' + esc(targetRangeLabel(t)) + '</span>');
     return '<div class="one-set-field' + (field === 'rpe' ? ' is-effort' : '') + '"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
       (field === 'rpe' ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
   };
