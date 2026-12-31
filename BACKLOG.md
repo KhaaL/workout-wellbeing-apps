@@ -32,6 +32,26 @@ deployment are separate operational steps documented in `STORAGE.md`.
   remain expandable. Local failures take priority over successful cloud writes.
 - Build, lint, state-replacement and browser checks cover the new modules.
 
+## Low text contrast on filled buttons — open
+
+Text on a filled button should reach 4.5:1. Found on 2026-12-31 while fixing
+the shared dialog, whose own buttons are done.
+
+- [ ] **Solarized, main button:** 4.25:1. `--on-accent` on `--accent-strong`
+  (`packages/app-ui/themes.css`). Affects every main button in all apps. A
+  slightly darker `--accent-strong` fixes it.
+- [ ] **Dracula, red button:** 4.11:1. `--on-danger` on `--danger-strong`
+  (`packages/app-ui/themes.css`). A slightly darker `--danger-strong` fixes it.
+- [ ] **Liftlog, selected value in the value picker:** 2.18:1 in Dark and
+  3.68:1 in Solarized. `.vp-btn[aria-pressed="true"]` in
+  `apps/liftlog/index.html` fills with `--accent`; use `--accent-strong`.
+- [ ] **Liftlog, own red button:** 2.28 to 2.51:1 in the dark versions of
+  Contrast, Lamplight, Forest, Blossom, Ink and Iron. `.btn-danger-solid` in
+  `apps/liftlog/index.html` sets white text; use `--on-danger`.
+
+`tests/shared/theme-bars-browser.cjs` lists the first two as exceptions in
+`lowFills`. Remove each entry with its fix.
+
 ## Future extraction candidates
 
 - Liftlog workout, history, exercise and routine templates remain inline, along
