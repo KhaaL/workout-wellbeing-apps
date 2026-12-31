@@ -83,9 +83,9 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     assert.equal(await onScreen(), 'Seated Row', 'a bench set hands over to the row');
     assert.equal((await slots())[0], 'A · Bench Press: m:ss');
-    await page.locator('#timer-slots button.ab-slot').click();
+    await page.locator('#timer-slots [data-action="superset-switch"]').click();
     assert.equal(await onScreen(), 'Bench Press', 'tapping the partner\u2019s clock switches to it');
-    assert.equal(await page.locator('#timer-slots button.ab-slot').evaluate(b => b.querySelector('.ab-slot-name').textContent), 'B · Seated Row', 'only the other member\u2019s clock is a button');
+    assert.equal(await page.locator('#timer-slots [data-action="superset-switch"]').evaluate(b => b.closest('.ab-slot').querySelector('.ab-slot-name').textContent), 'B · Seated Row', 'the other member’s name switches exercises');
 
     /* 7. The Next name under the sets opens that exercise. */
     await page.locator('#main .next-up').click();

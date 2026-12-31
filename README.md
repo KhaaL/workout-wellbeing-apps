@@ -610,9 +610,10 @@ Edit → Rest after a set). The override belongs to the movement, so it rests th
 same in every template. Paired exercises (supersets) alternate after working
 sets. With **One side at a time**, tap Done once per side. The partner waits
 for both sides. Each side rests independently until its last set. The bar
-shows up to four clocks, with the selected exercise outlined. Pause, resume,
-+0:30 and reset apply to that exercise's active rests. If rest has expired,
-+0:30 starts a fresh 30 seconds.
+shows up to four clocks, with the selected exercise outlined. Tap the partner’s
+name to switch exercises. Tap a countdown to pause, resume or add 30 seconds
+to that exercise’s active rests without switching. Pause first to reset.
+When rest ends, tap **Ready** and **+0:30** for another 30 seconds.
 
 Before any set is logged, **More… → Swap**
 replaces the current exercise for that session only. The new one keeps the set

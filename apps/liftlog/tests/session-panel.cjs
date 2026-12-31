@@ -96,7 +96,7 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     assert.deepEqual(foot.names, ['Set', 'More…', 'Show one set']);
     assert.equal(await page.locator('.sets-foot [data-action="add-set"]').getAttribute('aria-label'), 'Add set to ' + names.row, 'and is spoken in full');
     assert.equal(foot.noteRow, false, 'no separate superset row');
-    await page.locator('#timer-slots button.ab-slot').click();
+    await page.locator('#timer-slots [data-action="superset-switch"]').click();
     assert.equal(await page.locator('#workout-title').textContent(), names.curl, 'the partner clock switches to it');
 
     /* 6. Either-or: starting one asks about the other, once. Decline keeps both. */

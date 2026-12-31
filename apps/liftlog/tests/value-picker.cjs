@@ -256,7 +256,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
       const at = await page.evaluate(() => {
         const box = q => document.querySelector(q).getBoundingClientRect(), rows = [...document.querySelectorAll('#main .set-row')].map(r => r.getBoundingClientRect());
         const pick = box('#timer-panel .value-picker'), bar = box('#timer-panel');
-        const out = { gap:Math.max(...rows.slice(1).map((r, i) => r.top - rows[i].bottom)), above:innerHeight < 550 ? pick.right <= box('.ab-rows').left && bar.height < innerHeight * 0.4 : pick.bottom <= box('#timer-toggle').top, low:bar.bottom <= innerHeight + 1, wide:document.documentElement.scrollWidth <= innerWidth };
+        const out = { gap:Math.max(...rows.slice(1).map((r, i) => r.top - rows[i].bottom)), above:innerHeight < 550 ? pick.right <= box('.ab-rows').left && bar.height < innerHeight * 0.4 : pick.bottom <= box('#rest-button').top, low:bar.bottom <= innerHeight + 1, wide:document.documentElement.scrollWidth <= innerWidth };
         window.scrollTo(0, document.body.scrollHeight);
         out.clear = document.querySelector('.sets-foot').getBoundingClientRect().bottom <= document.querySelector('#timer-panel').getBoundingClientRect().top;
         window.scrollTo(0, 0);

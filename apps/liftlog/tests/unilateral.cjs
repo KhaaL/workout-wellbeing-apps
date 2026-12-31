@@ -113,10 +113,12 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     await begin([{ id:'i0', exerciseId:'rdl', sets:3, repsMin:8, repsMax:10, weight:60 }]);
     await tapDone(); await near('SL RDL set 2 (L) in', 75, 'the first tap starts the left side\u2019s rest');
     await pass(40); await tapDone(); await near('SL RDL set 2 (L) in', 35, 'the second tap leaves the left clock running');
+    await page.locator('#side-times .ab-slot-time').first().click();
     await page.locator('#timer-toggle').click();
     assert.equal(await page.evaluate(() => [window.testAPI.timer, ...window.testAPI.restTimers.values()].some(c => c.running)), false, 'Pause stops both sides');
     await page.locator('#timer-toggle').click();
     assert.equal(await page.evaluate(() => [window.testAPI.timer, ...window.testAPI.restTimers.values()].filter(c => c.running).length), 2, 'Resume starts both sides');
+    await page.locator('#rest-close').click();
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = JSON.parse(JSON.stringify(t.state.activeWorkout)); t.restoreTimer(); t.render(); });
     await near('SL RDL set 2 (L) in', 35, 'both clocks survive a reload');
     await pass(36); await near('SL RDL set 2 (L) now', 0, 'the left side is ready');

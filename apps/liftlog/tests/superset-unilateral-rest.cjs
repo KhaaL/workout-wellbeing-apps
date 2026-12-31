@@ -44,7 +44,7 @@ const unilateralSecond = [
         const t = window.testAPI, w = t.state.activeWorkout, cur = t.currentMemberIndex(w);
         const shown = el => { const c = el.cloneNode(true); c.querySelectorAll('.sr-only').forEach(n => n.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
         const slots = [...document.querySelectorAll('#timer-slots .ab-slot')].map(el => (el.classList.contains('is-current') ? '*' : '') +
-          shown(el.querySelector('.ab-slot-name')).slice(4) + ': ' + [...el.querySelectorAll('.side-times > span, :scope > .ab-slot-next, :scope > .ab-slot-now')].map(shown).join(' ').replace(/\d+:\d\d/g, 'm:ss'));
+          shown(el.querySelector('.ab-slot-name')).slice(4) + ': ' + [...el.querySelectorAll('.side-times > span, .ab-slot-next, .ab-slot-now:not(.side-times *)')].map(shown).join(' ').replace(/\d+:\d\d/g, 'm:ss'));
         return { row:[w.exercises[cur].name, ...slots], buttonsActOnScreen:t.timer.key === t.restKey(w, cur),
           bigClockHidden:getComputedStyle(document.querySelector('#timer-time')).display === 'none',
           spoken:[...document.querySelectorAll('#timer-slots .ab-slot')].every(el => !el.querySelector('.side-times') || /(left|right) side/.test(el.textContent)) };
@@ -58,7 +58,7 @@ const unilateralSecond = [
         checks++;
       }
       /* Tapping the other member's clock switches to that member. */
-      await page.locator('#timer-slots button.ab-slot').first().click();
+      await page.locator('#timer-slots [data-action="superset-switch"]').first().click();
       assert.equal((await look()).row[0], want[0][1].replace(/^\*?([^:]+):.*/, '$1'), name + ': a clock switches to its member');
       checks++;
       assert.deepEqual(errors, []);

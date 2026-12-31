@@ -590,7 +590,7 @@ html.one-set-on .workout-title-row{ min-height:0; }
 .ab-group{ font-weight:400; color:var(--muted); }
 /* A superset's bar: one clock per member, in the routine's order, so each
    clock keeps its place whichever member is on screen. The member on screen
-   is outlined; the bar's buttons act on its clock. */
+   is outlined. Tap a countdown to adjust that member’s active rests. */
 .ab-slots{ display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0, 1fr); gap:var(--sp-2); margin-top:var(--sp-2); }
 .ab-slot{ position:relative; overflow:hidden; display:flex; flex-direction:column; align-items:flex-start; gap:2px; min-width:0; min-height:56px;
   padding:6px 10px 8px; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); color:var(--text); font:inherit; text-align:left; }
@@ -604,19 +604,11 @@ button.ab-slot{ cursor:pointer; }
 .ab-slot.is-running .ab-slot-time{ color:var(--accent); }
 .ab-slot.is-soon .ab-slot-time{ color:var(--warning); }
 .ab-slot-now{ font-size:var(--fs-sm); font-weight:700; color:var(--success); }
-.ab-slot-fill{ position:absolute; left:0; bottom:0; height:4px; background:var(--accent); }
-.ab-slot.is-soon .ab-slot-fill{ background:var(--warning); }
 .actionbar.has-slots .ab-drain, .actionbar.has-slots .ab-time, .actionbar.has-slots #timer-label{ display:none; }
-.actionbar.has-slots .ab-meta:has(#timer-others[hidden]){ display:none; }
 .ab-others{ display:flex; gap:var(--sp-1); flex:0 1 auto; min-width:0; overflow:hidden; }
 .ab-other{ display:inline-flex; gap:4px; align-items:baseline; white-space:nowrap; min-width:0;
   padding:1px 8px; border-radius:999px; background:var(--surface-2); }
 .ab-other-name{ max-width:12em; overflow:hidden; text-overflow:ellipsis; }
-/* A superset partner's name is a button on a 12px line. The label and the
-   button reach 6px above and below the text, so the tap area is about 30px
-   tall while the row keeps its height. */
-.ab-for,.ab-others{ padding-block:6px; margin-block:-6px; }
-.actionbar .ab-link{ font-weight:inherit; padding-block:6px; }
 .ab-other-time{ font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
 .ab-other.is-running .ab-other-time{ color:var(--accent); font-weight:650; }
 .ab-row{ display:flex; align-items:center; gap:var(--sp-2); min-width:0; }
@@ -629,23 +621,6 @@ button.ab-slot{ cursor:pointer; }
 .actionbar.is-soon .ab-time{ color:var(--warning); }
 .actionbar.is-done .ab-time{ color:var(--success); }
 .ab-row .btn{ white-space:nowrap; }
-.ab-icon{ flex:none; min-width:44px; padding-inline:10px; }
-/* Reset only exists while the rest is stopped part-way, so the room it needs is
-   only wanted then: below 420px the toggle gives up its label for it and keeps
-   its icon, exactly as it does unconditionally below 360px. */
-@media (max-width:420px){
-  .actionbar.is-resettable #timer-toggle span{ display:none; }
-  .actionbar.is-resettable #timer-toggle{ min-width:44px; padding-inline:10px; }
-}
-/* On a phone the label sits beside the buttons, where the row is empty. It
-   keeps its own line while Reset, a group's name or other rests need the room. */
-@media (max-width:640px){
-  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]){ flex-direction:row; align-items:center; }
-  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]) .ab-meta{ order:1; flex:1; margin:0; }
-  .actionbar:not(.has-slots, .is-resettable) .ab-rows:not(:has(.ab-group)):has(#timer-others[hidden]) .ab-for{
-    padding:0; margin:0; font-size:var(--fs-xs); line-height:1.25; text-align:right;
-    white-space:normal; overflow-wrap:anywhere; }
-}
 @keyframes flash-done{ 0%,100%{ background:var(--surface);} 30%{ background:var(--success-soft);} }
 .actionbar.is-done{ animation:flash-done 1.2s ease 2; }
 /* Width alone is the wrong test: a phone in landscape is wider than 720px and
@@ -978,7 +953,10 @@ button.ab-slot{ cursor:pointer; }
     margin:0 calc(50% - 50vw) var(--sp-3); border-inline:0; border-radius:0;
     padding-top:calc(var(--sp-1) + env(safe-area-inset-top));
   }
-  html.workout-screen .strip-name{ display:block; }
+  html.workout-screen .strip-name{
+    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+    font-size:17px; line-height:20px; font-weight:750; letter-spacing:-.02em;
+  }
   html.workout-screen .strip-pos{ display:none; }
   html.workout-screen .workout-title-row .ex-name{ position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   /* what is left of the head is the exercise's links, if it has any */
@@ -1428,14 +1406,6 @@ html.one-set-on:not(.sheet-open) #toast-region{ inset:calc(var(--sp-2) + env(saf
 }
 /* At 400px and below the set columns come from the shared stylesheet
    (packages/app-ui/components.css), which loads after this one. */
-@media (max-width:360px){
-  /* Four controls on the bar's one row need 316px at 320px wide, so the play
-     icon and the countdown next to it carry the toggle on their own — the
-     button's aria-label still reads "Start rest timer". */
-  #timer-toggle span{ display:none; }
-  #timer-toggle{ min-width:44px; padding-inline:10px; }
-  .ab-time{ min-width:64px; font-size:23px; }
-}
 @media (max-width:480px){
   /* detail that a 320px-wide head cannot afford: the start time (elapsed time
      is the useful figure) and the word "workout" on the finish button */
@@ -1578,6 +1548,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 .set-position strong{ font-size:var(--fs-md); color:var(--text); }
 .set-position + .sets{ margin-top:6px; }
 .log-feedback{ padding:0 12px; overflow-wrap:anywhere; }
+.one-set .log-feedback{ padding:0; }
 .log-feedback button{ min-height:44px; min-width:44px; }
 .load-change,.load-delta input[type=number]{ background:var(--warning-soft); color:var(--warning); }
 .load-change{ font-size:var(--fs-sm); font-weight:650; padding:7px 10px; border-radius:var(--radius); }
@@ -1595,38 +1566,50 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 .actionbar{ padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
 .actionbar .ab-rows{ gap:4px; }
 .actionbar .ab-drain{ margin-bottom:4px; height:3px; }
-.actionbar .ab-timer{ justify-content:space-between; flex:1; padding-top:2px; }
-.actionbar .ab-timer .btn{ min-height:44px; min-width:44px; padding-inline:10px; }
-.actionbar.is-idle .ab-drain,.actionbar.is-idle .ab-meta,.actionbar.is-idle .ab-time,.actionbar.is-idle [data-action=timer-add30],
-.actionbar.has-sides .ab-time,.actionbar.has-sides .ab-drain,.actionbar.has-sides .ab-meta:has(#timer-others[hidden]){ display:none; }
-.actionbar.is-idle #timer-toggle{ width:100%; color:var(--accent); border:none; }
-.actionbar #timer-toggle.show-duration span{ display:inline; }
-.actionbar.is-own:not(.has-slots,.has-sides,.is-idle) .ab-rows:has(#timer-others[hidden]){ flex-direction:row; align-items:center; }
-.actionbar.is-own .ab-rows:has(#timer-others[hidden]) .ab-meta{ flex:none; order:0; margin:0; }
-.actionbar.is-done.is-own:not(.is-running) .ab-time{ display:none; }
+.actionbar .ab-timer,.slot-control,button.ab-slot-name,button.ab-other{
+  border:none; font:inherit; color:inherit; background:none; cursor:pointer; padding:0;
+}
+.actionbar .ab-timer{ width:100%; min-height:44px; justify-content:center; }
+.actionbar:not(.has-slots,.has-sides):has(#timer-others[hidden]){ padding-bottom:env(safe-area-inset-bottom); }
+.actionbar .ab-drain{ margin-bottom:0; }
+.actionbar.is-idle .ab-drain,.actionbar.has-slots .ab-timer,.actionbar.has-sides .ab-time,
+.actionbar.has-sides .ab-drain,.actionbar.has-sides #timer-label,.actionbar.is-done.is-own .ab-time{ display:none; }
+.ab-meta:has(#timer-others[hidden]){ display:none; }
+.actionbar .ab-for{ flex:none; max-width:76%; padding:0; margin:0; white-space:normal; overflow-wrap:anywhere; color:var(--muted); }
+.actionbar .ab-time{ font-size:21px; min-width:0; }
+.actionbar.is-idle .ab-for{ display:inline-flex; align-items:center; gap:5px; }
+.actionbar.is-idle :is(.ab-time,.ab-for){ color:var(--accent); font:inherit; font-weight:650; font-size:var(--fs-sm); }
 .actionbar.is-done.is-own #timer-label{ color:var(--success); }
-#rest-scope{ color:var(--muted); font-size:12px; font-weight:650; margin-right:auto; }
+button.ab-other{ min-height:40px; padding-inline:8px; background:var(--surface-2); }
 #side-times{ flex:1; }
 .side-times{ display:flex; width:100%; align-items:center; justify-content:space-between; gap:3px; font-size:12px; color:var(--muted); }
 .side-times > span{ white-space:nowrap; }
-.side-times .ab-slot-time,.side-times .ab-slot-now{ font-size:14px; }
+.ab-slot .side-times{ flex-wrap:wrap; }
+.side-times .ab-slot-time,.side-times .ab-slot-now{ font-size:17px; }
 #side-times .side-times{ justify-content:space-around; }
-#side-times .side-times b{ display:block; font-size:16px; }
+#side-times .side-times b{ margin-left:6px; font-size:20px; }
 .ab-slot .is-running .ab-slot-time,#side-times .is-running b{ color:var(--accent); }
 .ab-slot .is-soon .ab-slot-time,#side-times .is-soon b{ color:var(--warning); }
 .actionbar .ab-slots{ margin:5px 0 0; gap:6px; }
-.actionbar .ab-slot{ min-height:50px; padding:5px 7px; }
-.actionbar .ab-slot.is-current{ padding:4px 6px; background:var(--accent-soft); }
-.actionbar .ab-slot-name{ font-size:12px; }
+.actionbar .ab-slot{ min-height:60px; padding:0 7px; gap:0; justify-content:center; }
+.actionbar .ab-slot.is-current{ padding:0 6px; background:var(--accent-soft); }
+.actionbar .ab-slot-name,.slot-control{ display:block; width:100%; text-align:left; font-weight:650; font-size:13px; line-height:26px; }
+.slot-control{ min-height:32px; line-height:normal; }
+.actionbar .ab-slot > :is(.side-times,.ab-slot-next,.ab-slot-now){ min-height:32px; align-items:center; }
+.actionbar .ab-slot > .ab-slot-now{ display:flex; }
 .actionbar .ab-slot-next{ font-size:12px; }
 .actionbar .ab-slot-next b{ font-size:17px; }
+.ab-slot button:focus-visible{ outline-offset:-2px; }
+#rest-readout{ font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; color:var(--accent); }
+#rest-dialog .editor-pair{ display:flex; gap:8px; margin-top:10px; }
+#rest-dialog .editor-pair button{ flex:1; }
 .actionbar:has(.value-picker:not(.pinned)) .next-up{ display:none; }
 @media(max-width:359px){
-  .actionbar .ab-timer .btn{ padding-inline:7px; }
-  .actionbar .side-times,.actionbar .ab-slot .side-times b{ font-size:12px; }
+
+  .actionbar .side-times,.actionbar .ab-slot .side-times b{ font-size:14px; }
   .next-up{ padding:6px 12px; font-size:12px; }
   .next-up strong{ font-size:15px; }
-  .actionbar.is-resettable .ab-time{ min-width:52px; font-size:20px; }
+
 }
 @media(max-height:550px) and (min-width:560px){
   .actionbar:not(:has(.value-picker)):has(.next-up){ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:8px; align-items:center; }
@@ -1636,7 +1619,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   html.one-set-on .actionbar.has-slots:has(.next-up,.value-picker) .ab-rows{ flex-direction:column; gap:2px; }
   .actionbar .ab-rows :is(.ab-slots,.ab-timer){width:100%}
 }
-/* Short screens keep Undo beside Done and the preview beside the timer controls. */
+/* Short screens keep Undo beside Done and use a shorter exercise preview. */
 .fit-8 .one-set-done,.fit-8 .log-feedback{ grid-area:3 / 1; }
 .fit-8:has(.log-feedback) .one-set-done{ margin-right:62px; width:auto; }
 .fit-8 .log-feedback{ justify-self:end; padding:0; }
@@ -1648,16 +1631,15 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 .fit-8 .log-feedback span{ position:absolute; width:1px; height:1px; overflow:hidden; }
 @media(max-height:520px) and (max-width:559px){
   html.one-set-on .ex-panel.fit-7{ margin-bottom:2px; }
-  html.one-set-on .actionbar.has-slots:has(.next-up):not(:has(.value-picker)){
-    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px;
-  }
-  html.one-set-on .has-slots:has(.next-up):not(:has(.value-picker)) .ab-rows{ display:contents; }
-  html.one-set-on .has-slots .ab-slots{ grid-area:1 / 1 / 2 / -1; margin:0; }
+  /* Leave room for Done when the number picker and both clocks share the bar. */
+  .actionbar:has(.value-picker) .ab-slots{ margin:0; }
+  .actionbar:has(.value-picker) .ab-slot{ min-height:50px; }
+  .actionbar:has(.value-picker) .ab-slot-name{ line-height:24px; }
+  .actionbar:has(.value-picker) .ab-slot > :is(.slot-control,.side-times,.ab-slot-next,.ab-slot-now){ min-height:24px; }
   html.one-set-on .has-slots .next-up{ grid-area:2 / 1; width:100%; margin:0; padding:2px 6px; min-height:44px; }
   html.one-set-on .has-slots .next-up > span{ font-size:0; }
   html.one-set-on .has-slots .next-up strong{ font-size:13px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-  html.one-set-on .has-slots .ab-timer{ grid-area:2 / 2; }
-  html.one-set-on .has-slots #rest-scope,html.one-set-on .has-slots:has(.value-picker) .ab-slots{ display:none; }
+
 }
 </style>
 <style id="app-ui-styles">
@@ -2761,9 +2743,9 @@ function shownSide(ex, base){
     .sort((a, b) => timerLeft(a.t) - timerLeft(b.t))[0]?.side || next;
 }
 /* The other side's clock of the exercise in the bar, if it was started. */
-function siblingRest(){
-  const side = keySide(timer.key);
-  return side ? restTimers.get(sideKey(timer.key, otherSide(side))) || null : null;
+function siblingRest(clock = timer){
+  const side = keySide(clock.key);
+  return side ? clockFor(sideKey(clock.key, otherSide(side))) || null : null;
 }
 function dropSiblingRest(){
   const t = siblingRest();
@@ -2899,7 +2881,7 @@ function runClock(timer){
   timer.running = true;
   timer.beepScheduled = scheduleRestBeep(timer.remaining, timer.key);
 }
-function pauseTimer(){ activeRests().filter(t => t.running).forEach(pauseClock); persistTimer(); drawTimer(); }
+function pauseTimer(clock = timer){ activeRests(clock).filter(t => t.running).forEach(pauseClock); persistTimer(); drawTimer(); }
 function pauseClock(timer){
   if (timer.running){ timer.remaining = Math.max(0, (timer.endsAt - Date.now())/1000); }
   timer.running = false;
@@ -2909,18 +2891,18 @@ function pauseClock(timer){
    fraction of a whole; `seconds` is left alone so the next rest still starts
    from the configured length. */
 function slotClock(t){ return !!t && !t.done && !pristineTimer(t); }
-function activeRests(){
-  return [timer, siblingRest()].filter(t => slotClock(t) && timerLeft(t) > 0);
+function activeRests(clock = timer){
+  return [clock, siblingRest(clock)].filter(t => slotClock(t) && timerLeft(t) > 0);
 }
-function addThirty(){
+function addThirty(clock = timer){
   tickTimer();
-  const active = activeRests();
+  const active = activeRests(clock);
   if (active.length) active.forEach(extendClock);
-  else if (timer.done){
-    timer.remaining = timer.total = 30;
-    timer.done = false;
-    runClock(timer);
-  } else extendClock(timer);
+  else if (clock.done){
+    clock.remaining = clock.total = 30;
+    clock.done = false;
+    runClock(clock);
+  } else extendClock(clock);
   persistTimer(); drawTimer();
 }
 function extendClock(timer){
@@ -2934,36 +2916,38 @@ function extendClock(timer){
   }
   timer.done = false;
 }
-function toggleTimer(){
+function toggleTimer(clock = timer){
   if (!state.activeWorkout) return;
   tickTimer();
-  const active = activeRests(), running = active.filter(t => t.running);
-  if (running.length){ pauseTimer(); announce('Rest timer paused'); return; }
-  else if (active.length) active.forEach(runClock);
+  const active = activeRests(clock);
+  if (active.some(t => t.running)){ pauseTimer(clock); announce('Rest timer paused'); return; }
+  if (active.length) active.forEach(runClock);
   else {
-    if (timer.done) loadTimer(currentRestSeconds(), false, keySide(timer.key));
-    runClock(timer);
+    if (clock.done) resetClock(clock);
+    runClock(clock);
   }
   persistTimer(); drawTimer();
   announce('Rest timer started');
 }
-/* Back to a full, stopped rest — including whatever +0:30 added, which is the
-   point: the extension is a one-off, so undoing it should not mean waiting it
-   out. loadTimer() already cancels the scheduled beep, clears `done`, persists
-   and repaints, so there is nothing to repeat here. */
-function resetTimer(){
-  if (!state.activeWorkout) return;
-  const own = timer.key === currentRestKey();
-  dropSiblingRest();
-  loadTimer(own ? currentRestSeconds() : timer.seconds, !own);
-  announce('Rest timer reset');
+/* A partner can be adjusted without moving the workout cursor. Resolve
+   its prescription by clock owner, never by the exercise being logged. */
+function resetClock(clock){
+  const ex = state.activeWorkout.exercises.find(e => 'exercise:' + e.exerciseId === restBase(clock.key));
+  const seconds = ex ? currentRestSeconds(ex) : clock.seconds;
+  cancelRestBeep(clock.key);
+  Object.assign(clock, { seconds, remaining:seconds, total:seconds, running:false,
+    done:false, endsAt:0, beepScheduled:false, group:'' });
 }
-/* There is nothing to reset on a full, untouched timer, and nothing to reset
-   *to* while it is running — pause first. Everything else (paused part-way,
-   extended, or finished) has somewhere to go back to. */
-function canResetTimer(){
-  const active = activeRests();
-  return !active.some(t => t.running) && (timer.done || active.length > 0);
+function resetTimer(clock = timer){
+  if (!state.activeWorkout) return;
+  const sibling = siblingRest(clock);
+  if (sibling){
+    cancelRestBeep(sibling.key);
+    restTimers.delete(sibling.key);
+  }
+  resetClock(clock);
+  persistTimer(); drawTimer();
+  announce('Rest timer reset');
 }
 /* Settings holds the rest length; an exercise in the library may set its own.
    Rest used to be per routine item, seeded from this setting and then
@@ -3223,6 +3207,7 @@ const REST_SOON = 20;
 
 /* Cheap path, runs four times a second: only what actually moves. */
 function paintTimerTime(){
+  paintRestDialog();
   const timeEl = $('#timer-time');
   if (!timeEl) return;
   const rem = timerRemaining();
@@ -3231,7 +3216,7 @@ function paintTimerTime(){
   if (fill) fill.style.width = (timer.total > 0 ? clamp(rem/timer.total*100, 0, 100) : 0) + '%';
   const bar = $('#timer-panel');
   if (bar) bar.classList.toggle('is-soon', timer.running && rem <= REST_SOON);
-  $$('#timer-slots [data-key], #side-times [data-key]').forEach(el => {
+  $$('#timer-slots .ab-slot-next, .side-times [data-key]').forEach(el => {
     const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time');
     if (!t || !time) return;
     const left = timerLeft(t);
@@ -3243,19 +3228,6 @@ function paintTimerTime(){
     const t = restTimers.get(el.dataset.key), time = el.querySelector('.ab-other-time');
     if (t && time) time.textContent = fmtClock(timerLeft(t));
   });
-}
-/* The superset partner of the exercise on screen that a clock belongs to, as
-   its index in the session, else -1. The bar names that clock with a button
-   that switches to the partner, as the partner button under the sets does. */
-function restPartner(key){
-  const w = state.activeWorkout; if (!w || !key) return -1;
-  const cur = currentMemberIndex(w);
-  const i = supersetRun(w, w.currentExerciseIndex).find(j => j !== cur && restBase(restKey(w, j)) === restBase(key));
-  return i == null ? -1 : i;
-}
-function partnerLinkHTML(i, name){
-  return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
-    'aria-label="Switch to ' + esc(name) + '">' + esc(name) + '</button>';
 }
 /* What a clock counts down to: the next set of the exercise it belongs to,
    so a superset's two clocks never read as each other's. "Bench Press set 2
@@ -3272,8 +3244,7 @@ function nextSetLabel(t, opts = {}){
   const idx = named.find(i => w.exercises[i].sets.some(x => !x.completed)) ?? named[0];
   const block = idx != null ? w.exercises[idx] : null, name = block ? block.name : t.label;
   if (!name) return { html:'Rest', aria:'Rest time remaining' };
-  const to = opts.partner === false ? -1 : restPartner(t.key);
-  const nameHTML = to >= 0 ? partnerLinkHTML(to, name) : esc(name);
+  const nameHTML = esc(name);
   const { set:open, side } = block ? clockTarget(block, t) : { set:-1, side:'' };
   if (open < 0) return { html:'Rest after ' + nameHTML, aria:'Rest time remaining after ' + name };
   if (pristineTimer(t)) return { html:nameHTML + ' rest', aria:name + ' rest length' };
@@ -3305,42 +3276,95 @@ function restSlotHTML(i){
     (t.running ? '' : 'Paused ') + '<b class="ab-slot-time">' + fmtClock(timerLeft(t)) + '</b></span>';
   const cls = 'ab-slot' + (cur ? ' is-current' : '');
   const body = '<span class="ab-slot-name">' + esc(name) + '</span>' + status;
-  return cur ? '<div class="' + cls + '" aria-current="true">' + body + '</div>'
-    : '<button type="button" class="' + cls + '" data-action="superset-switch" data-idx="' + i + '">' +
-      '<span class="sr-only">Switch to </span>' + body + '</button>';
+  const controls = ' title="Rest controls" data-action="rest-controls" data-key="' + esc(key) + '" aria-haspopup="dialog"';
+  if (cur) return '<button type="button" class="' + cls + '" aria-current="true"' + controls + '>' + body + '</button>';
+  const change = ' data-action="superset-switch" data-idx="' + i + '" aria-label="Switch to ' + esc(name) + '"';
+  if (done || !t || pristineTimer(t)) return '<button type="button" class="' + cls + '" data-key="' + esc(key) + '"' + change + '>' + body + '</button>';
+  return '<div class="' + cls + '"><button type="button" class="ab-slot-name"' + change + '>' + esc(name) +
+    '</button><button type="button" class="slot-control"' + controls + '><span class="sr-only">Rest controls for ' +
+    esc(name) + '</span>' + status + '</button></div>';
+}
+/* The dialog stays bound to its clock while both the display and the
+   available actions follow the live countdown, including expiry. */
+function openRestControls(key){
+  const clock = clockFor(key);
+  if (!clock || $('#rest-dialog')) return;
+  const dlg = document.createElement('dialog');
+  dlg.id = 'rest-dialog'; dlg.className = 'numeric-editor';
+  dlg.dataset.key = key;
+  dlg.setAttribute('aria-labelledby', 'rest-title');
+  dlg.innerHTML = '<h2 id="rest-title">Rest · ' + esc(clock.label) + '</h2>' +
+    '<p id="rest-readout"></p><p class="hint" id="rest-description"></p>' +
+    '<div class="editor-actions"><div class="editor-pair">' +
+    '<button type="button" class="btn" id="timer-toggle"></button>' +
+    '<button type="button" class="btn" id="timer-add30" aria-label="Add 30 seconds to rest">+0:30</button></div>' +
+    '<button type="button" class="btn" id="timer-reset">Reset rest</button>' +
+    '<button type="button" class="btn btn-primary" id="rest-close">Close</button></div>';
+  for (const [id, fn] of [['timer-toggle', toggleTimer], ['timer-add30', addThirty], ['timer-reset', resetTimer]]){
+    dlg.querySelector('#' + id).onclick = () => {
+      const current = clockFor(key);
+      if (current && state.activeWorkout) fn(current);
+      else dlg.close();
+    };
+  }
+  dlg.querySelector('#rest-close').onclick = () => dlg.close();
+  dlg.onclose = () => {
+    dlg.remove();
+    const opener = $$('#timer-panel button[data-key]').find(b => b.dataset.key === key && b.offsetHeight);
+    if (opener) opener.focus({ preventScroll:true });
+  };
+  document.body.append(dlg);
+  paintRestDialog();
+  dlg.showModal();
+}
+function paintRestDialog(){
+  const dlg = $('#rest-dialog'); if (!dlg) return;
+  const clock = clockFor(dlg.dataset.key);
+  if (!clock || !state.activeWorkout){ dlg.close(); return; }
+  const active = activeRests(clock).sort((a,b) => a.key.localeCompare(b.key));
+  const running = active.some(t => t.running);
+  const duration = t => (keySide(t.key) ? SIDE_LETTER[keySide(t.key)] + ' ' : '') + fmtClock(timerLeft(t));
+  const text = active.length ? active.map(duration).join(' · ') : clock.done ? 'Ready' : duration(clock);
+  const readout = $('#rest-readout');
+  if (readout.textContent !== text) readout.textContent = text;
+  const description = active.length === 2 ? 'Controls apply to both sides.' : active.length && keySide(active[0].key) ?
+    'Controls apply to the ' + keySide(active[0].key) + ' side.' : '';
+  const hint = $('#rest-description');
+  if (hint.textContent !== description) hint.textContent = description;
+  hint.hidden = !description;
+  const toggle = $('#timer-toggle'), action = running ? 'Pause' : active.length ? 'Resume' : 'Start rest';
+  if (toggle.textContent !== action) toggle.textContent = action;
+  $('#timer-add30').hidden = !clock.done && !active.length;
+  $('#timer-reset').hidden = running || (!clock.done && !active.length);
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
   if (!state.activeWorkout) return;
   const timeEl = $('#timer-time');
   if (!timeEl) return;
-  const rem = timerRemaining();
   const bar = $('#timer-panel');
-  const toggle = $('#timer-toggle');
   /* the clock names the set it counts down to, so it never reads as the wrong exercise's */
   const label = $('#timer-label');
-  const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
+  const next = nextSetLabel(timer, { group:timer.group });
   const w = state.activeWorkout, idx = currentMemberIndex(w), ex = w.exercises[idx];
   const run = restSlots(), side = keySide(timer.key), own = restBase(timer.key) === restBase(currentRestKey());
   const active = activeRests(), running = active.some(t => t.running);
   const idle = own && !run && !side && !timer.done && !active.length && !otherRests().length;
   const showSides = side && !run && own && !timer.group;
-  if (label) label.innerHTML = !own || timer.group ? next.html : timer.done ? 'Ready' : 'Rest';
-  timeEl.setAttribute('aria-label', next.aria);
+  const button = $('#rest-button');
+  button.dataset.key = timer.key;
+  button.dataset.action = idle ? 'start-rest' : 'rest-controls';
+  if (idle) button.removeAttribute('aria-haspopup');
+  else button.setAttribute('aria-haspopup', 'dialog');
+  if (label) label.innerHTML = !own || timer.group ? next.html :
+    idle ? IC.play + ' Start rest ·' : timer.done ? 'Ready' : running ? 'Rest' : active.length ? 'Paused' : 'Rest';
+  button.title = idle ? 'Start rest' : 'Rest controls';
+  button.setAttribute('aria-description', idle ? 'Start rest timer' : next.aria + '. Tap for rest controls.');
   const slots = $('#timer-slots');
   if (slots){ slots.innerHTML = run ? run.map(restSlotHTML).join('') : ''; slots.hidden = !run; }
   const sides = $('#side-times');
   sides.hidden = !showSides;
   sides.innerHTML = showSides ? sideTimes(timer.key, ex) : '';
-  const scope = $('#rest-scope');
-  const scopeText = run ? pairLetter(idx) + ' · ' + (side ? 'Both sides' : 'Rest') : '';
-  scope.textContent = scopeText;
-  scope.hidden = !scopeText;
-  const target = run ? ex.name + (side ? ', both sides' : '') : showSides ? 'both sides' : '';
-  for (const control of $$('.ab-timer button')){
-    if (target) control.setAttribute('aria-description', target);
-    else control.removeAttribute('aria-description');
-  }
   bar.classList.toggle('has-slots', !!run);
   bar.classList.toggle('has-sides', !!showSides);
   bar.classList.toggle('is-idle', idle);
@@ -3349,35 +3373,16 @@ function drawTimer(){
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
-      '<span class="ab-other' + (t.running ? ' is-running' : '') + '" data-key="' + esc(t.key) + '">' +
+      '<button type="button" data-action="rest-controls" aria-haspopup="dialog" class="ab-other' + (t.running ? ' is-running' : '') + '" data-key="' + esc(t.key) + '">' +
         '<span class="ab-other-name">' + nextSetLabel(t).html.replace(/ (in|now)$/, '') + '</span> ' +
         '<span class="ab-other-time">' + fmtClock(timerLeft(t)) + '</span>' +
-        (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>').join('');
+        (t.running ? '' : '<span class="sr-only"> paused</span>') + '</button>').join('');
     others.hidden = !others.children.length;
   }
   if (bar){
     bar.classList.toggle('is-running', running);
     bar.classList.toggle('is-done', timer.done && !active.length);
   }
-  if (toggle){
-    const action = running ? 'Pause' : active.length ? 'Resume' : 'Start';
-    const untouched = !timer.done && !active.length;
-    const extend = bar.querySelector('[data-action="timer-add30"]');
-    extend.hidden = untouched;
-    const text = idle ? 'Start rest · ' + fmtClock(rem) : untouched ? fmtClock(rem) : action;
-    toggle.classList.toggle('show-duration', untouched);
-    toggle.innerHTML = (running ? IC.pause : IC.play) + '<span>' + text + '</span>';
-    toggle.setAttribute('aria-label', action + ' rest timer' + (untouched ? ', ' + fmtClock(rem) : ''));
-  }
-  /* Reset is shown and hidden from here rather than from the template because
-     pause and resume repaint through drawTimer() without a render() — a button
-     that only existed in htmlActionBar() would never appear on a pause. The
-     class goes on the bar as well so the stylesheet can make room for the
-     fourth control on a narrow phone without knowing when it appears. */
-  const canReset = canResetTimer();
-  const reset = $('#timer-reset');
-  if (reset) reset.hidden = !canReset;
-  if (bar) bar.classList.toggle('is-resettable', canReset);
 }
 /* One place the rest-finished transition happens, so the wall-clock tick and a
    late wake-up cannot both run it. */
@@ -6269,8 +6274,7 @@ function htmlCurrentExercise(w, ex){
     warmupButtonHTML(ex) +
     (currentIdx >= 0 ? tableTarget(ex, currentIdx) : '') +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
-    /* A superset partner has no button here: the rest bar's other clock is
-       one, and it switches to that member. */
+    /* The other exercise’s name in the rest bar switches to it. */
     '<div class="sets-foot">' +
       '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
       '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
@@ -6467,17 +6471,12 @@ function htmlActionBar(ex){
     '<div class="ab-rows">' +
       '<div id="timer-slots" class="ab-slots" hidden></div>' +
       '<div class="ab-row ab-meta">' +
-        '<span id="timer-label" class="ab-for">Rest</span>' +
         '<span id="timer-others" class="ab-others" aria-label="Other rests" hidden></span>' +
       '</div>' +
-      '<div class="ab-row ab-timer">' +
-        '<span id="rest-scope" hidden></span><span id="side-times" hidden></span>' +
-        '<output id="timer-time" class="ab-time" aria-label="Rest time remaining">' + fmtClock(timer.remaining) + '</output>' +
-        '<button type="button" class="btn" id="timer-toggle" data-action="timer-toggle">' + IC.play + '<span>Start</span></button>' +
-        '<button type="button" class="btn ab-icon" id="timer-reset" data-action="timer-reset" ' +
-          'aria-label="Reset rest timer" title="Reset rest timer"' + (canResetTimer() ? '' : ' hidden') + '>' + IC.reset + '</button>' +
-        '<button type="button" class="btn ab-icon" data-action="timer-add30" aria-label="Add 30 seconds to rest">+0:30</button>' +
-      '</div>' +
+      '<button type="button" class="ab-row ab-timer" id="rest-button" data-action="rest-controls">' +
+        '<span id="timer-label" class="ab-for">Rest</span><span id="side-times" hidden></span>' +
+        '<span id="timer-time" class="ab-time">' + fmtClock(timer.remaining) + '</span>' +
+      '</button>' +
     '</div>' +
   '</div>';
 }
@@ -8373,9 +8372,8 @@ const actions = {
   'jump-to'(d){ const w = state.activeWorkout, ex = w && w.exercises[Number(d.idx)]; reopenExercise(Number(d.idx)); if (ex) announce('Now: ' + ex.name + '.'); },
   'finish-workout'(){ confirmFinishWorkout(); },
 
-  'timer-toggle'(){ toggleTimer(); },
-  'timer-add30'(){ addThirty(); },
-  'timer-reset'(){ resetTimer(); },
+  'start-rest'(){ toggleTimer(); },
+  'rest-controls'(d){ openRestControls(d.key); },
 
   'routine-new'(){ ui.routineDraft = newRoutineDraft(null); ui.routineError = ''; render(); },
   'detail-open'(d){ openDetail(d.kind, d.id); },
@@ -9287,6 +9285,7 @@ document.addEventListener('keydown', e => {
       if (state.activeWorkout && ui.view === 'today') stepForward();
       break;
     case ' ':
+      if (t.closest?.('#timer-panel button')) return; // Space activates the focused clock or partner.
       if (state.activeWorkout){ e.preventDefault(); toggleTimer(); }
       break;
   }

@@ -52,16 +52,20 @@ const LIB = [
       await show(3);
       assert.equal(await page.locator('#last-line').count(), 0);
 
-      /* 3. The rest label sits beside the buttons, all of its text in view; paused part-way it has its own line. */
+      /* 3. The resting countdown opens the controls on demand. */
       const label = page.locator('#timer-label');
-      assert.equal(await page.locator('[data-action="timer-add30"]').isVisible(), false);
-      assert.match(await page.locator('#timer-toggle').textContent(), /Start/);
+      assert.equal(await page.locator('#timer-add30').isVisible(), false);
+      assert.match(await label.textContent(), /Start/);
       assert.equal(await label.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, 'a long name is not cut: ' + await label.textContent());
-      await page.locator('#timer-toggle').click(); await page.waitForTimeout(1100); await page.locator('#timer-toggle').click();
+      await page.locator('#rest-button').click(); await page.waitForTimeout(1100);
+      assert.equal(await page.locator('#timer-toggle').count(), 0);
+      await page.locator('#timer-time').click();
+      await page.locator('#timer-toggle').click();
       assert.equal(await page.locator('#timer-reset').isVisible(), true);
       assert.ok(await page.locator('#timer-toggle').isVisible());
       await fits('paused');
       await page.locator('#timer-reset').click();
+      await page.locator('#rest-close').click();
 
       /* 4. Overview: the set count is beside the name, and a long name wraps in full. */
       await page.evaluate(() => { const t = window.testAPI; t.ui.overviewOpen = true; t.render(); });

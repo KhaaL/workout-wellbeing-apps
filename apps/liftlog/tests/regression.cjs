@@ -939,8 +939,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     await ss.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.startRoutine('rt-ss'); t.render(); });
     assert.equal(await ss.locator('.sets-foot [data-action="superset-switch"]').count(), 0, 'no partner button on the Add set row');
-    assert.equal((await ss.locator('#timer-slots button.ab-slot .ab-slot-name').innerText()).trim(), 'B · Row', 'the rest bar names the superset partner');
-    await ss.locator('#timer-slots button.ab-slot').click();
+    assert.equal((await ss.locator('#timer-slots [data-action="superset-switch"] .ab-slot-name').innerText()).trim(), 'B · Row', 'the rest bar names the superset partner');
+    await ss.locator('#timer-slots [data-action="superset-switch"]').click();
     assert.equal(await ss.locator('#workout-title').innerText(), 'Row', 'its clock changes the member on screen');
     await ss.locator('#overview-toggle-btn').click();
     assert.equal(await ss.evaluate(() => {
