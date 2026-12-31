@@ -88,8 +88,9 @@ input.switch:checked::after{transform:translateX(19px)}
 .shared-dialog::backdrop{background:rgb(0 0 0 / .55)}
 .shared-actions{display:flex;justify-content:flex-end;gap:12px;margin-top:20px;flex-wrap:wrap}
 .shared-actions button{margin:0;min-height:48px}
-.shared-dialog .btn-primary{background:var(--accent);color:var(--on-accent)}
-.shared-dialog .btn-danger-solid{background:var(--danger);color:#fff}
+/* The -strong fills carry button text; plain --accent and --danger are text colors, too light for it in dark themes. */
+.shared-dialog .btn-primary{background:var(--accent-strong);color:var(--on-accent)}
+.shared-dialog .btn-danger-solid{background:var(--danger-strong);border-color:var(--danger-strong);color:var(--on-danger)}
 .recent-change{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding:10px 0}
 /* renderRecent's row opens with a full-height tap. */
 #recent-changes summary{min-height:48px;padding:12px 0;cursor:pointer}
