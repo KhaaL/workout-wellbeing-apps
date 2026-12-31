@@ -58,10 +58,11 @@ test('values out of range are brought to a known value',()=>{
 test('supersets: pairs of two stay in a template, and only a running workout keeps its own',()=>{
   const item=(id,exerciseId,supersetOf)=>({id,exerciseId,sets:3,repsMin:8,repsMax:8,supersetOf});
   const done=prepare(file(19,{routines:[{id:'r',name:'A',items:[item('1','bench','x'),item('2','other','alone'),item('3','row','x')]}],
-    workouts:[session('w',[{name:'A',supersetOf:'x',sets:[]},{name:'B',supersetOf:'x',sets:[]}])],
-    activeWorkout:session('a',[{name:'A',supersetOf:'x',sets:[]},{name:'B',supersetOf:'x',sets:[]}],{finishedAt:null,currentExerciseIndex:1,supersetSide:1})}));
+    workouts:[session('w',[{name:'A',supersetOf:'x',sets:[]},{name:'B',supersetOf:'x',sets:[]}],{skipRestWarning:true})],
+    activeWorkout:session('a',[{name:'A',supersetOf:'x',sets:[]},{name:'B',supersetOf:'x',sets:[]}],{finishedAt:null,currentExerciseIndex:1,supersetSide:1,skipRestWarning:true})}));
   assert.deepEqual(done.routines[0].items.map(it=>[it.id,it.supersetOf||null]),[['1','x'],['3','x'],['2',null]]);
   assert.ok(done.workouts[0].exercises.every(ex=>!('supersetOf' in ex)));
+  assert.deepEqual([done.activeWorkout.skipRestWarning,'skipRestWarning' in done.workouts[0]],[true,false],'the rest warning choice ends with the session');
   assert.deepEqual([done.activeWorkout.currentExerciseIndex,done.activeWorkout.supersetSide,done.activeWorkout.exercises[1].supersetOf],[0,1,'x']);
 });
 test('history links need a known exercise and the same way of measuring load',()=>{

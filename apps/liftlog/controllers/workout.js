@@ -925,7 +925,7 @@ function finishWorkout(){
     if (context.state.activeWorkout !== w) return;
     w.finishedAt = Date.now();
     /* how the plan was performed stays with the session in progress */
-    delete w.supersetSide;
+    delete w.supersetSide; delete w.skipRestWarning;
     w.exercises.forEach(ex => { delete ex.supersetOf; });
     /* drop rows never touched, then exercises left with nothing to show. A
        load alone does not mark a row as touched: buildWorkoutExercise seeds

@@ -562,6 +562,9 @@ Tap a field for the value picker. In All sets you can keep the picker open
 from Settings. On the card, plus and minus adjust the values directly.
 **Done** uses the bottom of the rep range and the planned RIR if left
 untouched. Warm-ups do not inherit RIR. **Undo** reopens the last entry.
+While that set is still resting, **Done** is gray and fills as the rest runs
+out. Tapping it then asks before logging. **Log, skip warnings this session**
+turns the question off until the workout ends.
 
 **Up next** appears when completing the set will change exercises. Tap for
 details, then **Back** to stay or **Start now** to switch without logging.

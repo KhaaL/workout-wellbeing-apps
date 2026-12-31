@@ -373,6 +373,7 @@ function validateBackup(s){
       fail(path + '.currentExerciseIndex', 'an exercise index from 0 to ' + w.exercises.length);
     if (w.supersetSide != null && (!Number.isInteger(w.supersetSide) || w.supersetSide < 0))
       fail(path + '.supersetSide', 'a nonnegative integer');
+    fields(w, path, ['skipRestWarning'], bool);
     const restTimer = (t, at) => {
       object(t, at);
       fields(t, at, ['key', 'label', 'group'], text);
@@ -680,8 +681,9 @@ function normalizeState(s){
       session.settleSupersets(w);
       w.supersetSide = Number.isInteger(w.supersetSide) && w.supersetSide > 0 ? w.supersetSide : 0;
       session.pointAt(w, session.currentMemberIndex(w));
+      if (!w.skipRestWarning) delete w.skipRestWarning;
     } else {
-      delete w.supersetSide;
+      delete w.supersetSide; delete w.skipRestWarning;
       w.exercises.forEach(ex => { delete ex.supersetOf; });
     }
   };

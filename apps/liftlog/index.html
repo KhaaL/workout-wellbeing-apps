@@ -501,8 +501,9 @@ button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; pa
 .one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .btn.one-set-step{ min-height:48px; padding:0; font-size:26px; }
 .btn.one-set-done{ min-height:60px; font-size:var(--fs-md); }
-/* Gray while the set it logs is still resting. It stays tappable: a set started early can end before the rest does. */
-.btn.one-set-done.is-resting{ background:var(--surface-2); border-color:var(--border-strong); color:var(--muted); }
+/* Gray while the set it logs is still resting, filling from the left as the rest runs out. A tap asks first (confirmRestTap). */
+.btn.one-set-done.is-resting{ border-color:var(--border-strong); color:var(--text);
+  background:linear-gradient(90deg, var(--accent-soft) var(--rested, 0%), var(--surface-2) var(--rested, 0%)); }
 html.one-set-on .ex-panel{ margin-bottom:var(--sp-2); }
 html.one-set-on .workout-title-row{ min-height:0; }
 @media(max-width:700px),(max-height:550px) and (pointer:coarse){
@@ -2825,14 +2826,30 @@ function syncRestTimer(own, side){
    the front. A choice made by hand stands while both are ready or both rest.
    Returns whether the member on screen changed. */
 function clockFor(key){ return key === timer.key ? timer : restTimers.get(key); }
-/* The clock of the set the next tap logs: a unilateral exercise's other side is ready while the first rests. */
-function nextSetResting(w, i){
-  const side = nextSide(w.exercises[i]), key = restKey(w, i);
+/* The running clock of the set the next tap logs, else null: a unilateral exercise's other side is ready while the first rests. */
+function nextSetRest(w, i){
+  const ex = w && w.exercises[i]; if (!ex) return null;
+  const side = nextSide(ex), key = restKey(w, i);
   const t = clockFor(side ? sideKey(key, side) : key);
-  return !!t && t.running && timerLeft(t) > 0;
+  return t && t.running && timerLeft(t) > 0 ? t : null;
 }
 function memberResting(w, i){
-  return nextSetResting(w, i) || groupGapSeconds(w.exercises[i]) != null;
+  return !!nextSetRest(w, i) || groupGapSeconds(w.exercises[i]) != null;
+}
+/* Runs `log` for a tap on the card's Done. While that set is still resting it
+   asks first; the answer can turn the question off until the session ends. */
+function confirmRestTap(log){
+  const w = state.activeWorkout;
+  if (!w || w.skipRestWarning || !nextSetRest(w, currentMemberIndex(w))){ log(); return; }
+  dialog({ title:'Still resting', body:'Log this set anyway?', buttons:[
+    { label:'Cancel', value:'cancel', cls:'', autofocus:true },
+    { label:'Log set', value:'log', cls:'btn-primary' },
+    { label:'Log, skip warnings this session', value:'skip', cls:'span-all' }
+  ]}).then(v => {
+    if ((v !== 'log' && v !== 'skip') || state.activeWorkout !== w) return;
+    if (v === 'skip'){ w.skipRestWarning = true; save({changed:['activeWorkout']}); }
+    log();
+  });
 }
 function focusReadyMember(){
   const w = state.activeWorkout;
@@ -3222,7 +3239,11 @@ function paintTimerTime(){
   const bar = $('#timer-panel');
   if (bar) bar.classList.toggle('is-soon', timer.running && rem <= REST_SOON);
   const w = state.activeWorkout, done = $('#main .one-set-done');
-  if (done) done.classList.toggle('is-resting', !!w && nextSetResting(w, currentMemberIndex(w)));
+  if (done){
+    const rest = w && nextSetRest(w, currentMemberIndex(w));
+    done.classList.toggle('is-resting', !!rest);
+    if (rest) done.style.setProperty('--rested', clamp(100 - timerLeft(rest) / rest.total * 100, 0, 100).toFixed(1) + '%');
+  }
   $$('#timer-slots .ab-slot-next, .side-times [data-key]').forEach(el => {
     const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time');
     if (!t || !time) return;
@@ -8284,7 +8305,7 @@ const actions = {
     if (el.getAttribute('aria-pressed') === 'true'){ ui.logged = null; toggleSet(d.id); }
     else logPickedSet(d.id, null);
   },
-  'one-set-done'(d, el, e){ if (!repeatedSetTap(e)) logPickedSet(d.id, null); },
+  'one-set-done'(d, el, e){ if (!repeatedSetTap(e)) confirmRestTap(() => logPickedSet(d.id, null)); },
   'one-set-step'(d, el){ stepSetValue(d.id, d.field, Number(d.dir), el.id); },
   'set-details'(){ ui.allSetsFor = allSetsKey(currentExercise()); ui.focus = 'sets-view'; render(); },
   'sets-view'(d){ setOneSetView(!d.all); ui.focus = 'sets-view'; render(); },

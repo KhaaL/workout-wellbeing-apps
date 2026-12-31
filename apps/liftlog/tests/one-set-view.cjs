@@ -18,7 +18,9 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     const begin = (items, effort = 'none') => page.evaluate(({ lib, items, effort }) => {
       const t = window.testAPI, s = t.state;
       s.exercises = structuredClone(lib); s.workouts = []; s.activeWorkout = null; s.settings.effortMetric = effort; s.settings.loadStep = 2.5;
-      s.routines = [{ id:'r', name:'Day', items }]; t.setTapGap = 0; t.startRoutine('r'); t.navigate('today');
+      s.routines = [{ id:'r', name:'Day', items }]; t.setTapGap = 0; t.startRoutine('r');
+      /* the question Done asks during a rest has its own checks in mobile-workout.cjs */
+      s.activeWorkout.skipRestWarning = true; t.navigate('today');
     }, { lib, items, effort });
     const sets = (i = 0) => page.evaluate(i => window.testAPI.state.activeWorkout.exercises[i].sets.map(s => [!!s.completed, s.weight ?? s.addedWeight ?? null, s.reps ?? s.durationSeconds ?? null]), i);
     const card = page.locator('#main .one-set'), done = page.locator('#main .one-set-done'), table = page.locator('#main .set-row');

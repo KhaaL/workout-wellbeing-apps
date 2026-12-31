@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:360, height:640 }, isMobile:true, hasTouch:true });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI('{ navigate, render, startRoutine, setWarmup, tickTimer, get state(){return state}, get timer(){return timer}, get restTimers(){return restTimers} }');
+    const html = appWithTestAPI('{ navigate, render, startRoutine, finishWorkout, setWarmup, tickTimer, get state(){return state}, get timer(){return timer}, get restTimers(){return restTimers} }');
     await page.route('https://liftlog.test/**', r => r.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const start = mode => page.evaluate(mode => {
@@ -23,9 +23,10 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       Object.assign(s.settings, { autoRest:true, effortMetric:'rir', unilateralStart:'right' });
       s.routines = [{ id:'r', name:'Day', items:s.exercises.map((e, i) => ({
         id:'i'+i, exerciseId:e.id, sets:i === 1 ? 1 : 3, repsMin:8, repsMax:12, weight:20, targetRir:2,
-        ...(mode !== 'plain' && i < 2 ? { supersetOf:'p' } : {})
+        ...(!['plain','warn'].includes(mode) && i < 2 ? { supersetOf:'p' } : {})
       })) }];
       t.startRoutine('r');
+      s.activeWorkout.skipRestWarning = mode !== 'warn';
       const [a,b] = s.activeWorkout.exercises;
       if (mode === 'sides') b.sets.push({ ...b.sets[0], id:'second' });
       if (mode === 'plain') b.skipped = true;
@@ -60,16 +61,19 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(heading[0], '17px');
     assert.ok(heading[1] >= 700 && heading[2] <= 79);
     assert.equal(await next.count(), 0);
-    /* Done is gray while the set it logs is resting, and can still be tapped. */
+    /* Done is gray while the set it logs is resting, fills as the rest runs, and can still be tapped. */
     const gray = () => page.locator('.one-set-done').evaluate(b => b.classList.contains('is-resting'));
     assert.equal(await gray(), false);
     await done();
     assert.equal(await gray(), true);
-    assert.equal(await page.locator('.one-set-done').isEnabled(), true);
+    const filled = () => page.locator('.one-set-done').evaluate(b => parseFloat(b.style.getPropertyValue('--rested')));
+    assert.ok(await filled() < 10);
+    await advance(37);
+    assert.ok(await filled() > 45 && await filled() < 60, 'about half of 75 s');
     const control = id => page.locator('#' + id).tap();
     assert.equal(await page.locator('#timer-panel #timer-toggle').count(), 0);
     await control('timer-time');
-    await advance(80);
+    await advance(43);
     assert.equal(await gray(), false, 'filled again when the rest ends');
     assert.equal(await page.locator('#rest-readout').textContent(), 'Ready');
     await page.keyboard.press('Escape');
@@ -88,6 +92,37 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.locator('#workout-title').textContent(), 'Curl');
     await tap('undo-log');
     assert.match(await next.textContent(), /Curl/);
+
+    /* A tap during the rest asks first; the question can be turned off for this session only. */
+    await start('warn');
+    const ask = page.getByRole('dialog', { name:'Still resting' });
+    const logged = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets.filter(s => s.completed).length);
+    const answer = name => ask.getByRole('button', { name, exact:true }).tap();
+    await done();
+    assert.equal(await ask.isVisible(), false, 'nothing to ask before the first set');
+    await done();
+    assert.equal(await ask.locator('p').textContent(), 'Log this set anyway?');
+    assert.ok(await ask.getByRole('button', { name:'Log, skip warnings this session' }).evaluate(b => b.offsetWidth > 200 && b.offsetHeight <= 48), 'one line across the dialog at 360 px');
+    await answer('Cancel');
+    assert.equal(await logged(), 1);
+    await done(); await page.keyboard.press('Escape');
+    assert.equal(await logged(), 1);
+    await done(); await answer('Log set');
+    assert.equal(await logged(), 2);
+    await tap('undo-log');
+    await advance(80);
+    await done();
+    assert.equal(await logged(), 2, 'no question once the rest is over');
+    await tap('undo-log');
+    await start('warn');
+    await done(); await done(); await answer('Log, skip warnings this session');
+    assert.equal(await logged(), 2);
+    await done();
+    assert.equal(await ask.isVisible(), false);
+    assert.equal(await logged(), 3, 'later taps log at once');
+    assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.skipRestWarning), true);
+    await page.evaluate(() => { const t = window.testAPI; t.finishWorkout(); });
+    assert.equal(await page.evaluate(() => 'skipRestWarning' in window.testAPI.state.workouts[0]), false, 'the choice ends with the session');
 
     await start('warm');
     assert.equal(await next.count(), 0);
