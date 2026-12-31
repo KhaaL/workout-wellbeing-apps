@@ -501,6 +501,8 @@ button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; pa
 .one-set-field .is-picking input{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent); }
 .btn.one-set-step{ min-height:48px; padding:0; font-size:26px; }
 .btn.one-set-done{ min-height:60px; font-size:var(--fs-md); }
+/* Gray while the set it logs is still resting. It stays tappable: a set started early can end before the rest does. */
+.btn.one-set-done.is-resting{ background:var(--surface-2); border-color:var(--border-strong); color:var(--muted); }
 html.one-set-on .ex-panel{ margin-bottom:var(--sp-2); }
 html.one-set-on .workout-title-row{ min-height:0; }
 @media(max-width:700px),(max-height:550px) and (pointer:coarse){
@@ -2823,11 +2825,14 @@ function syncRestTimer(own, side){
    the front. A choice made by hand stands while both are ready or both rest.
    Returns whether the member on screen changed. */
 function clockFor(key){ return key === timer.key ? timer : restTimers.get(key); }
-function memberResting(w, i){
-  const ex = w.exercises[i], side = nextSide(ex), key = restKey(w, i);
+/* The clock of the set the next tap logs: a unilateral exercise's other side is ready while the first rests. */
+function nextSetResting(w, i){
+  const side = nextSide(w.exercises[i]), key = restKey(w, i);
   const t = clockFor(side ? sideKey(key, side) : key);
-  if (t && t.running && timerLeft(t) > 0) return true;
-  return groupGapSeconds(ex) != null;
+  return !!t && t.running && timerLeft(t) > 0;
+}
+function memberResting(w, i){
+  return nextSetResting(w, i) || groupGapSeconds(w.exercises[i]) != null;
 }
 function focusReadyMember(){
   const w = state.activeWorkout;
@@ -3216,6 +3221,8 @@ function paintTimerTime(){
   if (fill) fill.style.width = (timer.total > 0 ? clamp(rem/timer.total*100, 0, 100) : 0) + '%';
   const bar = $('#timer-panel');
   if (bar) bar.classList.toggle('is-soon', timer.running && rem <= REST_SOON);
+  const w = state.activeWorkout, done = $('#main .one-set-done');
+  if (done) done.classList.toggle('is-resting', !!w && nextSetResting(w, currentMemberIndex(w)));
   $$('#timer-slots .ab-slot-next, .side-times [data-key]').forEach(el => {
     const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time');
     if (!t || !time) return;
