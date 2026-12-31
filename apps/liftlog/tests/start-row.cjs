@@ -22,7 +22,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const where = width + 'px ' + (withRoutines ? 'with' : 'without') + ' templates';
 
       /* One row: the three controls overlap vertically, share a height and stay inside the screen. */
-      const scope = withRoutines ? '.view-head' : '.empty';
+      const scope = withRoutines ? '.routine-actions' : '.empty';
       const boxes = await page.evaluate(scope => {
         const root = document.querySelector('#main ' + scope);
         const find = sel => root.querySelector(sel);
@@ -43,6 +43,13 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       /* It still starts an empty session. */
       await page.locator('#main [data-action="start-empty"]').click();
       await page.waitForFunction(() => !!window.testAPI.state.activeWorkout);
+      assert.equal(await page.locator('#overview-finish').isVisible(), false);
+      assert.equal(await page.locator('#session-add-open.btn-primary').isVisible(), true);
+      if (width === 390 && !withRoutines){
+        await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.navigate('today'); });
+        await page.locator('[data-action="session-new-exercise"]').click();
+        assert.equal(await page.locator('[data-form="ex-new"]').isVisible(), true);
+      }
       assert.deepEqual(errors, [], where);
       await page.close();
     }

@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, schema:LiftlogSchema.create({ routines:routinesController, workout:workoutController }), normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
+    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, schema:LiftlogSchema.create({ routines:routinesController, workout:workoutController }), normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, confirmDiscardWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const result = await page.evaluate(async () => {
@@ -256,9 +256,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await page.getByLabel('Target RIR').count(), 3, 'routine editor exposes optional target RIR');
     assert.equal(await page.locator('.item-name select').count(), 0, 'editor has no per-row partner selectors');
     const pairEither = async () => { await page.getByRole('button', {name:'Pair exercises…'}).click();
-      await page.getByRole('dialog', {name:'Pair exercises'}).getByRole('button', {name:'Either of…'}).click(); };
+      await page.getByRole('dialog', {name:'Pair exercises'}).getByRole('button', {name:'Exercise alternatives…'}).click(); };
     await pairEither();
-    const pairDialog = page.getByRole('dialog', {name:'Either of'});
+    const pairDialog = page.getByRole('dialog', {name:'Exercise alternatives'});
     await pairDialog.getByRole('button', {name:'Close'}).click();
     assert.equal(await page.locator('#routine-form .either-pair').count(), 2, 'closing picker keeps existing pair');
     await pairEither();
@@ -304,7 +304,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     let workout = await page.evaluate(() => window.testAPI.state.activeWorkout);
     assert.deepEqual(workout.exercises.map(e => e.name), ['Back Squat', 'Leg Press', 'Plank'], 'both alternatives start in session');
     assert.deepEqual(await page.evaluate(() => { const row = document.querySelector('#main .set-row'), inputs = row.querySelectorAll('input');
-      return [inputs[0].value, inputs[1].placeholder, inputs[2].placeholder]; }), ['100', '5–8', '2'],
+      return [inputs[0].value, inputs[1].placeholder, inputs[2].placeholder]; }), ['100', '5', '2'],
       'active workout shows the full double-progression prescription in its rows');
     assert.equal(await page.getByLabel('Set 1 RIR').count(), 1,
       'a target RIR exposes the logging field even when global effort tracking is off');
@@ -692,8 +692,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('[data-settings-section="danger"] summary').click();
     await page.getByRole('button', {name:'Clear workout data…'}).click();
     assert.equal(await page.getByRole('dialog',{name:'Clear workout data?'}).count(),0,'active workout blocks bulk clear');
-    await page.evaluate(()=>window.testAPI.finishWorkout());
-    await page.getByRole('dialog',{name:'No sets completed'}).getByRole('button',{name:'Discard workout',exact:true}).click();
+    await page.evaluate(()=>{window.testAPI.confirmDiscardWorkout();});
+    await page.getByRole('dialog',{name:'Discard workout?'}).getByRole('button',{name:'Discard workout',exact:true}).click();
     await page.waitForFunction(()=>!window.testAPI.state.activeWorkout);
     await navigateUI(page,'settings');
     const danger=page.locator('[data-settings-section="danger"]');if(!await danger.evaluate(node=>node.open))await danger.locator('summary').click();
@@ -815,9 +815,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const barLabel = () => document.getElementById('timer-label').textContent;
       const others = () => document.getElementById('timer-others').textContent;
       /* a superset's member clocks: what the named member's place in the bar reads */
-      const slot = name => { const el = [...document.querySelectorAll('#timer-slots .ab-slot')].find(e => e.querySelector('.ab-slot-name').textContent === name);
-        return el ? el.querySelector('.ab-slot-next').textContent.replace(/\s+/g, ' ').trim() : ''; };
-      const counting = name => /^set \d+ in \d+:\d\d$/.test(slot(name));
+      const slot = name => { const el = [...document.querySelectorAll('#timer-slots .ab-slot')].find(e => e.querySelector('.ab-slot-name').textContent.endsWith(' · ' + name));
+        return el ? el.querySelector('.ab-slot-next, .ab-slot-now').textContent.replace(/\s+/g, ' ').trim() : ''; };
+      const counting = name => /^\d+:\d\d$/.test(slot(name));
       t.startRoutine('rt-ss');
       const w = t.state.activeWorkout;
       check(w.exercises[0].supersetOf === w.exercises[1].supersetOf && w.currentExerciseIndex === 0 && w.supersetSide === 0,
@@ -826,7 +826,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const log = () => t.toggleSet(t.currentExercise().sets.find(s => !s.completed).id);
       log();
       check(t.currentExercise().name === 'Row' && w.currentExerciseIndex === 0 && w.supersetSide === 1 &&
-        resting('Bench') && !resting('Row') && counting('Bench') && slot('Row') === 'set 1 now',
+        resting('Bench') && !resting('Row') && counting('Bench') && slot('Row') === 'Ready',
         'a set on the first member starts its own rest and hands over to the partner');
       check(t.isSettledRow(w, w.exercises[0], 0) === false, 'the waiting member is not treated as settled');
       log();
@@ -911,7 +911,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       check(fresh.sets.at(-1).reps == null && fresh.sets.at(-1).rir == null && fresh.sets.at(-1).weight === 40,
         'an added set copies the load but leaves count and RIR blank');
       fresh.sets.pop();
-      check(document.getElementById('sr-' + fresh.sets[2].id).placeholder === t.targetRangeLabel(fresh),
+      check(document.getElementById('sr-' + fresh.sets[2].id).placeholder === String(fresh.targetRepsMin),
         'a blank count shows the target range as its placeholder');
       fresh.sets[2].reps = null;
       t.toggleSet(fresh.sets[2].id);
@@ -939,7 +939,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     await ss.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.startRoutine('rt-ss'); t.render(); });
     assert.equal(await ss.locator('.sets-foot [data-action="superset-switch"]').count(), 0, 'no partner button on the Add set row');
-    assert.equal((await ss.locator('#timer-slots button.ab-slot .ab-slot-name').innerText()).trim(), 'Row', 'the rest bar names the superset partner');
+    assert.equal((await ss.locator('#timer-slots button.ab-slot .ab-slot-name').innerText()).trim(), 'B · Row', 'the rest bar names the superset partner');
     await ss.locator('#timer-slots button.ab-slot').click();
     assert.equal(await ss.locator('#workout-title').innerText(), 'Row', 'its clock changes the member on screen');
     await ss.locator('#overview-toggle-btn').click();
@@ -960,16 +960,16 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     assert.equal(await ss.locator('#routine-form .superset-pair').count(), 2, 'routine editor draws the superset bracket');
     const pairSuperset = async () => { await ss.getByRole('button', {name:'Pair exercises…'}).click();
-      await ss.getByRole('dialog', {name:'Pair exercises'}).getByRole('button', {name:'Superset…'}).click(); };
+      await ss.getByRole('dialog', {name:'Pair exercises'}).getByRole('button', {name:'Pair exercises…'}).click(); };
     await pairSuperset();
-    const ssDialog = ss.getByRole('dialog', {name:'Superset'});
+    const ssDialog = ss.getByRole('dialog', {name:'Paired exercises'});
     await ssDialog.getByRole('button', {name:'Split'}).click();
     assert.equal(await ss.locator('#routine-form .superset-pair').count(), 0, 'split removes both superset markers');
     await pairSuperset();
     await ssDialog.getByLabel('First exercise').selectOption({label:'Bench · #1'});
     await ssDialog.getByLabel('Alternate with').selectOption({label:'Plank · #3'});
-    await ssDialog.getByRole('button', {name:'Create superset'}).click();
-    assert.deepEqual(await ss.locator('#routine-form .item-name').allTextContents().then(n => n.map(x => x.replace(/ in a superset with .*/, ''))),
+    await ssDialog.getByRole('button', {name:'Create pair'}).click();
+    assert.deepEqual(await ss.locator('#routine-form .item-name').allTextContents().then(n => n.map(x => x.replace(/ paired with .*/, ''))),
       ['Bench', 'Plank', 'Row'], 'creating a superset from the dialog places the members together');
     assert.equal(await ss.evaluate(() => document.activeElement && document.activeElement.id), 'routine-pair-open',
       'focus returns to the pair button');
@@ -1054,11 +1054,11 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.equal(await so.evaluate(() => document.activeElement && document.activeElement.id), 'ov-grip-1', 'focus stays on the grip');
     assert.equal(await so.locator('#overview-dlg-body [data-action="overview-up"], #overview-dlg-body [data-action="overview-down"]').count(), 0, 'no arrow buttons');
     await so.locator('#overview-more').click();
-    await so.getByRole('button', {name:'Superset…'}).click();
-    const soDialog = so.getByRole('dialog', {name:'Superset'});
+    await so.getByRole('button', {name:'Pair exercises…'}).click();
+    const soDialog = so.getByRole('dialog', {name:'Paired exercises'});
     await soDialog.getByLabel('First exercise').selectOption({label:'B · #1'});
     await soDialog.getByLabel('Alternate with').selectOption({label:'D · #4'});
-    await soDialog.getByRole('button', {name:'Create superset'}).click();
+    await soDialog.getByRole('button', {name:'Create pair'}).click();
     assert.equal(await so.locator('#overview-dlg-body .superset-pair').count(), 2, 'a superset made in the sheet is bracketed');
     assert.equal(await so.evaluate(() => document.getElementById('overview-dlg').open &&
       document.activeElement && document.activeElement.id), 'overview-more', 'the sheet stays open, focus back on More…');
@@ -1342,8 +1342,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.startRoutine('pl-today'); complete(); t.finishWorkout();
       check(!t.state.routines.some(r => r.id === 'pl-today') && t.state.workouts.some(w => w.routineName === 'Push today' && w.routineId === 'pl-today') &&
         t.state.workouts[0].exercises[0].targetRepsMin === 5, 'saving a plan’s session removes the plan and History keeps what it prescribed');
-      t.startRoutine('pl-any'); let pending = t.finishWorkout(); await wait();
-      press('Discard workout'); await wait();
+      t.startRoutine('pl-any'); const discard = t.confirmDiscardWorkout(); await wait();
+      press('Discard workout'); await discard;
       check(t.state.routines.some(r => r.id === 'pl-any') && !t.state.activeWorkout, 'discarding a plan’s session keeps the plan');
       t.startRoutine('rt-b'); complete(); t.finishWorkout();
       check(t.state.routines.some(r => r.id === 'rt-b'), 'a stable template is never used up');
@@ -1400,6 +1400,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const ds = await browser.newPage({ viewport:{width:390,height:844}, isMobile:true, hasTouch:true });
     ds.on('pageerror', e => errors.push(e.message));
     await ds.route('https://liftlog.test/**', route => route.fulfill({contentType:'text/html',body:html}));
+    await ds.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); });
     await ds.goto('https://liftlog.test/');
     const sheetChecks = [];
     const sheetCheck = (ok, label) => { assert.equal(ok, true, label); sheetChecks.push(label); };
@@ -1549,6 +1550,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const touch = await browser.newPage({ viewport:{width:320,height:568}, isMobile:true, hasTouch:true });
     touch.on('pageerror', e => errors.push(e.message));
     await touch.route('http://liftlog.test/**', route => route.fulfill({contentType:'text/html',body:html}));
+    await touch.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); });
     await touch.goto('http://liftlog.test/');
     assert.equal(await touch.evaluate(() => {
       const nav = document.querySelector('#nav-list');

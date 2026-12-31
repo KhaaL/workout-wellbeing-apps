@@ -85,15 +85,15 @@ const lib = Object.entries(names).map(([id, name]) => ({ id, name, category:'Oth
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'a long line is cut to fit');
     /* The row is there once every exercise is done, too. */
     const at = await page.evaluate(() => { const t = window.testAPI, w = t.state.activeWorkout, i = w.currentExerciseIndex; w.currentExerciseIndex = w.exercises.length; t.render(); return i; });
-    assert.equal(await page.getByText('All exercises done').count(), 1);
+    assert.equal(await page.getByText(/planned sets? left/).count(), 1);
     assert.equal(await noteRow.count(), 1, 'the note is still one tap away');
     await page.evaluate(i => { const t = window.testAPI; t.state.activeWorkout.currentExerciseIndex = i; t.render(); }, at);
 
     /* 5. The Add set row holds Set and More…; a superset partner is switched from the rest bar. */
     const foot = await page.evaluate(() => { const f = document.querySelector('.sets-foot'), btns = [...f.querySelectorAll(':scope > button')].map(b => ({ action:b.dataset.action, name:b.textContent.trim() }));
       return { order:btns.map(b => b.action), names:btns.map(b => b.name), noteRow:!!document.querySelector('.superset-note') }; });
-    assert.deepEqual(foot.order, ['add-set', 'exercise-menu'], 'Set, then More…');
-    assert.deepEqual(foot.names, ['Set', 'More…']);
+    assert.deepEqual(foot.order, ['add-set', 'exercise-menu', 'sets-view'], 'Set, then More…');
+    assert.deepEqual(foot.names, ['Set', 'More…', 'Show one set']);
     assert.equal(await page.locator('.sets-foot [data-action="add-set"]').getAttribute('aria-label'), 'Add set to ' + names.row, 'and is spoken in full');
     assert.equal(foot.noteRow, false, 'no separate superset row');
     await page.locator('#timer-slots button.ab-slot').click();

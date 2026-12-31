@@ -1,4 +1,4 @@
-// A superset with a unilateral member: the rest bar holds one clock per member in the routine's order, whichever member is on screen. Each names the set and side it counts down to, or "now" when that member can start; the member on screen is outlined and the bar's buttons act on its clock. node apps/liftlog/tests/superset-unilateral-rest.cjs after npm run build.
+// A pair with one unilateral exercise shows three clocks. Both sides finish before handover.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -9,20 +9,20 @@ const item = (id, exerciseId) => ({ id, exerciseId, sets:2, repsMin:8, repsMax:1
 /* Each step, after one tap on Done (40 s apart): the exercise on screen, then the bar's clocks in order.
    * marks the outlined clock (the member on screen); m:ss stands for a running time. The rests are 75 s and 90 s. */
 const unilateralFirst = [
-  ['SL RDL', '*SL RDL: set 1 (L) now', 'Seated Row: set 1 now'],
-  ['SL RDL', '*SL RDL: set 2 (L) in m:ss', 'Seated Row: set 1 now'],
-  ['Seated Row', 'SL RDL: set 2 (L) in m:ss', '*Seated Row: set 1 now'],
-  ['SL RDL', '*SL RDL: set 2 (L) now', 'Seated Row: set 2 in m:ss'],
-  ['SL RDL', '*SL RDL: set 2 (R) now', 'Seated Row: set 2 in m:ss'],
-  ['Seated Row', 'SL RDL: done', '*Seated Row: set 2 in m:ss'],
+  ['SL RDL', '*SL RDL: L Ready R Ready', 'Seated Row: Ready'],
+  ['SL RDL', '*SL RDL: L m:ss R Ready', 'Seated Row: Ready'],
+  ['Seated Row', 'SL RDL: L m:ss R m:ss', '*Seated Row: Ready'],
+  ['SL RDL', '*SL RDL: L Ready R m:ss', 'Seated Row: m:ss'],
+  ['SL RDL', '*SL RDL: L Done R Ready', 'Seated Row: m:ss'],
+  ['Seated Row', 'SL RDL: Done', '*Seated Row: m:ss'],
 ];
 const unilateralSecond = [
-  ['Seated Row', '*Seated Row: set 1 now', 'SL RDL: set 1 (L) now'],
-  ['SL RDL', 'Seated Row: set 2 in m:ss', '*SL RDL: set 1 (L) now'],
-  ['SL RDL', 'Seated Row: set 2 in m:ss', '*SL RDL: set 2 (L) in m:ss'],
-  ['Seated Row', '*Seated Row: set 2 in m:ss', 'SL RDL: set 2 (L) in m:ss'],
-  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (L) now'],
-  ['SL RDL', 'Seated Row: done', '*SL RDL: set 2 (R) now'],
+  ['Seated Row', '*Seated Row: Ready', 'SL RDL: L Ready R Ready'],
+  ['SL RDL', 'Seated Row: m:ss', '*SL RDL: L Ready R Ready'],
+  ['SL RDL', 'Seated Row: m:ss', '*SL RDL: L m:ss R Ready'],
+  ['Seated Row', '*Seated Row: m:ss', 'SL RDL: L m:ss R m:ss'],
+  ['SL RDL', 'Seated Row: Done', '*SL RDL: L Ready R m:ss'],
+  ['SL RDL', 'Seated Row: Done', '*SL RDL: L Done R Ready'],
 ];
 
 (async () => {
@@ -44,10 +44,10 @@ const unilateralSecond = [
         const t = window.testAPI, w = t.state.activeWorkout, cur = t.currentMemberIndex(w);
         const shown = el => { const c = el.cloneNode(true); c.querySelectorAll('.sr-only').forEach(n => n.remove()); return c.textContent.replace(/\s+/g, ' ').trim(); };
         const slots = [...document.querySelectorAll('#timer-slots .ab-slot')].map(el => (el.classList.contains('is-current') ? '*' : '') +
-          shown(el.querySelector('.ab-slot-name')) + ': ' + shown(el.querySelector('.ab-slot-next')).replace(/\d+:\d\d$/, 'm:ss'));
+          shown(el.querySelector('.ab-slot-name')).slice(4) + ': ' + [...el.querySelectorAll('.side-times > span, :scope > .ab-slot-next, :scope > .ab-slot-now')].map(shown).join(' ').replace(/\d+:\d\d/g, 'm:ss'));
         return { row:[w.exercises[cur].name, ...slots], buttonsActOnScreen:t.timer.key === t.restKey(w, cur),
           bigClockHidden:getComputedStyle(document.querySelector('#timer-time')).display === 'none',
-          spoken:[...document.querySelectorAll('#timer-slots .ab-slot')].every(el => !/\((L|R)\)/.test(el.querySelector('.ab-slot-next').textContent) || /(left|right) side/.test(el.textContent)) };
+          spoken:[...document.querySelectorAll('#timer-slots .ab-slot')].every(el => !el.querySelector('.side-times') || /(left|right) side/.test(el.textContent)) };
       });
       for (let step = 0; step < want.length; step++) {
         if (step){

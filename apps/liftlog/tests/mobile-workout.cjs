@@ -1,0 +1,125 @@
+// Mobile workout transitions, including four independent clocks.
+const assert = require('node:assert/strict');
+const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
+
+(async () => {
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport:{ width:360, height:640 }, isMobile:true, hasTouch:true });
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    const html = appWithTestAPI('{ navigate, render, startRoutine, setWarmup, tickTimer, get state(){return state}, get timer(){return timer}, get restTimers(){return restTimers} }');
+    await page.route('https://liftlog.test/**', r => r.fulfill({ contentType:'text/html', body:html }));
+    await page.goto('https://liftlog.test/');
+    const start = mode => page.evaluate(mode => {
+      const t = window.testAPI, s = t.state;
+      s.activeWorkout = null;
+      s.workouts = [];
+      s.exercises = ['Leg Press', 'Row', 'Curl'].map((name, i) => ({
+        name, id:'ex' + i, category:'Other', movementFamily:['squat','horizontal_pull','curl'][i],
+        unit:'kg', loadMode:'total', restSeconds:i ? 120 : 75, unilateral:mode === 'sides' && i < 2,
+        archived:false, notes:'', url:'', equipmentKey:''
+      }));
+      Object.assign(s.settings, { autoRest:true, effortMetric:'rir', unilateralStart:'right' });
+      s.routines = [{ id:'r', name:'Day', items:s.exercises.map((e, i) => ({
+        id:'i'+i, exerciseId:e.id, sets:i === 1 ? 1 : 3, repsMin:8, repsMax:12, weight:20, targetRir:2,
+        ...(mode !== 'plain' && i < 2 ? { supersetOf:'p' } : {})
+      })) }];
+      t.startRoutine('r');
+      const [a,b] = s.activeWorkout.exercises;
+      if (mode === 'sides') b.sets.push({ ...b.sets[0], id:'second' });
+      if (mode === 'plain') b.skipped = true;
+      if (mode === 'warm'){
+        a.implementCount = 2;
+        t.setWarmup(a.sets[0], true);
+        a.sets[0].weight = 10;
+      }
+      t.navigate('today');
+    }, mode);
+    const tap = action => page.locator('#main [data-action="' + action + '"]').first().tap();
+    const done = () => tap('one-set-done');
+    const next = page.locator('.next-up');
+    const advance = n => page.evaluate(n => {
+      const t = window.testAPI;
+      for (const c of [t.timer,...t.restTimers.values()]) if (c.running) c.endsAt -= n*1000;
+      t.tickTimer();
+    }, n);
+    const clocks = () => page.evaluate(() => {
+      const t = window.testAPI;
+      return Object.fromEntries([t.timer,...t.restTimers.values()].map(c =>
+        [c.key.slice(9), c.running ? c.endsAt : c.done ? 0 : -c.remaining]));
+    });
+
+    await start('plain');
+    assert.equal(await page.locator('.one-set').count(), 1);
+    assert.equal(await page.locator('.value-picker').count(), 0);
+    assert.equal(await next.count(), 0);
+    await done();
+    await advance(80);
+    await tap('timer-add30');
+    assert.match(await page.locator('#timer-time').textContent(), /^0:(29|30)$/);
+    await done();
+    assert.match(await next.textContent(), /Curl/);
+    await next.tap();
+    await page.getByRole('button', { name:'Back', exact:true }).last().tap();
+    assert.equal(await page.locator('#workout-title').textContent(), 'Leg Press');
+    await done();
+    assert.equal(await page.locator('#workout-title').textContent(), 'Curl');
+    await tap('undo-log');
+    assert.match(await next.textContent(), /Curl/);
+
+    await start('warm');
+    assert.equal(await next.count(), 0);
+    assert.match(await page.locator('.load-change').textContent(), /Working set · 10 kg\/hand \(\+5 kg\)/);
+    await done();
+    assert.match(await next.textContent(), /B · Row/);
+    await done();
+    assert.match(await next.textContent(), /A · Leg Press/);
+    await done();
+    assert.match(await next.textContent(), /Curl/, 'the completed partner is skipped');
+
+    await start('sides');
+    assert.match(await next.textContent(), /After both sides/);
+    await done();
+    assert.match(await next.textContent(), /After this side/);
+    await advance(30);
+    await done();
+    const first = await clocks();
+    await tap('undo-log');
+    assert.equal((await clocks())['ex0|right'], first['ex0|right']);
+    assert.equal(await page.locator('#timer-slots .ab-slot-time').count(), 1);
+    await done();
+    await done();
+    await done();
+    assert.equal(await page.locator('#timer-slots .ab-slot-time').count(), 4);
+    const all = await clocks();
+    await tap('timer-toggle');
+    const paused = await clocks();
+    await tap('timer-add30');
+    const longer = await clocks();
+    for (const side of ['left','right']){
+      const a = 'ex0|' + side, b = 'ex1|' + side;
+      assert.ok(paused[a] < 0);
+      assert.ok(Math.abs(longer[a] - paused[a] + 30) < 0.01);
+      assert.equal(longer[b], all[b]);
+    }
+    await tap('timer-toggle');
+    await advance(83);
+    const partial = await clocks();
+    assert.equal(partial['ex0|right'], 0);
+    await tap('timer-add30');
+    const extended = await clocks();
+    assert.equal(extended['ex0|right'], 0, 'a ready side stays ready');
+    assert.equal(extended['ex0|left'], partial['ex0|left'] + 30000);
+    await tap('timer-toggle');
+    await tap('timer-reset');
+    const reset = await clocks();
+    assert.equal(await page.locator('#timer-slots .is-current .ab-slot-time').count(), 0);
+    for (const side of ['left','right']) assert.equal(reset['ex1|' + side], partial['ex1|' + side]);
+    await tap('sets-view');
+    await page.reload();
+    assert.ok(await page.locator('.set-row').count() > 0);
+    assert.deepEqual(errors, []);
+    console.log('Mobile workout transitions passed');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exit(1); });

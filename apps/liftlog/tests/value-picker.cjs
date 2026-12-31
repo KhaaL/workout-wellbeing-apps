@@ -1,4 +1,4 @@
-// Value picker: the open set row picks load, reps and effort from a strip of buttons that scrolls sideways, so "10, 2" logs a set in 2 taps without the phone keyboard, with Undo in the toast. Effort is never filled for you. node apps/liftlog/tests/value-picker.cjs after npm run build.
+// Pinned value picker in All sets. Choosing the final value logs the set and offers inline Undo.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -18,6 +18,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     page.on('pageerror', e => errors.push(e.message));
     const html = appWithTestAPI(`{ navigate, render, startRoutine, set setTapGap(v){ setTapGap = v; }, flushSave, get timer(){return timer}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await page.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); localStorage.setItem('liftlog.v1.pin-picker','1'); });
     await page.goto('https://liftlog.test/');
     const begin = (items, effort = 'rir', autoRest = false) => page.evaluate(({ lib, items, effort, autoRest }) => {
       const t = window.testAPI;
@@ -51,7 +52,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80 }]);
     let p = await picker();
     assert.deepEqual(p, { set:1, label:'Set 1 reps', cap:'reps', values:seq(1, 50, 1), target:['8', '9', '10'], pressed:[] });
-    assert.equal(await centred(), '9', 'the strip opens centred on the target');
+    assert.equal(await centred(), '8', 'the strip opens centred on the target');
     assert.equal(await page.locator('#main .vp-strip').evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX), 'auto', 'the reps scroll sideways');
     assert.equal(await page.locator('#main .set-mark .side').count(), 0, 'a two-sided exercise shows no side letter');
     await page.locator('#main .vp-strip').evaluate(el => { el.scrollLeft = el.scrollWidth; });
@@ -75,11 +76,11 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     assert.deepEqual([p.set, p.cap, p.values], [1, 'RIR', ['0', '1', '2', '3', '4', '5']], 'effort follows the count');
     assert.deepEqual(await tethered(), ['se-'], 'the mark moves to the RIR field');
     assert.equal(await page.evaluate(() => document.activeElement.className.includes('set-done-btn')), true, 'Done has the focus');
-    const toastText = () => page.locator('#toast-region .toast').last().textContent();
-    const undo = () => page.locator('#toast-region button', { hasText:'Undo' }).click();
+    const toastText = () => page.locator('.log-feedback').textContent();
+    const undo = () => page.locator('.log-feedback button', { hasText:'Undo' }).click();
     await pick('RIR 1');
     assert.deepEqual((await sets())[0], { done:true, reps:10, sec:null, rir:1 }, 'the RIR tap logs the set');
-    assert.equal(await toastText(), 'Set 1 logged: 80 kg × 10 · RIR 1Undo', 'the toast names the set and offers Undo');
+    assert.equal(await toastText(), 'Set 1 loggedUndo', 'the toast names the set and offers Undo');
     p = await picker();
     assert.deepEqual([p.set, p.cap], [2, 'reps'], 'the next open set gets the count picker');
     await undo();
@@ -127,10 +128,10 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     await begin([{ id:'i0', exerciseId:'plank', sets:2, repsMin:30, repsMax:45 }], 'none');
     p = await picker();
     assert.deepEqual([p.cap, p.values, p.target], ['sec', seq(5, 120, 5).concat(seq(135, 600, 15)), ['30', '35', '40', '45']]);
-    assert.equal(await centred(), '40');
+    assert.equal(await centred(), '30');
     await pick('40 sec');
     assert.deepEqual((await sets())[0], { done:true, reps:null, sec:40, rir:null }, 'without effort tracking the count logs the set');
-    assert.equal(await toastText(), 'Set 1 logged: 40 sUndo');
+    assert.equal(await toastText(), 'Set 1 loggedUndo');
     assert.equal((await picker()).set, 2, 'and the picker moves to the next set');
     await page.locator('#main .set-row:not(.is-done) input[data-field="durationSeconds"]').click();
     await page.setViewportSize({ width:320, height:640 });
@@ -182,13 +183,13 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     await pick('5 +kg');
     assert.deepEqual(await loads(), [5]);
 
-    /* 10. RIR is never filled for you: not by Done, not from the plan's target, not into an added set. */
+    /* 10. Done applies the RIR target only to the logged set. */
     await begin([{ id:'i0', exerciseId:'squat', sets:2, repsMin:8, repsMax:10, weight:80, targetRir:2 }]);
     assert.deepEqual((await picker()).pressed, [], 'nothing pressed before a pick');
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     await page.getByRole('button', { name:'Add set to Squat' }).click();
-    assert.deepEqual((await sets()).map(s => [s.done, s.reps, s.rir]), [[true, 8, null], [false, null, null], [false, null, null]],
-      'Done fills the count and leaves RIR empty; an added set has no RIR');
+    assert.deepEqual((await sets()).map(s => [s.done, s.reps, s.rir]), [[true, 8, 2], [false, null, null], [false, null, null]],
+      'Done records the targets and leaves unlogged sets blank');
 
     assert.deepEqual(errors, []);
     /* 11. A load between steps is on the strip too. */
@@ -205,7 +206,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     await pick('9 reps');
     await pick('RIR 3');
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 1, 'the last set moves on to Dip');
-    await page.locator('#toast-region button', { hasText:'Undo' }).click();
+    await page.locator('.log-feedback button', { hasText:'Undo' }).click();
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.currentExerciseIndex), 0, 'Undo returns to Squat');
     assert.deepEqual((await sets())[0], { done:false, reps:9, sec:null, rir:3 });
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), false, 'the rest clock is stopped');
@@ -255,7 +256,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
       const at = await page.evaluate(() => {
         const box = q => document.querySelector(q).getBoundingClientRect(), rows = [...document.querySelectorAll('#main .set-row')].map(r => r.getBoundingClientRect());
         const pick = box('#timer-panel .value-picker'), bar = box('#timer-panel');
-        const out = { gap:Math.max(...rows.slice(1).map((r, i) => r.top - rows[i].bottom)), above:innerHeight < 550 ? pick.right <= box('.ab-rows').left && bar.height < innerHeight * 0.4 : pick.bottom <= box('#timer-time').top, low:bar.bottom <= innerHeight + 1, wide:document.documentElement.scrollWidth <= innerWidth };
+        const out = { gap:Math.max(...rows.slice(1).map((r, i) => r.top - rows[i].bottom)), above:innerHeight < 550 ? pick.right <= box('.ab-rows').left && bar.height < innerHeight * 0.4 : pick.bottom <= box('#timer-toggle').top, low:bar.bottom <= innerHeight + 1, wide:document.documentElement.scrollWidth <= innerWidth };
         window.scrollTo(0, document.body.scrollHeight);
         out.clear = document.querySelector('.sets-foot').getBoundingClientRect().bottom <= document.querySelector('#timer-panel').getBoundingClientRect().top;
         window.scrollTo(0, 0);
@@ -302,6 +303,7 @@ const warm = { type:'warmup', weight:40, reps:5, restSec:45 }, work = { type:'wo
     const phone = await (await browser.newContext({ viewport:{ width:360, height:700 }, isMobile:true, hasTouch:true })).newPage();
     phone.on('pageerror', e => errors.push(e.message));
     await phone.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await phone.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); localStorage.setItem('liftlog.v1.pin-picker','1'); });
     await phone.goto('https://liftlog.test/');
     await phone.evaluate(lib => {
       const t = window.testAPI; t.state.exercises = lib; t.state.workouts = []; t.state.settings.effortMetric = 'none';

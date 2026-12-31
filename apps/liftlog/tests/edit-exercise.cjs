@@ -100,6 +100,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const phone = await context.newPage();
     phone.on('pageerror', e => errors.push(e.message));
     await phone.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await phone.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); });
     await phone.goto('https://liftlog.test/');
     const id = await phone.evaluate(() => { const t = window.testAPI, r = t.state.routines[0]; t.startRoutine(r.id); t.navigate('today'); return t.state.activeWorkout.exercises[0].exerciseId; });
     await phone.locator('#main [data-action="exercise-menu"]').tap();

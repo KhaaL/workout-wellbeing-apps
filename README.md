@@ -556,14 +556,17 @@ step, saves only on confirmation, and contains the less frequent warm-up/delete
 actions. Direct row entry and Done remain available. Shared frequent controls have
 48px touch targets, and navigation/action bars yield space to the software keyboard.
 
-**One-set view** in Settings shows only the next set, with plus and minus
-buttons and one Done button. A count left untouched shows the bottom of the
-target range, which is what Done logs. The card fits
-one screen: when space is short it leaves out the logged sets, the note and then
-the other lines. **Show all sets** opens the
-table for that exercise. In a superset the card follows the exercise whose turn
-it is and names the partner; a unilateral set takes one Done per side.
-The switch is stored on the device, outside saved data and backups.
+**One-set view** is the default on a new touch device. Use **Show all sets**
+or **Show one set** to switch. Liftlog remembers the choice on this device.
+Tap a field for the value picker. In All sets you can keep the picker open
+from Settings. On the card, plus and minus adjust the values directly.
+**Done** uses the bottom of the rep range and the planned RIR if left
+untouched. Warm-ups do not inherit RIR. **Undo** reopens the last entry.
+
+**Up next** appears when completing the set will change exercises. Tap for
+details, then **Back** to stay or **Start now** to switch without logging.
+When the same exercise continues with a different load, the card shows the
+new weight and the amount to add or remove.
 
 When the last session met an exercise's full prescription (every working set at
 the top of the rep range, and the target RIR when one is set), Liftlog starts the
@@ -604,12 +607,14 @@ Progress → Load suggestions by exercise.
 
 Rest comes from Settings unless a library exercise sets its own (Exercises →
 Edit → Rest after a set). The override belongs to the movement, so it rests the
-same in every template; the rest tag marks it "(this exercise)". Superset members
-rest on separate timers, each for its own length: a logged set starts that
-exercise's rest and hands over to the partner, and the action bar lists the
-other rest still counting. Rest only separates sets of one exercise: an
-exercise's last set starts no rest and stops any rest still counting for it,
-alone or in a superset. Before any set is logged, **More… → Swap**
+same in every template. Paired exercises (supersets) alternate after working
+sets. With **One side at a time**, tap Done once per side. The partner waits
+for both sides. Each side rests independently until its last set. The bar
+shows up to four clocks, with the selected exercise outlined. Pause, resume,
++0:30 and reset apply to that exercise's active rests. If rest has expired,
++0:30 starts a fresh 30 seconds.
+
+Before any set is logged, **More… → Swap**
 replaces the current exercise for that session only. The new one keeps the set
 count, and the rep range and target RIR when both are counted the same way;
 pairings carry over and the template is unchanged.
@@ -618,7 +623,7 @@ Exercises → Edit has **Straight sets only** for a heavy or technical lift that
 needs full rest. A superset is flagged, never blocked, when either exercise has
 it, or when both share a muscle group other than `none`. The warning appears under
 the pair in the template editor, in the pair dialog (template and live workout)
-before the superset is made, and in the template import review. **Keep superset**
+before the superset is made, and in the template import review. **Keep pair**
 stores the choice for that pair in that template (`keptSupersets`); **Split into
 straight sets** only removes the link between the two items.
 

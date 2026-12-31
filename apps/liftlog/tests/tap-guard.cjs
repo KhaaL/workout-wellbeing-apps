@@ -16,6 +16,7 @@ const warm = { type:'warmup', weight:20, reps:8 }, work = { type:'working', weig
     const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentMemberIndex, set setTapGap(v){ setTapGap = v; },
       get timer(){return timer}, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await page.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); localStorage.setItem('liftlog.v1.pin-picker','1'); });
     await page.goto('https://liftlog.test/');
     const begin = items => page.evaluate(({ lib, items }) => {
       const t = window.testAPI;

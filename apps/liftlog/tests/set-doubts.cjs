@@ -37,16 +37,16 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await row(0).locator('.set-done-btn').click();
     await confirm.getByRole('button', { name:'Log set' }).click();
     await page.waitForFunction(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].completed);
-    assert.deepEqual((await sets())[0], [true, 21, null]);
+    assert.deepEqual((await sets())[0], [true, 21, 2]);
 
     /* 3. Exactly twice the maximum, and an untouched row, log without asking. */
     await page.locator('#main .set-row:not(.is-done) [data-field="reps"]').first().fill('20');
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     assert.equal(await confirm.count(), 0, 'no question for 20 reps or the 8-rep default');
-    assert.deepEqual((await sets()).slice(1, 3), [[true, 20, null], [true, 8, null]]);
+    assert.deepEqual((await sets()).slice(1, 3), [[true, 20, 2], [true, 8, 2]]);
 
-    /* 4. 0 reps with an RIR asks; a placeholder RIR alone does not count. */
+    /* 4. 0 reps with an RIR asks; the target also counts. */
     await page.locator('#main .set-row:not(.is-done) [data-field="reps"]').first().fill('0');
     await page.locator('#main .set-row:not(.is-done) [data-field="rir"]').first().fill('2');
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
@@ -56,8 +56,11 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.waitForFunction(() => !document.querySelector('dialog[open]'));
     await page.locator('#main .set-row:not(.is-done) [data-field="rir"]').first().fill('');
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
-    assert.equal(await confirm.count(), 0, '0 reps with no RIR is a failed set and logs at once');
-    assert.deepEqual((await sets())[3], [true, 0, null]);
+    await confirm.waitFor();
+    assert.match(await confirm.textContent(), /0 reps is recorded with RIR 2/);
+    await confirm.getByRole('button', { name:'Log set' }).click();
+    await page.waitForFunction(() => window.testAPI.state.activeWorkout.exercises[0].sets[3].completed);
+    assert.deepEqual((await sets())[3], [true, 0, 2]);
 
     /* 5. The set editor asks before saving doubtful figures on a logged set. */
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.currentExerciseIndex = 0; t.render(); });

@@ -86,7 +86,7 @@ const root=path.resolve(__dirname,'../..');
         await page.locator('[data-action="edit-set"]').first().click();await editor.locator('input').first().fill('23');
         await editor.getByRole('button',{name:/Increase Set 1 weight/}).click();await editor.getByRole('button',{name:'Save changes',exact:true}).click();
         assert.equal((await first()).weight,25.5,'load increments also work from values between the configured steps');
-        await page.locator('[data-action="toggle-set"]').first().click();const end=await page.evaluate(()=>window.testAPI.timer.endsAt);
+        await page.locator('.one-set-done, [data-action="toggle-set"]').first().click();const end=await page.evaluate(()=>window.testAPI.timer.endsAt);
         await navigate(page,'settings');assert.equal(await page.evaluate(()=>window.testAPI.timer.endsAt),end,'navigation keeps rest deadline');
         await page.getByRole('button',{name:'Return to workout',exact:true}).click();
         assert.equal(await page.locator('.return-workout').isHidden(),true,'return control is hidden on the workout');

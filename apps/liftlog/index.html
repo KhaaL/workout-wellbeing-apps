@@ -478,14 +478,12 @@ button.how-to{ background:none; border:0; cursor:pointer; font-family:inherit; }
 .one-set-head{ display:flex; align-items:center; gap:var(--sp-1); min-height:48px; }
 .one-set-head h3{ flex:1; min-width:0; margin:0; font-size:var(--fs-lg); }
 .one-set .btn.set-edit-btn{ flex:none; min-width:48px; }
-.one-set-info,.one-set-logged{ margin:0; font-size:var(--fs-sm); color:var(--muted); font-variant-numeric:tabular-nums; }
+.one-set-info{ margin:0; font-size:var(--fs-sm); color:var(--muted); font-variant-numeric:tabular-nums; }
 .one-set-info{ margin-top:calc(-1 * var(--sp-3)); }
 button.one-set-info{ display:block; width:100%; min-width:0; min-height:44px; padding:0; border:0; background:none; font-family:inherit; text-align:left; cursor:pointer; }
-.one-set-info > span,.one-set-logged{ display:block; line-height:22px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.one-set-info > span{ display:block; line-height:22px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .one-set-info .is-warn{ color:var(--warning); }
 .one-set-info .is-cue{ color:var(--accent); }
-.one-set-partner b{ color:var(--superset); font-weight:650; }
-.one-set-partner + .one-set-info{ margin-top:calc(-1 * var(--sp-2)); }
 .one-set-fields{ display:grid; gap:var(--sp-2); }
 .one-set-field{ display:grid; grid-template-columns:76px 56px minmax(0,1fr) 56px; gap:var(--sp-2); align-items:stretch; }
 .one-set-cap{ align-self:center; font-size:12px; line-height:1.3; font-weight:600; color:var(--muted); }
@@ -512,12 +510,16 @@ html.one-set-on .workout-title-row{ min-height:0; }
 .fit-1 .one-set-info{ margin-top:calc(-1 * var(--sp-2)); }
 .fit-1 .one-set .one-set-field .field input[type="number"],.fit-1 .btn.one-set-done{ min-height:48px; }
 .ex-panel.fit-1 .ex-body{ padding-block:var(--sp-1); }
-.fit-2 .one-set-logged,.fit-3 .is-note,.fit-4 .one-set-info,.fit-5 .sets-foot,.fit-6 .one-set-head{ display:none; }
+.fit-2 .is-note,.fit-3 .one-set-info{ display:none; }
+.fit-4 .one-set{ gap:4px; }
+.fit-4 .one-set-fields{ gap:4px; }
+.fit-4 .one-set-head,.fit-4 .one-set .btn,.fit-4 .one-set .one-set-field .field input[type="number"]{ min-height:44px; }
+.fit-5 .one-set{ gap:0; }
+.fit-5 .one-set-done{ margin-top:4px; }
+.fit-6 .sets-foot{ display:none; }
 .fit-7 .one-set .one-set-field .field input[type="number"],.fit-7 .btn.one-set-step,.fit-7 .btn.one-set-done{ min-height:44px; }
 .fit-7 .one-set-fields{ gap:var(--sp-1); }
 .ex-panel.fit-7 .ex-body{ padding-block:0; }
-/* The smallest phones, with two rests and the picker open: the rests come back when it closes. */
-.fit-8 ~ .actionbar:has(.value-picker) .ab-slots{ display:none; }
 /* A phone on its side: the fields go beside the rest of the card. */
 @media (max-height:550px) and (min-width:560px){
   .one-set{ grid-template-columns:minmax(0,1fr) minmax(0,1.3fr); column-gap:var(--sp-4); align-content:start; }
@@ -706,6 +708,7 @@ button.ab-slot{ cursor:pointer; }
    gap instead of a heading. The other tools are in the bottom bar's More…. */
 .ov-tools{ background:var(--surface-2); margin-top:var(--sp-4); border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
 .ov-actions{ padding:0 var(--sp-4); margin-bottom:var(--sp-4); }
+.ov-actions > .btn-primary{ width:100%; margin-block:var(--sp-3); }
 .ov-action{ display:flex; align-items:center; gap:var(--sp-3); width:100%; min-height:52px; padding:0 var(--sp-1); border:0; border-bottom:1px solid var(--border);
   background:none; font:inherit; font-size:var(--fs-sm); font-weight:600; color:var(--text); text-align:left; cursor:pointer; }
 .ov-action:last-child{ border-bottom:0; }
@@ -770,10 +773,10 @@ button.ab-slot{ cursor:pointer; }
   .list-row.is-openable .list-open{ flex-basis:100%; }
   .list-row.is-openable .list-actions{ padding:0 var(--sp-4) var(--sp-3); margin-top:calc(-1 * var(--sp-1)); }
   /* Start is one short button: it takes the arrow's place at the end of the row */
-  .list-row.is-top{ flex-wrap:nowrap; }
-  .list-row.is-top .list-open{ flex-basis:0; }
-  .list-row.is-top .list-open > .chev{ display:none; }
-  .list-row.is-top .list-actions{ padding:0 var(--sp-4) 0 0; margin:0; }
+  .list-row.has-start{ flex-wrap:nowrap; }
+  .list-row.has-start .list-open{ flex-basis:0; }
+  .list-row.has-start .list-open > .chev{ display:none; }
+  .list-row.has-start .list-actions{ padding:0 var(--sp-4) 0 0; margin:0; }
 }
 
 .hist-row{ width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--border); cursor:pointer; padding:var(--sp-3) var(--sp-4); display:grid; grid-template-columns:minmax(170px,2.2fr) repeat(3,minmax(70px,1fr)) 24px; gap:var(--sp-3); align-items:center; }
@@ -1159,10 +1162,6 @@ table.shortcuts tr:last-child td{ border-bottom:0; }
   font-size:var(--fs-sm); font-weight:600; transition:background .12s ease;
 }
 .file-btn:focus-within span{ outline:2px solid var(--focus); outline-offset:2px; }
-/* A destructive choice in a shared dialog sits on its own line under the
-   Cancel / confirm pair, after a rule. */
-.shared-actions .btn-apart{ order:3; flex-basis:100%; grid-column:1 / -1; margin-top:var(--sp-2) !important; }
-.shared-actions:has(.btn-apart)::after{ content:''; order:2; flex-basis:100%; grid-column:1 / -1; border-top:1px solid var(--border); }
 .view-actions{ display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
 /* Import beside New routine is a full button: same height on every screen */
 .view-actions{ align-items:stretch; }
@@ -1571,6 +1570,95 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
   .sets.no-weight.no-rpe{--sets-cols:var(--mark-w) minmax(0,1fr) 44px 44px}
   .btn.set-done-btn,.btn.set-edit-btn{min-width:44px}
 }
+/* A change of load belongs to the current card. A change of exercise
+   belongs above the clocks, in both logging views. */
+.set-position,.log-feedback,.next-up{ display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.set-position,.log-feedback{ color:var(--muted); font-size:var(--fs-sm); }
+.set-position{ margin-top:8px; flex-wrap:wrap; }
+.set-position strong{ font-size:var(--fs-md); color:var(--text); }
+.set-position + .sets{ margin-top:6px; }
+.log-feedback{ padding:0 12px; overflow-wrap:anywhere; }
+.log-feedback button{ min-height:44px; min-width:44px; }
+.load-change,.load-delta input[type=number]{ background:var(--warning-soft); color:var(--warning); }
+.load-change{ font-size:var(--fs-sm); font-weight:650; padding:7px 10px; border-radius:var(--radius); }
+.load-delta .input-wrap{ position:relative; }
+.load-delta .input-wrap input[type=number]{ padding-bottom:14px; border-color:var(--warning); }
+.load-delta{ position:relative; }
+.load-delta::after{ content:attr(data-delta); pointer-events:none; position:absolute; bottom:3px; inset-inline:0; text-align:center; font-size:11px; color:var(--warning); }
+.next-up{ margin:0 -12px; width:calc(100% + 24px); padding:8px 16px; background:var(--accent-soft); color:var(--text); border:none; border-bottom:1px solid var(--border); text-align:left; font-size:var(--fs-sm); line-height:1.35; cursor:pointer; }
+.next-up strong{ display:block; font-size:var(--fs-md); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.next-up > span{ min-width:0; }
+.next-caption{ color:var(--accent); text-transform:uppercase; font-weight:750; font-size:11px; letter-spacing:.09em; margin-right:6px; }
+.next-up .ic{ color:var(--accent); flex:none; }
+.wrap-up{ transform:rotate(90deg); }
+#dlg-body{ white-space:pre-line; }
+.actionbar{ padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+.actionbar .ab-rows{ gap:4px; }
+.actionbar .ab-drain{ margin-bottom:4px; height:3px; }
+.actionbar .ab-timer{ justify-content:space-between; flex:1; padding-top:2px; }
+.actionbar .ab-timer .btn{ min-height:44px; min-width:44px; padding-inline:10px; }
+.actionbar.is-idle .ab-drain,.actionbar.is-idle .ab-meta,.actionbar.is-idle .ab-time,.actionbar.is-idle [data-action=timer-add30],
+.actionbar.has-sides .ab-time,.actionbar.has-sides .ab-drain,.actionbar.has-sides .ab-meta:has(#timer-others[hidden]){ display:none; }
+.actionbar.is-idle #timer-toggle{ width:100%; color:var(--accent); border:none; }
+.actionbar #timer-toggle.show-duration span{ display:inline; }
+.actionbar.is-own:not(.has-slots,.has-sides,.is-idle) .ab-rows:has(#timer-others[hidden]){ flex-direction:row; align-items:center; }
+.actionbar.is-own .ab-rows:has(#timer-others[hidden]) .ab-meta{ flex:none; order:0; margin:0; }
+.actionbar.is-done.is-own:not(.is-running) .ab-time{ display:none; }
+.actionbar.is-done.is-own #timer-label{ color:var(--success); }
+#rest-scope{ color:var(--muted); font-size:12px; font-weight:650; margin-right:auto; }
+#side-times{ flex:1; }
+.side-times{ display:flex; width:100%; align-items:center; justify-content:space-between; gap:3px; font-size:12px; color:var(--muted); }
+.side-times > span{ white-space:nowrap; }
+.side-times .ab-slot-time,.side-times .ab-slot-now{ font-size:14px; }
+#side-times .side-times{ justify-content:space-around; }
+#side-times .side-times b{ display:block; font-size:16px; }
+.ab-slot .is-running .ab-slot-time,#side-times .is-running b{ color:var(--accent); }
+.ab-slot .is-soon .ab-slot-time,#side-times .is-soon b{ color:var(--warning); }
+.actionbar .ab-slots{ margin:5px 0 0; gap:6px; }
+.actionbar .ab-slot{ min-height:50px; padding:5px 7px; }
+.actionbar .ab-slot.is-current{ padding:4px 6px; background:var(--accent-soft); }
+.actionbar .ab-slot-name{ font-size:12px; }
+.actionbar .ab-slot-next{ font-size:12px; }
+.actionbar .ab-slot-next b{ font-size:17px; }
+.actionbar:has(.value-picker:not(.pinned)) .next-up{ display:none; }
+@media(max-width:359px){
+  .actionbar .ab-timer .btn{ padding-inline:7px; }
+  .actionbar .side-times,.actionbar .ab-slot .side-times b{ font-size:12px; }
+  .next-up{ padding:6px 12px; font-size:12px; }
+  .next-up strong{ font-size:15px; }
+  .actionbar.is-resettable .ab-time{ min-width:52px; font-size:20px; }
+}
+@media(max-height:550px) and (min-width:560px){
+  .actionbar:not(:has(.value-picker)):has(.next-up){ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); gap:8px; align-items:center; }
+  .actionbar:has(.next-up) .ab-drain{ display:none; }
+  .actionbar .next-up{ width:100%; margin:0; padding:5px 8px; }
+  .actionbar .ab-rows{ width:100%; }
+  html.one-set-on .actionbar.has-slots:has(.next-up,.value-picker) .ab-rows{ flex-direction:column; gap:2px; }
+  .actionbar .ab-rows :is(.ab-slots,.ab-timer){width:100%}
+}
+/* Short screens keep Undo beside Done and the preview beside the timer controls. */
+.fit-8 .one-set-done,.fit-8 .log-feedback{ grid-area:3 / 1; }
+.fit-8:has(.log-feedback) .one-set-done{ margin-right:62px; width:auto; }
+.fit-8 .log-feedback{ justify-self:end; padding:0; }
+@media(max-height:550px) and (min-width:560px){
+  .fit-8 .one-set-done,.fit-8 .log-feedback{ grid-area:2 / 1; }
+  .fit-4 .one-set{ column-gap:16px; }
+  .fit-7 .one-set .sets-foot .btn{ padding-inline:4px; }
+}
+.fit-8 .log-feedback span{ position:absolute; width:1px; height:1px; overflow:hidden; }
+@media(max-height:520px) and (max-width:559px){
+  html.one-set-on .ex-panel.fit-7{ margin-bottom:2px; }
+  html.one-set-on .actionbar.has-slots:has(.next-up):not(:has(.value-picker)){
+    display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px;
+  }
+  html.one-set-on .has-slots:has(.next-up):not(:has(.value-picker)) .ab-rows{ display:contents; }
+  html.one-set-on .has-slots .ab-slots{ grid-area:1 / 1 / 2 / -1; margin:0; }
+  html.one-set-on .has-slots .next-up{ grid-area:2 / 1; width:100%; margin:0; padding:2px 6px; min-height:44px; }
+  html.one-set-on .has-slots .next-up > span{ font-size:0; }
+  html.one-set-on .has-slots .next-up strong{ font-size:13px; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+  html.one-set-on .has-slots .ab-timer{ grid-area:2 / 2; }
+  html.one-set-on .has-slots #rest-scope,html.one-set-on .has-slots:has(.value-picker) .ab-slots{ display:none; }
+}
 </style>
 <style id="app-ui-styles">
 /* app-ui-styles:start */
@@ -1682,7 +1770,7 @@ button,.btn,.icon-btn,.nav-btn,.strip-step,.strip-num,.hist-row,.list-open{
 
 <dialog id="pair-dlg" class="dlg-wide" aria-labelledby="pair-title">
   <div class="dlg-body">
-    <h2 id="pair-title">Either of</h2>
+    <h2 id="pair-title">Exercise alternatives</h2>
     <p class="desc" id="pair-desc">Choose two exercises already in this template. Starting either one asks whether to remove the other from that workout only.</p>
     <div id="pair-existing" class="routine-pair-existing"></div>
     <div id="pair-picker" class="routine-pair-fields">
@@ -1975,11 +2063,11 @@ function supersetWarning(a, b){
 /* The library toggle: one value, so it saves with the rest of the exercise form. */
 function straightSetsSwitch(id, attrs, on){
   return '<div class="switch-row"><label for="' + id + '"><strong>Straight sets only</strong><br>' +
-    '<span class="hint">For a heavy or technical lift that needs full rest. Pairing it in a superset gets a warning.</span></label>' +
+    '<span class="hint">For a heavy or technical lift that needs full rest. Pairing it gets a warning.</span></label>' +
     '<input class="switch" type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '></div>';
 }
 function unilateralSwitch(id, attrs, on){
-  return '<div class="switch-row"><label for="' + id + '"><strong>Unilateral exercise</strong><br>' +
+  return '<div class="switch-row"><label for="' + id + '"><strong>One side at a time</strong><br>' +
     '<span class="hint">One side at a time (split squat, single-leg RDL): two taps per set, one per side, each starting the rest</span></label>' +
     '<input class="switch" type="checkbox" id="' + id + '" ' + attrs + (on ? ' checked' : '') + '></div>';
 }
@@ -2086,14 +2174,19 @@ function updateSaveBanner(){
 /* WorkoutStorage.createPersistence holds the four answers (unavailable,
    declined, best-effort, persistent) and when each may be asked again. */
 const LS_PERSIST_ASKED = 'liftlog.v1.persist-asked';
-/* The one-set view is a trial, so its switch stays on this device: saved data
-   and backups keep their format, and ending the trial needs no migration. */
-const LS_ONE_SET = 'liftlog.v1.one-set-view';
-let oneSetView = false;
-try{ oneSetView = localStorage.getItem(LS_ONE_SET) === '1'; }catch(e){ /* storage blocked: off */ }
+/* These layout preferences belong to the device, never the backup. */
+const LS_ONE_SET = 'liftlog.v1.one-set-view', LS_PIN_PICKER = 'liftlog.v1.pin-picker';
+let oneSetView = false, pinPicker = false;
+try{
+  const fresh = localStorage.getItem(LS_KEY) == null;
+  const preferred = localStorage.getItem(LS_ONE_SET);
+  oneSetView = preferred == null ? fresh && matchMedia('(pointer:coarse)').matches : preferred === '1';
+  if (preferred == null) localStorage.setItem(LS_ONE_SET, oneSetView ? '1' : '0');
+  pinPicker = localStorage.getItem(LS_PIN_PICKER) === '1';
+}catch(e){ /* storage blocked */ }
 function setOneSetView(on){
-  oneSetView = on; ui.allSetsFor = null;
-  try{ localStorage.setItem(LS_ONE_SET, on ? '1' : '0'); }catch(e){ /* lasts until the page closes */ }
+  oneSetView = on; ui.allSetsFor = null; ui.valuePicker = null;
+  try{ localStorage.setItem(LS_ONE_SET, on ? '1' : '0'); }catch(e){ /* session only */ }
 }
 const persistence = WorkoutStorage.createPersistence({askedKey:LS_PERSIST_ASKED,onChange:()=>{if(ui.view==='settings')render();}});
 function refreshStorageState(){persistence.refresh();}
@@ -2202,7 +2295,7 @@ function seedState(){
     };
   };
   const mkWo = (rid, rname, started, mins, blocks) => ({
-    id:uid(), routineId:rid, routineName:rname, startedAt:started, finishedAt:started + mins*60000,
+    id:uid(), sample:true, routineId:rid, routineName:rname, startedAt:started, finishedAt:started + mins*60000,
     notes:'', currentExerciseIndex:blocks.length, exercises:blocks
   });
   const upper = routines[0], lower = routines[1], full = routines[2];
@@ -2587,6 +2680,19 @@ function timerRecord(t){
   return { key:t.key, label:t.label, group:t.group || '', seconds:t.seconds, total:t.total, remaining:Math.round(t.remaining),
     running:t.running, endsAt:t.endsAt, done:t.done };
 }
+function captureRests(w, index){
+  const saved = restKeys(w, index).map(key => [key, clockFor(key) && timerRecord(clockFor(key))]);
+  return () => {
+    for (const [key, record] of saved){
+      cancelRestBeep(key);
+      restTimers.delete(key);
+      if (timer.key === key) readTimer(record || { key, label:restLabel(w, index), seconds:currentRestSeconds() }, timer);
+      else if (record) restTimers.set(key, readTimer(record, {}));
+    }
+    syncRestTimer(true);
+    persistTimer();
+  };
+}
 function persistTimer(){
   if (state.activeWorkout){
     state.activeWorkout.timer = timerRecord(timer);
@@ -2604,7 +2710,7 @@ function readTimer(t, into){
   into.key = t && typeof t.key === 'string' ? t.key : '';
   into.label = t && typeof t.label === 'string' ? t.label : '';
   into.group = t && typeof t.group === 'string' ? t.group : '';
-  into.running = false; into.endsAt = 0;
+  into.running = false; into.endsAt = timerNum(t && t.endsAt, 0);
   into.seconds = timerNum(t && t.seconds, state.settings.defaultRest);
   into.remaining = timerNum(t && t.remaining, into.seconds);
   into.total = timerNum(t && t.total, into.seconds);
@@ -2667,7 +2773,7 @@ function restLabel(w, idx){
   const ex = w && w.exercises[idx];
   return ex ? ex.name : '';
 }
-function pristineTimer(t){ return !t.running && !t.done && t.remaining >= t.total; }
+function pristineTimer(t){ return !t.running && !t.done && t.remaining >= t.total && !t.endsAt; }
 /* The superset run on screen, as session indices in routine order, when it
    has two or more members; else null. Each gets a fixed clock in the bar. */
 function restSlots(){
@@ -2762,7 +2868,7 @@ function loadTimer(sec, keep, side){
   timer.seconds = sec || state.settings.defaultRest;
   timer.total = timer.seconds;
   timer.remaining = timer.seconds;
-  timer.running = false; timer.done = false; timer.beepScheduled = false; timer.group = '';
+  timer.endsAt = 0; timer.running = false; timer.done = false; timer.beepScheduled = false; timer.group = '';
   persistTimer(); drawTimer();
 }
 /* After an exercise's last set there is no next set to rest for, so its own
@@ -2793,7 +2899,7 @@ function runClock(timer){
   timer.running = true;
   timer.beepScheduled = scheduleRestBeep(timer.remaining, timer.key);
 }
-function pauseTimer(){ pauseClock(timer); persistTimer(); drawTimer(); }
+function pauseTimer(){ activeRests().filter(t => t.running).forEach(pauseClock); persistTimer(); drawTimer(); }
 function pauseClock(timer){
   if (timer.running){ timer.remaining = Math.max(0, (timer.endsAt - Date.now())/1000); }
   timer.running = false;
@@ -2802,10 +2908,19 @@ function pauseClock(timer){
 /* Extends the countdown only. `total` grows with it so the drain bar stays a
    fraction of a whole; `seconds` is left alone so the next rest still starts
    from the configured length. */
+function slotClock(t){ return !!t && !t.done && !pristineTimer(t); }
+function activeRests(){
+  return [timer, siblingRest()].filter(t => slotClock(t) && timerLeft(t) > 0);
+}
 function addThirty(){
-  const other = siblingRest();
-  extendClock(timer);
-  if (other && !other.done) extendClock(other);
+  tickTimer();
+  const active = activeRests();
+  if (active.length) active.forEach(extendClock);
+  else if (timer.done){
+    timer.remaining = timer.total = 30;
+    timer.done = false;
+    runClock(timer);
+  } else extendClock(timer);
   persistTimer(); drawTimer();
 }
 function extendClock(timer){
@@ -2821,11 +2936,16 @@ function extendClock(timer){
 }
 function toggleTimer(){
   if (!state.activeWorkout) return;
-  if (timer.done){ dropSiblingRest(); loadTimer(currentRestSeconds(), false, keySide(timer.key)); startTimer(); return; }
-  const other = siblingRest();
-  if (other && !other.done && other.running === timer.running) (timer.running ? pauseClock : runClock)(other);
-  timer.running ? pauseTimer() : startTimer();
-  announce(timer.running ? 'Rest timer started' : 'Rest timer paused');
+  tickTimer();
+  const active = activeRests(), running = active.filter(t => t.running);
+  if (running.length){ pauseTimer(); announce('Rest timer paused'); return; }
+  else if (active.length) active.forEach(runClock);
+  else {
+    if (timer.done) loadTimer(currentRestSeconds(), false, keySide(timer.key));
+    runClock(timer);
+  }
+  persistTimer(); drawTimer();
+  announce('Rest timer started');
 }
 /* Back to a full, stopped rest — including whatever +0:30 added, which is the
    point: the extension is a one-off, so undoing it should not mean waiting it
@@ -2842,7 +2962,8 @@ function resetTimer(){
    *to* while it is running — pause first. Everything else (paused part-way,
    extended, or finished) has somewhere to go back to. */
 function canResetTimer(){
-  return !timer.running && (timer.done || timer.remaining < timer.total);
+  const active = activeRests();
+  return !active.some(t => t.running) && (timer.done || active.length > 0);
 }
 /* Settings holds the rest length; an exercise in the library may set its own.
    Rest used to be per routine item, seeded from this setting and then
@@ -2900,7 +3021,7 @@ function clockTarget(block, t){
    reset clock stays reset. */
 function startGroupGap(){
   const w = state.activeWorkout;
-  if (!w || timer.running || timer.done || timer.remaining < timer.total || timer.key !== currentRestKey()) return;
+  if (!w || !pristineTimer(timer) || timer.key !== currentRestKey()) return;
   const ex = w.exercises[currentMemberIndex(w)];
   if (!ex || ex.sets.some(s => s.completed) || ui.groupGapFor === restBase(timer.key)) return;
   /* members of a superset under way alternate without a group wait */
@@ -3110,12 +3231,12 @@ function paintTimerTime(){
   if (fill) fill.style.width = (timer.total > 0 ? clamp(rem/timer.total*100, 0, 100) : 0) + '%';
   const bar = $('#timer-panel');
   if (bar) bar.classList.toggle('is-soon', timer.running && rem <= REST_SOON);
-  $$('#timer-slots [data-key]').forEach(el => {
-    const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time'), fill = el.querySelector('.ab-slot-fill');
+  $$('#timer-slots [data-key], #side-times [data-key]').forEach(el => {
+    const t = clockFor(el.dataset.key), time = el.querySelector('.ab-slot-time');
     if (!t || !time) return;
     const left = timerLeft(t);
     time.textContent = fmtClock(left);
-    if (fill) fill.style.width = (t.total > 0 ? clamp(left / t.total * 100, 0, 100) : 0) + '%';
+    el.classList.toggle('is-running', t.running);
     el.classList.toggle('is-soon', t.running && left <= REST_SOON);
   });
   $$('#timer-others [data-key]').forEach(el => {
@@ -3134,7 +3255,7 @@ function restPartner(key){
 }
 function partnerLinkHTML(i, name){
   return '<button type="button" class="link-btn ab-link" data-action="superset-switch" data-idx="' + i + '" ' +
-    'aria-label="Superset: switch to ' + esc(name) + '">' + esc(name) + '</button>';
+    'aria-label="Switch to ' + esc(name) + '">' + esc(name) + '</button>';
 }
 /* What a clock counts down to: the next set of the exercise it belongs to,
    so a superset's two clocks never read as each other's. "Bench Press set 2
@@ -3161,42 +3282,70 @@ function nextSetLabel(t, opts = {}){
   return { html:nameHTML + ' set ' + (open + 1) + (side ? ' <span class="ex-side">(' + SIDE_LETTER[side] + ')</span>' : '') + ' ' + when + group,
     aria:'Time until ' + name + ' set ' + (open + 1) + (side ? ', ' + side + ' side' : '') + (opts.group ? ', ' + opts.group + ' group rest' : '') };
 }
-/* One member's clock in a superset's bar: its name, then the set it counts
-   down to with the time left ("set 2 (L) in 1:15"), or "set 1 now" when it
-   can start (its clock has not started or has finished), or "done". The
-   member on screen is outlined; another member's clock is a button that
-   switches to it. */
-function slotClock(t){ return !!t && (t.running || (!t.done && !pristineTimer(t))); }
+function pairLetter(i){
+  const run = restSlots();
+  return run && run.includes(i) ? String.fromCharCode(65 + run.indexOf(i)) : '';
+}
+function sideTimes(base, ex){
+  return '<span class="side-times">' + SIDES.map(side => {
+    const key = sideKey(base, side), t = clockFor(key);
+    const time = sideSetIndex(ex, side) < 0 ? '<b class="ab-slot-now">Done</b>' : slotClock(t) ? (t.running ? '' : 'Ⅱ ') + '<b class="ab-slot-time">' + fmtClock(timerLeft(t)) + '</b>' :
+      '<b class="ab-slot-now">Ready</b>';
+    return '<span data-key="' + esc(key) + '"><span aria-hidden="true">' + SIDE_LETTER[side] +
+      '</span><span class="sr-only">' + side + ' side</span> ' + time + '</span>';
+  }).join('') + '</span>';
+}
 function restSlotHTML(i){
   const w = state.activeWorkout, ex = w.exercises[i], key = restKey(w, i), t = clockFor(key);
-  const cur = i === currentMemberIndex(w), { set:open, side } = clockTarget(ex, t);
-  const setText = open < 0 ? '' : 'set ' + (open + 1) + (side ? ' <span class="ex-side" aria-hidden="true">(' + SIDE_LETTER[side] + ')</span><span class="sr-only">, ' + side + ' side,</span>' : '');
-  const counting = open >= 0 && slotClock(t), left = counting ? timerLeft(t) : 0;
-  const next = open < 0 ? '<span class="ab-slot-next">done</span>'
-    : counting ? '<span class="ab-slot-next"><span class="ab-slot-set">' + setText + ' in</span> <b class="ab-slot-time">' + fmtClock(left) + '</b>' + (t.running ? '' : '<span class="sr-only"> paused</span>') + '</span>'
-    : '<span class="ab-slot-next ab-slot-now">' + setText + ' now</span>';
-  const cls = 'ab-slot' + (cur ? ' is-current' : '') + (counting && t.running ? ' is-running' : '') + (counting && t.running && left <= REST_SOON ? ' is-soon' : '');
-  const body = '<span class="ab-slot-name">' + esc(ex.name) + '</span>' + next +
-    (counting ? '<i class="ab-slot-fill" aria-hidden="true" style="width:' + (t.total > 0 ? clamp(left / t.total * 100, 0, 100) : 0) + '%"></i>' : '');
-  return cur ? '<div class="' + cls + '" data-key="' + esc(key) + '" aria-current="true">' + body + '</div>'
-    : '<button type="button" class="' + cls + '" data-key="' + esc(key) + '" data-action="superset-switch" data-idx="' + i + '" aria-description="Switch to ' + esc(ex.name) + '">' + body + '</button>';
+  const cur = i === currentMemberIndex(w), done = !workoutController().takesTurn(ex);
+  const name = pairLetter(i) + ' · ' + ex.name;
+  let status = '<span class="ab-slot-now">' + (done ? 'Done' : 'Ready') + '</span>';
+  if (!done && isUnilateral(ex)) status = sideTimes(key, ex);
+  else if (!done && slotClock(t)) status = '<span class="ab-slot-next" data-key="' + esc(key) + '">' +
+    (t.running ? '' : 'Paused ') + '<b class="ab-slot-time">' + fmtClock(timerLeft(t)) + '</b></span>';
+  const cls = 'ab-slot' + (cur ? ' is-current' : '');
+  const body = '<span class="ab-slot-name">' + esc(name) + '</span>' + status;
+  return cur ? '<div class="' + cls + '" aria-current="true">' + body + '</div>'
+    : '<button type="button" class="' + cls + '" data-action="superset-switch" data-idx="' + i + '">' +
+      '<span class="sr-only">Switch to </span>' + body + '</button>';
 }
 /* Full repaint, runs on state transitions and after every render. */
 function drawTimer(){
+  if (!state.activeWorkout) return;
   const timeEl = $('#timer-time');
   if (!timeEl) return;
-  paintTimerTime();
   const rem = timerRemaining();
   const bar = $('#timer-panel');
   const toggle = $('#timer-toggle');
   /* the clock names the set it counts down to, so it never reads as the wrong exercise's */
   const label = $('#timer-label');
   const next = nextSetLabel(timer, { group:timer.group && timer.running ? timer.group : '' });
-  if (label) label.innerHTML = next.html;
+  const w = state.activeWorkout, idx = currentMemberIndex(w), ex = w.exercises[idx];
+  const run = restSlots(), side = keySide(timer.key), own = restBase(timer.key) === restBase(currentRestKey());
+  const active = activeRests(), running = active.some(t => t.running);
+  const idle = own && !run && !side && !timer.done && !active.length && !otherRests().length;
+  const showSides = side && !run && own && !timer.group;
+  if (label) label.innerHTML = !own || timer.group ? next.html : timer.done ? 'Ready' : 'Rest';
   timeEl.setAttribute('aria-label', next.aria);
-  const slots = $('#timer-slots'), run = restSlots();
+  const slots = $('#timer-slots');
   if (slots){ slots.innerHTML = run ? run.map(restSlotHTML).join('') : ''; slots.hidden = !run; }
-  if (bar) bar.classList.toggle('has-slots', !!run);
+  const sides = $('#side-times');
+  sides.hidden = !showSides;
+  sides.innerHTML = showSides ? sideTimes(timer.key, ex) : '';
+  const scope = $('#rest-scope');
+  const scopeText = run ? pairLetter(idx) + ' · ' + (side ? 'Both sides' : 'Rest') : '';
+  scope.textContent = scopeText;
+  scope.hidden = !scopeText;
+  const target = run ? ex.name + (side ? ', both sides' : '') : showSides ? 'both sides' : '';
+  for (const control of $$('.ab-timer button')){
+    if (target) control.setAttribute('aria-description', target);
+    else control.removeAttribute('aria-description');
+  }
+  bar.classList.toggle('has-slots', !!run);
+  bar.classList.toggle('has-sides', !!showSides);
+  bar.classList.toggle('is-idle', idle);
+  bar.classList.toggle('is-own', own && !timer.group);
+  paintTimerTime();
   const others = $('#timer-others');
   if (others){
     others.innerHTML = otherRests().map(t =>
@@ -3207,13 +3356,18 @@ function drawTimer(){
     others.hidden = !others.children.length;
   }
   if (bar){
-    bar.classList.toggle('is-running', timer.running);
-    bar.classList.toggle('is-done', timer.done);
+    bar.classList.toggle('is-running', running);
+    bar.classList.toggle('is-done', timer.done && !active.length);
   }
   if (toggle){
-    const label = timer.running ? 'Pause' : (rem < timer.total && !timer.done ? 'Resume' : 'Start');
-    toggle.innerHTML = (timer.running ? IC.pause : IC.play) + '<span>' + label + '</span>';
-    toggle.setAttribute('aria-label', timer.running ? 'Pause rest timer' : label + ' rest timer');
+    const action = running ? 'Pause' : active.length ? 'Resume' : 'Start';
+    const untouched = !timer.done && !active.length;
+    const extend = bar.querySelector('[data-action="timer-add30"]');
+    extend.hidden = untouched;
+    const text = idle ? 'Start rest · ' + fmtClock(rem) : untouched ? fmtClock(rem) : action;
+    toggle.classList.toggle('show-duration', untouched);
+    toggle.innerHTML = (running ? IC.pause : IC.play) + '<span>' + text + '</span>';
+    toggle.setAttribute('aria-label', action + ' rest timer' + (untouched ? ', ' + fmtClock(rem) : ''));
   }
   /* Reset is shown and hidden from here rather than from the template because
      pause and resume repaint through drawTimer() without a render() — a button
@@ -3483,7 +3637,6 @@ function workoutDuration(w){
 function workoutController(){
   return workoutControllerInstance ||= LiftlogWorkoutController.create({
     get WorkoutUI(){return WorkoutUI;},
-    get discardRecoverableWorkout(){return discardRecoverableWorkout;},
     get announce(){return announce;},
     get appUpdates(){return appUpdates;},
     get cleanRoutinePairs(){return cleanRoutinePairs;},
@@ -3527,6 +3680,7 @@ function workoutController(){
     get setUndoTarget(){return setUndoTarget;},
     get setWarmup(){return setWarmup;},
     get sortWorkouts(){return sortWorkouts;},
+    get captureRests(){return captureRests;},
     get startTimer(){return startTimer;},
     get endRest(){return endRest;},
     get dropFinishedSibling(){return dropFinishedSibling;},
@@ -3554,7 +3708,6 @@ function startEmpty(...args){return workoutController().startEmpty(...args);}
 function newRoutineItem(...args){return workoutController().newRoutineItem(...args);}
 function addExerciseToWorkout(...args){return workoutController().addExerciseToWorkout(...args);}
 function supersetRun(...args){return workoutController().supersetRun(...args);}
-function supersetTurn(...args){return workoutController().supersetTurn(...args);}
 function currentMemberIndex(...args){return workoutController().currentMemberIndex(...args);}
 function pointAt(...args){return workoutController().pointAt(...args);}
 function settleSupersets(...args){return workoutController().settleSupersets(...args);}
@@ -4026,6 +4179,11 @@ function deleteRecoverableSet(w,ex,set){
 }
 /* A discarded workout goes to Recently deleted, rest clocks included, so the
    toast's Undo (or Restore under Recent changes) brings the session back. */
+async function confirmDiscardWorkout(){
+  const w = state.activeWorkout;
+  if (w && await confirmDlg('Discard workout?', 'You can restore this workout from Recently deleted in History.', 'Discard workout', true)
+      && state.activeWorkout === w) discardRecoverableWorkout();
+}
 function discardRecoverableWorkout(){
   const w=state.activeWorkout;if(!w||!flushSave())return false;
   const candidate=WorkoutStorage.copy(state);candidate.activeWorkout=null;
@@ -4344,7 +4502,7 @@ function importSupersetFlags(plan, choiceFor){
   }).filter(flag => flag.pairs.length);
 }
 function importSupersetFlagsHTML(flags){
-  return '<p><strong>Supersets worth a second look</strong> <span class="hint">(imported as written; you can split or keep them in the template editor)</span></p><ul>' +
+  return '<p><strong>Exercise pairs worth a second look</strong> <span class="hint">(imported as written; you can split or keep them in the template editor)</span></p><ul>' +
     flags.map(f => '<li>' + esc(f.name) + ': ' + f.pairs.map(p => esc(p.names.join(' + ')) + ' (' + esc(p.reasons.join('; ')) + ')').join(' · ') + '</li>').join('') + '</ul>';
 }
 function importMatchNote(m){
@@ -4393,7 +4551,7 @@ function reviewRoutineImport(plan, review){
     if (hint) hint.hidden = !e.target.selectedOptions[0].dataset.dropsLoad;
     paintFlags();
   };
-  $('#import-match-title').textContent = review.length ? 'Match imported exercises' : 'Review imported supersets';
+  $('#import-match-title').textContent = review.length ? 'Match imported exercises' : 'Review imported exercise pairs';
   $('#import-match-desc').textContent = (review.length ? 'Using an exercise you already have keeps its history and progression in one series. ' : '') +
     'Nothing is imported until you confirm.';
   paintFlags();
@@ -4598,18 +4756,18 @@ function schemaHelpHTML(){
       ['routines[].name', 'string, required', 'Skipped if missing, or if a template of that name already exists (for a plan: that name on that day).'],
       ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on the Workout tab, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a template.'],
       ['routines[].plannedFor', 'optional string', 'A plan’s calendar day as <code>YYYY-MM-DD</code>. Missing or invalid means anytime; a past day stays listed as overdue until the plan is started or deleted.'],
-      ['routines[].keptSupersets', 'optional array', 'Superset warnings you chose to keep in this template: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the template’s supersets are dropped. The import review does not list a kept pair.'],
+      ['routines[].keptSupersets', 'optional array', 'Pairing warnings you chose to keep in this template: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the template’s exercise pairs are dropped. The import review does not list a kept pair.'],
       ['routines[].items[]', 'required', 'One entry per exercise; order is the order you train in.'],
       ['items[].exerciseId', 'string, required', 'Resolved by id, then name, then created from <code>exercises[]</code>. Uncertain matches are confirmed in a review before import.'],
       ['items[].sets', 'integer', 'Clamped to ' + L.sets[0] + '\u2013' + L.sets[1] + '. Default 3.'],
       ['items[].repsMin', 'integer', 'Lower rep target, clamped to ' + L.reps[0] + '\u2013' + L.reps[1] + '. Default 8. For a timed movement this is <em>seconds</em>. Legacy <code>reps</code> is accepted as both bounds.'],
       ['items[].repsMax', 'integer', 'Upper rep target, clamped to the same range. Values below <code>repsMin</code> are reordered.'],
-      ['items[].targetRir', 'integer | null', 'Optional target reps in reserve, clamped to 0\u201310. When set, RIR is shown while logging this exercise.'],
+      ['items[].targetRir', 'integer | null', 'Optional target reps in reserve, clamped to 0\u201310. Done records the target on working sets when RIR is left blank.'],
       ['items[].eitherOf', 'optional string', 'Exactly two different exercises in a template share a key to form an either-of pair. They are placed together; logging the first set of one asks whether to remove the other from that workout only. Invalid or incomplete pairs become independent exercises.'],
-      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a template share a key to form a superset. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and a superset at once. Invalid or incomplete supersets become independent exercises. Finished workouts do not record supersets.'],
+      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a template share a key to form an alternating pair. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and an alternating pair at once. Invalid or incomplete exercise pairs become independent exercises. Finished workouts do not record pairings.'],
       ['items[].weight', 'number | null', 'Planned load, or added load for a bodyweight exercise. <code>null</code> uses last time\u2019s figure.'],
       ['items[].setPlan', 'optional array', 'One entry per set, in order, each with its own load and target. When present it overrides <code>sets</code>, <code>repsMin</code>, <code>repsMax</code>, <code>targetRir</code> and <code>weight</code>, which stay as a summary for older versions. <code>sets</code> becomes the number of non-warm-up entries. Unknown entry types are dropped; a plan with no non-warm-up entry is dropped whole.'],
-      ['setPlan[].type', 'enum', '<code>warmup</code> \u00b7 <code>working</code> \u00b7 <code>top</code> \u00b7 <code>backoff</code>. Warm-ups are tagged W and count toward neither volume nor records; top and back-off sets are tagged T and B. In a superset only non-warm-up sets alternate.'],
+      ['setPlan[].type', 'enum', '<code>warmup</code> \u00b7 <code>working</code> \u00b7 <code>top</code> \u00b7 <code>backoff</code>. Warm-ups are tagged W and count toward neither volume nor records; top and back-off sets are tagged T and B. In a pair only non-warm-up sets alternate.'],
       ['setPlan[].weight', 'number', 'The set\u2019s load. Left out on a non-warm-up set, it uses the same position\u2019s load from last time.'],
       ['setPlan[].reps', 'integer', 'Warm-ups: the fixed count (seconds for a timed movement).'],
       ['setPlan[].repsMin / repsMax', 'integer', 'Non-warm-up sets: the set\u2019s own target range. <code>reps</code> is accepted as both bounds.'],
@@ -4623,7 +4781,7 @@ function schemaHelpHTML(){
       ['exercises[].instructions', 'string', 'How to perform the movement, in Markdown: # headings, **bold**, *italic*, lists nested up to 3 levels, &gt; quotes and --- dividers. Links, images, tables and HTML are shown as typed. At most 10,000 characters.'],
       ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
       ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
-      ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it in a superset shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
+      ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
       ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Every set, warm-ups included, logs in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts that side\u2019s own rest (a warm-up\u2019s own, else the exercise\u2019s). Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
     ]) +
     code(sampleRoutinesFile()) +
@@ -4975,6 +5133,7 @@ function render(){
     ? { id:active.id, value:active.value, start:active.selectionStart, end:active.selectionEnd } : null;
   ui.prevView = ui.view;
   main.innerHTML = viewHTML();
+  refreshLoadChange();
   centrePickerStrips();
   storagePanel?.mount($('#storage-panel'));
   if(keepFocus&&document.getElementById(keepFocus))ui.focus=keepFocus;
@@ -4991,7 +5150,7 @@ function render(){
   /* An untouched timer shows the rest the current exercise will use, so the
      clock and the rest tag agree when an exercise sets its own length. */
   syncRestTimer();
-  if (state.activeWorkout && !timer.running && !timer.done && timer.remaining >= timer.total &&
+  if (state.activeWorkout && pristineTimer(timer) &&
       timer.key === currentRestKey() && timer.seconds !== currentRestSeconds()) loadTimer(currentRestSeconds());
   startGroupGap();
   drawTimer();
@@ -5040,8 +5199,8 @@ function syncOverviewSheet(){
     return refillSheet(dlg, w, () => {
       $('#overview-dlg-body').innerHTML = overviewSheetHTML(w);
       $('#overview-sub').textContent = overviewSubtitle(w);
-      $('#overview-more').hidden = !overviewMenuItems().length;   /* a wide screen with no exercises has none */
       const finish = $('#overview-finish');
+      finish.hidden = !w.exercises.length;
       finish.innerHTML = IC.flag + '<span>Finish workout</span>';
       finish.classList.toggle('btn-primary', workoutReadyToFinish(w));
     });
@@ -5368,7 +5527,7 @@ function htmlActiveWorkout(w){
           (ex ? '<div class="workout-title-row"><h2 class="ex-name" id="workout-title" tabindex="-1">' + esc(ex.name) + sideMarkHTML(ex) + '</h2>' + (one ? '' : htmlExerciseLinks(ex)) +
             (one ? '' : ex.notes ? '<p class="ex-notes">“' + esc(ex.notes) + '”</p>' : lastSessionInTitle(ex) ? lastLineHTML(ex) : '') + '</div>' : '') +
         '</div>' +
-        '<div class="workout-head-actions">' +
+        '<div class="workout-head-actions"' + (ex ? '' : ' hidden') + '>' +
           '<button type="button" class="btn' + (workoutReadyToFinish(w) ? ' btn-primary' : '') + '" data-action="finish-workout">' + IC.flag +
             '<span>Finish<span class="narrow-hide"> workout</span></span></button>' +
         '</div>' +
@@ -5378,9 +5537,12 @@ function htmlActiveWorkout(w){
   if (ex){
     html += htmlCurrentExercise(w, ex);
   } else if (allDone && w.exercises.length){
+    const remaining = workoutController().openWorkSets(w);
+    const summary = remaining ? plural(remaining, 'planned set') + ' left' :
+      doneSets > 0 && doneSets === workoutPlannedSets(w) ? 'All sets logged' : plural(doneSets, 'set') + ' logged';
     html += '<div class="pad divider-top" id="ex-panel-top" tabindex="-1">' +
-      '<div class="empty is-solid"><h3>All exercises done</h3>' +
-      '<p>' + doneSets + ' sets completed · ' + fmtNum(workoutVolume(w)) + ' ' + unitLabel() + ' total volume.</p>' +
+      '<div class="empty is-solid"><h3>' + summary + '</h3>' +
+      '<p>' + fmtNum(workoutVolume(w)) + ' ' + unitLabel() + ' total volume.</p>' +
       '<div class="form-actions">' +
         '<button type="button" class="btn btn-primary btn-big" data-action="finish-workout">' + IC.flag + '<span>Finish workout</span></button>' +
       '</div></div></div>';
@@ -5393,10 +5555,11 @@ function htmlActiveWorkout(w){
       '</div></div></div>';
   }
 
+  if (!one) html += logFeedback(w, ex, false);
   if (!one) html += htmlSessionNote(w);
   html += '</section>';
 
-  html += htmlActionBar(ex);
+  if (ex || timer.running) html += htmlActionBar(ex);
   /* The screen ends at the action bar. Everything about the session as a whole
      is in the sheet, which is a dialog outside #main — see syncOverviewSheet(). */
   return html;
@@ -5418,9 +5581,10 @@ function htmlSessionStrip(w){
   const cur = w.exercises[idx];
   const mins = sessionEstimate(w);
 
-  const name = '<span class="strip-name">' + (cur ? esc(cur.name) + sideMarkHTML(cur) : total ? 'Session complete' : 'No exercises yet') + '</span>';
+  const letter = pairLetter(idx);
+  const name = '<span class="strip-name">' + (cur ? (letter ? letter + ' · ' : '') + esc(cur.name) : total ? 'Review workout' : 'No exercises yet') + '</span>';
   const where = cur ? '<span class="ex-of">Exercise ' + (idx+1) + ' of ' + total + '</span>'
-    : total ? '<strong>Session complete</strong>'
+    : total ? '<strong>Review workout</strong>'
     : '<span class="muted">No exercises yet</span>';
 
   const segs = w.exercises.map((ex, i) => {
@@ -5437,6 +5601,7 @@ function htmlSessionStrip(w){
      overview, which shows what is still open. */
   const canPrev = Math.min(idx, total) > 0;
   const last = total > 0 && idx + 1 >= total, ready = last && workoutReadyToFinish(w);
+  const setCount = doneSets + ' of ' + plural(planned, 'set');
   const forward = ready ? 'Finish workout' : last ? 'Wrap up: session overview' : 'Next exercise';
 
   return '<div class="session-strip">' +
@@ -5447,19 +5612,19 @@ function htmlSessionStrip(w){
       '<button type="button" id="overview-toggle-btn" class="strip-num overview-toggle" ' +
         'data-action="toggle-overview" aria-haspopup="dialog" aria-expanded="' + ui.overviewOpen + '" ' +
         'aria-controls="overview-dlg" aria-label="Session overview. ' +
-        (cur ? esc(cur.name) + ', exercise ' + (idx+1) + ' of ' + total + ', ' : '') + doneSets + ' of ' + planned + ' sets done">' +
+        (cur ? esc(cur.name) + ', exercise ' + (idx+1) + ' of ' + total + ', ' : '') + setCount + ' done">' +
         '<span class="strip-text">' + name + '<span class="strip-pos">' + where + '</span>' +
-        '<span class="strip-count">' + doneSets + ' of ' + planned + ' sets' +
+        '<span class="strip-count">' + setCount +
           (mins != null ? '<span class="narrow-hide"> · ~' + mins + ' min</span>' : '') + '</span>' +
           '<span class="strip-open">Overview' + IC.chev + '</span></span></button>' +
       '<button type="button" class="strip-step' + (ready ? ' is-last' : '') + '" id="btn-next-ex" ' +
-        'data-action="next-exercise"' + (total ? '' : ' disabled') +
+        'data-action="next-exercise"' + (cur ? '' : ' hidden') +
         ' aria-label="' + forward + '" title="' + forward + ' (n)">' +
-        (last ? IC.flag : IC.chev) + '</button>' +
+        (ready ? IC.flag : last ? IC.chev.replace('class="ic', 'class="ic wrap-up') : IC.chev) + '</button>' +
     '</div>' +
     (total
       ? '<div class="seg-track" role="img" aria-label="Exercise ' + (cur ? (idx+1) : total) + ' of ' + total +
-        ', ' + doneSets + ' of ' + planned + ' sets done">' + segs + '</div>'
+        ', ' + setCount + ' done">' + segs + '</div>'
       : '') +
   '</div>';
 }
@@ -5587,14 +5752,14 @@ function setFieldsHTML(ex, s, n, metric = setMetric(ex), opts = {}){
     (range ? 'class="' + range.cls + '" title="' + esc(range.title) + '" ' : '') +
     'aria-label="Set ' + n + ' ' + esc(repsLabel) + (hasTarget ? ', target ' + esc(targetRangeLabel(target)) : '') + '" ' +
     'data-bind="set" data-change="set-reps" data-id="' + esc(s.id) + '" data-field="' + (timedField ? 'durationSeconds' : 'reps') + '" ' +
-    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(opts.wrap ? dueCount(ex, s) : hasTarget ? targetRangeLabel(target) : '0') + '"></label>');
+    'value="' + esc(midVal != null ? midVal : '') + '" placeholder="' + esc(opts.wrap || opts.live ? dueCount(ex, s) : hasTarget ? targetRangeLabel(target) : '0') + '"></label>');
   if (metric){
     const rir = metric.field === 'rir', mv = s[metric.field];
     html += wrap(metric.field, '<label class="field' + (opts.picking === metric.field ? ' is-picking' : '') + '"><span class="cap">' + metric.label + '</span>' +
       '<input id="se-' + esc(s.id) + '" type="number" ' + (opts.picker ? pick(metric.field) : 'inputmode="decimal" ') + 'min="' + (rir ? 0 : 1) + '" max="10" step="' + (rir ? 1 : 0.5) + '" ' +
-      'aria-label="Set ' + n + ' ' + metric.label + '" ' +
+      'aria-label="Set ' + n + ' ' + metric.label + (rir && !isWarmup(s) && target.targetRir != null ? ', defaults to ' + esc(target.targetRir) : '') + '" ' +
       'data-bind="set" data-id="' + esc(s.id) + '" data-field="' + metric.field + '" ' +
-      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null && !opts.wrap ? target.targetRir : '–') + '"></label>');
+      'value="' + esc(mv != null ? mv : '') + '" placeholder="' + esc(rir && target.targetRir != null && !isWarmup(s) ? target.targetRir : '–') + '"></label>');
   }
   return html;
 }
@@ -5622,9 +5787,9 @@ const shownLoad = (ex, s) => toNum(ex.unit === 'bw' ? s.addedWeight : perImpleme
 function activePicker(ex){
   if (!state.settings.valuePicker) return { setId:null, field:null };
   const vp = ui.valuePicker, open = ex.sets.find(x => !x.completed);
-  if (oneSetShown(ex)) return vp && vp.setId === open.id ? vp : { setId:null, field:null };
+  if (oneSetShown(ex)) return vp && vp.setId === open?.id ? vp : { setId:null, field:null };
   if (vp && ex.sets.some(x => x.id === vp.setId && !x.completed)) return vp;
-  return open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
+  return pinPicker && open ? { setId:open.id, field:countField(ex) } : { setId:null, field:null };
 }
 /* The values on the strip. Loads: every multiple of the Settings step from 0
    to 25 steps above the current load, plus the current load when it falls
@@ -5658,7 +5823,7 @@ function pickerCentre(ex, s, field, values, now){
   const t = setTarget(ex, s), lo = toNum(t.targetRepsMin), hi = toNum(t.targetRepsMax);
   if (!isLoadField(field) && !isWarmup(s) && lo != null){
     const inRange = values.filter(v => v >= lo && v <= (hi != null && hi >= lo ? hi : lo));
-    if (inRange.length) return inRange[Math.floor(inRange.length / 2)];
+    if (inRange.length) return inRange[0];
   }
   return isLoadField(field) ? 0 : field === 'durationSeconds' ? 30 : 8;
 }
@@ -5688,7 +5853,7 @@ function valuePickerHTML(ex){
   const inTarget = v => load ? false : effort ? field === 'rir' && t.targetRir != null && v === t.targetRir
     : !isWarmup(s) && lo != null && v >= lo && v <= (hi != null ? hi : lo);
   const values = pickerValues(ex, s, field), centre = pickerCentre(ex, s, field, values, now);
-  return '<div class="value-picker" role="group" aria-label="Set ' + n + ' ' + esc(cap) + '">' +
+  return '<div class="value-picker' + (pinPicker && !oneSetShown(ex) ? ' pinned' : '') + '" role="group" aria-label="Set ' + n + ' ' + esc(cap) + '">' +
     '<span class="vp-cap" aria-hidden="true">' + esc(cap) + '</span>' +
     '<div class="vp-strip' + (effort ? ' is-fixed' : '') + '">' +
     values.map(v => '<button type="button" class="btn vp-btn' + (inTarget(v) ? ' is-target' : '') + '" data-action="pick-value" data-id="' + esc(s.id) + '" ' +
@@ -5701,7 +5866,10 @@ function valuePickerHTML(ex){
 function openPicker(setId, field){
   const ex = currentExercise(); if (!ex) return;
   const cur = activePicker(ex);
-  if (cur.setId === setId && cur.field === field) return;
+  if (cur.setId === setId && cur.field === field){
+    if (!pinPicker || oneSetShown(ex)){ ui.valuePicker = null; render(); }
+    return;
+  }
   ui.valuePicker = { setId, field };
   ui.focus = pickerInputId(field, setId);
   render();
@@ -5842,18 +6010,18 @@ function htmlExerciseLinks(ex, withLast = true){
       'aria-label="Last session of ' + esc(ex.name) + ', ' + esc(fmtShortDate(last.date)) + '" title="Last session">' + IC.history + '</button>' : '');
   return html ? '<span class="ex-links is-icons">' + html + '</span>' : '';
 }
-/* ---------- one-set view (a trial, switched on in Settings) ----------
+/* ---------- one-set view ----------
    The card shows the first open set only: its fields with a minus and a plus
    button, and one Done button. An untouched count shows the figure Done logs,
    and the caption holds the target. It writes through the same functions as
    the table. In a superset the card follows the exercise whose turn it is; a
-   unilateral set takes one Done per side. Finished exercises show the table, and "Show all sets" opens it for one exercise. */
+   unilateral set takes one Done per side. Finished exercises show the table, and "Show all sets" remembers the layout on this device. */
 function oneSetPossible(ex){
-  return oneSetView && !!state.activeWorkout && !!ex && ex.sets.some(s => !s.completed);
+  return !!state.activeWorkout && !!ex && ex.sets.some(s => !s.completed);
 }
-/* The table chosen for an exercise lasts for this session only. */
+/* Opening extra details temporarily shows the table for just this exercise. */
 const allSetsKey = ex => state.activeWorkout.id + '/' + ex.exerciseId;
-function oneSetShown(ex){ return oneSetPossible(ex) && ui.allSetsFor !== allSetsKey(ex); }
+function oneSetShown(ex){ return oneSetView && oneSetPossible(ex) && ui.allSetsFor !== allSetsKey(ex); }
 /* The count Done logs: the typed one, else the bottom of the target range (fillSetDefaults). */
 function dueCount(ex, s){
   const own = toNum(ex.unit === 'time' ? setDuration(s) : s.reps);
@@ -5861,6 +6029,14 @@ function dueCount(ex, s){
 }
 function stepSetValue(setId, field, dir, focusId){
   const ex = currentExercise(), s = ex && ex.sets.find(x => x.id === setId && !x.completed); if (!s) return;
+  if (field === 'rir'){
+    const target = isWarmup(s) ? null : setTarget(ex, s).targetRir;
+    s.rir = normalizeSetNumber('rir', (s.rir ?? target ?? 0) + dir);
+    save({changed:['activeWorkout']});
+    announce('RIR ' + s.rir + '.');
+    ui.focus = focusId; render();
+    return;
+  }
   const load = isLoadField(field), now = load ? shownLoad(ex, s) ?? 0 : dueCount(ex, s);
   const value = roundPick(Math.max(0, now + dir * (load ? state.settings.loadStep : field === 'durationSeconds' ? 5 : 1)));
   announce(fmtNum(value) + ' ' + (load ? unitLabel() : field === 'reps' ? 'reps' : 'seconds') + '.');
@@ -5872,47 +6048,42 @@ function htmlOneSet(ex, metric, prevWork){
   const i = ex.sets.findIndex(x => !x.completed), s = ex.sets[i], n = i + 1, warm = isWarmup(s), picker = activePicker(ex);
   const t = setTarget(ex, s), timed = ex.unit === 'time', per = implementCountOf(ex), id = esc(s.id), unit = exerciseLoadLabel(ex);
   const last = warm ? null : prevWork[ex.sets.slice(0, i).filter(x => !isWarmup(x)).length];
-  const logged = ex.sets.filter(x => x.completed);
   /* The weight caption names the unit, so last time's set repeats it only when it differs. */
   const lastText = last && (exerciseLoadLabel(ex, last.unit || 'kg') === unit ? doneSetText(last, ex) : setSummary(last, ex));
   const target = v => warm || v == null ? '' : ' (target ' + esc(v) + ')';
   const step = (field, dir, name) => '<button type="button" class="btn one-set-step" id="' + (dir < 0 ? 'sm-' : 'sp-') + field + '" data-action="one-set-step" data-id="' + id + '" ' +
     'data-field="' + field + '" data-dir="' + dir + '" aria-label="' + (dir < 0 ? 'Less ' : 'More ') + name + '">' + (dir < 0 ? '−' : '+') + '</button>';
   const wrap = (field, label) => {
-    const load = isLoadField(field), name = load ? 'weight' : timed ? 'seconds' : 'reps';
+    const load = isLoadField(field), name = load ? 'weight' : field === 'rir' ? 'RIR' : timed ? 'seconds' : 'reps';
     const cap = load ? (field === 'addedWeight' ? 'Added' : per === 2 ? 'Per hand' : per > 1 ? 'Each of ' + per : 'Weight') + ' (' + esc(unit) + ')'
-      : isEffortField(field) ? metric.label + target(field === 'rir' ? t.targetRir : null)
+      : isEffortField(field) ? metric.label + target(field === 'rir' && s.rir != null && s.rir !== t.targetRir ? t.targetRir : null)
       : (timed ? 'Seconds' : 'Reps') + target(t.targetRepsMin == null ? null : targetRangeLabel(t));
-    return '<div class="one-set-field' + (isEffortField(field) ? ' is-effort' : '') + '"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
-      (isEffortField(field) ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
+    return '<div class="one-set-field' + (field === 'rpe' ? ' is-effort' : '') + '"><span class="one-set-cap" aria-hidden="true">' + cap + '</span>' +
+      (field === 'rpe' ? label : step(field, -1, name) + label + step(field, 1, name)) + '</div>';
   };
   /* What the table spells out is one line each here; a tap opens the table. */
-  const w = state.activeWorkout, clash = orderConflict(w, ex), cue = loadCueFor(ex.exerciseId, ex, {held:true});
+  const clash = orderConflict(state.activeWorkout, ex), cue = loadCueFor(ex.exerciseId, ex, {held:true});
   const lines = [clash ? '<span class="is-warn">' + (clash.kind === 'overlap' ? 'Alternates with ' : 'After ') + esc(clash.by.name) + ' · fewer reps likely</span>' : '',
     cue ? '<span class="is-cue">Load suggestion · ' + esc(loadCueState(cue)) + '</span>' : '',
     ex.notes ? '<span class="is-note">' + esc(ex.notes) + '</span>' : ''].join('');
-  /* The partner Done hands over to; a tap switches now, say because its station came free. */
-  const turn = supersetTurn(w), partner = turn && w.exercises[turn.index] !== ex ? w.exercises[turn.index] : null;
   const side = isUnilateral(ex) ? openSetSide(s) : '', Side = side && side[0].toUpperCase() + side.slice(1);
   const lastLine = lastText ? '<span>Last time ' + lastText + '</span>' : '';
   const warmups = warmupPlan(ex);
   return '<div class="one-set" role="group" aria-label="Set ' + n + ' of ' + ex.sets.length + ' for ' + esc(ex.name) + '">' +
     '<div class="one-set-head"><h3>Set ' + n + ' of ' + ex.sets.length + roleWords(s) + (side ? ' · ' + Side : '') + '</h3>' + htmlExerciseLinks(ex, false) +
       '<button type="button" class="btn set-edit-btn" data-action="edit-set" data-id="' + id + '" aria-label="Edit set ' + n + '" title="Edit set ' + n + '">' + IC.pen + '</button></div>' +
-    (partner ? '<button type="button" class="one-set-info one-set-partner" data-action="superset-switch" data-idx="' + turn.index + '" aria-label="Superset, then ' + esc(partner.name) + '. Switch to it now">' +
-      '<span>Superset · then <b>' + esc(partner.name) + '</b></span></button>' : '') +
-    (lines ? '<button type="button" class="one-set-info" data-action="sets-view" data-all="1">' + lastLine + lines + '<span class="sr-only">Show details</span></button>'
+    (lines ? '<button type="button" class="one-set-info" data-action="set-details" data-all="1">' + lastLine + lines + '<span class="sr-only">Show details</span></button>'
       : lastLine ? '<p class="one-set-info">' + lastLine + '</p>' : '') +
     '<div class="one-set-fields">' + setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:picker.field, wrap }) + '</div>' +
     '<button type="button" class="btn btn-primary one-set-done" id="sd-' + id + '" data-action="one-set-done" data-id="' + id + '" aria-label="Done' + (side && ' ' + side) + ', set ' + n + roleWords(s) + '">Done' + (side && ' ' + side) + '</button>' +
-    (logged.length ? '<p class="one-set-logged">Logged: ' + logged.map(x => doneSetText(x, ex)).join(', ') + '</p>' : '') +
+    '<div class="load-change" hidden></div>' +
   /* Warm-ups are offered until a set is logged, in the place of "Set". */
   '<div class="sets-foot">' +
     (warmups.length ? '<button type="button" class="btn" data-action="add-warmups" aria-label="Add ' + plural(warmups.length, 'warm-up set') + ' to ' + esc(ex.name) + '">' + IC.plus + '<span>' + plural(warmups.length, 'warm-up') + '</span></button>'
       : '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>') +
     '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
     '<button type="button" class="btn" id="sets-view" data-action="sets-view" data-all="1">Show all sets</button>' +
-  '</div></div>';
+  '</div>' + logFeedback(state.activeWorkout, ex, true) + '</div>';
 }
 /* The card has to end above the action bar. Measured, because the note, the
    effort field, the picker, the rest clocks and the phone's text size all
@@ -5941,9 +6112,96 @@ function watchOneSet(){
   oneSetSize.observe($('#main .ex-panel')); oneSetSize.observe($('#main .actionbar'));
 }
 window.addEventListener('resize', fitOneSet);
+/* Preview the exact destination of Done, using the same projected set as
+   the controller. An unresolved alternative requires a choice first. */
+function upcoming(ex){
+  const w = state.activeWorkout, current = ex.sets.find(s => !s.completed);
+  if (!current) return null;
+  const { index, setIndex } = workoutController().afterSet(w, current);
+  const next = w.exercises[index], set = next?.sets[setIndex];
+  if (!set || (ex.eitherOf && next !== ex && ex.eitherOf === next.eitherOf)) return null;
+  return { current, next, set, index, setIndex };
+}
+function loadUnit(ex){
+  const per = implementCountOf(ex);
+  return per > 1 ? unitLabel() + (per === 2 ? '/hand' : ' each') : exerciseLoadLabel(ex);
+}
+function tableTarget(ex, i){
+  const s = ex.sets[i], t = setTarget(ex, s);
+  const count = isWarmup(s) ? dueCount(ex, s) : targetRangeLabel(t);
+  return '<div class="set-position"><strong>Set ' + (i+1) + ' of ' + ex.sets.length + roleWords(s) +
+    (isUnilateral(ex) ? ' · ' + openSetSide(s) : '') + '</strong><span>Target ' + esc(count) +
+    (ex.unit === 'time' ? ' s' : ' reps') + '</span></div>';
+}
+function nextSummary({ next, set, setIndex, index }){
+  const t = setTarget(next, set), warm = isWarmup(set), load = shownLoad(next, set);
+  const position = setIndex || pairLetter(index) || warm || set.role
+    ? 'Set ' + (setIndex+1) + ' of ' + next.sets.length + roleWords(set) : plural(next.sets.length, 'set');
+  const count = (next.unit === 'time' ? setDuration(set) : set.reps) ?? targetRangeLabel(t);
+  const weight = next.unit === 'bw' && !load ? 'BW' : load == null ? '' :
+    (next.unit === 'bw' ? '+' : '') + fmtNum(load) + ' ' + loadUnit(next);
+  const work = next.unit === 'time' ? count + ' s' : (weight ? weight + ' × ' + count : count + ' reps');
+  const rir = set.rir ?? (warm ? null : t.targetRir);
+  return position + ' · ' + work + (isUnilateral(next) ? ' per side' : '') + (rir == null ? '' : ' · RIR ' + rir);
+}
+function nextHTML(ex){
+  const plan = upcoming(ex);
+  if (!plan || plan.next === ex) return '';
+  const { current, next, index } = plan, letter = pairLetter(index);
+  const timing = isUnilateral(ex) ? current.firstSideAt ? 'After this side' : 'After both sides' : '';
+  return '<button type="button" class="next-up" data-action="preview-next" aria-haspopup="dialog"><span>' +
+    '<span class="next-caption">Up next</span> ' + timing +
+    '<strong>' + (letter ? letter + ' · ' : '') + esc(next.name) + '</strong>' +
+    esc(nextSummary(plan)) + (sameGroupNext(ex, next) ? ' · Same muscle group' : '') + '</span>' + IC.chev + '</button>';
+}
+async function previewNext(){
+  const ex = currentExercise(), plan = ex && upcoming(ex);
+  if (!plan || plan.next === ex) return;
+  const { next, index } = plan, def = exerciseById(next.exerciseId) || {}, last = exerciseStats(next.exerciseId).last;
+  const work = next.sets.filter(s => !s.completed).map(s => {
+    const load = shownLoad(next, s), count = (next.unit === 'time' ? setDuration(s) : s.reps) ?? targetRangeLabel(setTarget(next, s));
+    return (load == null || next.unit === 'time' ? '' : fmtNum(load) + ' ' + loadUnit(next) + ' × ') + count + (next.unit === 'time' ? ' s' : '') + roleWords(s);
+  });
+  const body = [nextSummary(plan), def.equipmentKey, next.notes, def.instructions,
+    work.length > 1 && new Set(work).size > 1 ? 'Remaining sets · ' + work.join(', ') : '',
+    last ? 'Last time · ' + last.sets.filter(s => s.completed).map(s => setSummary(s,next)).join(', ') : ''].filter(Boolean).join('\n\n');
+  const go = await dialog({ title:next.name, body, buttons:[
+    { label:'Back', value:false, autofocus:true }, { label:'Start now', value:true, cls:'btn-primary' }
+  ]});
+  if (go && state.activeWorkout?.exercises[index] === next) reopenExercise(index);
+}
+function refreshLoadChange(){
+  const panel = $('#main .ex-panel'), ex = panel && currentExercise();
+  if (!ex) return;
+  const cue = panel.querySelector('.load-change');
+  if (cue) cue.hidden = true;
+  panel.querySelectorAll('.load-delta').forEach(el => { el.classList.remove('load-delta'); el.removeAttribute('data-delta'); });
+  const plan = upcoming(ex);
+  if (!plan || plan.next !== ex || ex.unit === 'time') return;
+  const { current, set } = plan, a = shownLoad(ex, current), b = shownLoad(ex, set);
+  if (a == null || b == null || a === b) return;
+  const change = (b > a ? '+' : '−') + fmtNum(roundPick(Math.abs(b-a))) + ' ' + unitLabel();
+  const kind = isWarmup(current) && !isWarmup(set) ? 'Working set' : set.role === 'backoff' ? 'Back-off' : 'Next set';
+  if (cue){
+    cue.hidden = false;
+    cue.textContent = (b > a ? '↑ ' : '↓ ') + kind + ' · ' + fmtNum(b) + ' ' + loadUnit(ex) + ' (' + change + ')';
+  } else {
+    const field = document.getElementById('sw-' + set.id)?.closest('.field');
+    if (field){ field.classList.add('load-delta'); field.dataset.delta = change; }
+  }
+}
+function logFeedback(w, ex, one){
+  const entry = ui.logged;
+  if (!entry || entry.w !== w || !w.exercises.includes(entry.ex) || !entry.ex.sets.includes(entry.s) ||
+      !(entry.half ? entry.s.firstSideAt && !entry.s.completed : entry.s.completed)){
+    ui.logged = null; return '';
+  }
+  const label = ex !== entry.ex ? entry.ex.name + ' · ' + entry.label : one || entry.half ? entry.label : entry.label.split(' · ')[0] + (entry.s.firstSide ? ' · Both sides logged' : '');
+  return '<div class="log-feedback"><span role="status">' + esc(label).replace(/RIR /g, 'RIR ') +
+    '</span><button type="button" class="link-btn" data-action="undo-log">Undo</button></div>';
+}
+
 function htmlCurrentExercise(w, ex){
-  const run = supersetRun(w, w.currentExerciseIndex);
-  const next = w.exercises[run[run.length - 1] + 1] || null;
   const stats = exerciseStats(ex.exerciseId);
   const prev = stats.last;
   const showWeight = ex.unit !== 'time';
@@ -5963,7 +6221,7 @@ function htmlCurrentExercise(w, ex){
     '<div class="sets-head" aria-hidden="true">' +
       '<span></span>' +
       (showWeight ? (implementCountOf(ex) > 1 && !bodyweight ? implementHeadHTML(ex, wLabel)
-        : '<span>' + (bodyweight ? 'Added' : 'Weight') + '<span class="narrow-hide"> (' + esc(wLabel) + ')</span></span>') : '') +
+        : '<span>' + (bodyweight ? 'Added' : 'Weight') + '<span> (' + esc(wLabel) + ')</span></span>') : '') +
       '<span>' + esc(repsLabel) + '</span>' +
       (metric ? '<span>' + metric.label + '</span>' : '') +
       '<span>Done</span><span></span>' +
@@ -5991,7 +6249,7 @@ function htmlCurrentExercise(w, ex){
         (warm ? ' is-warmup' : '') + '">' +
       '<span class="set-mark" aria-hidden="true">' +
         (setRoleMarkHTML(s) + side || (prevSet ? '<span class="prev" title="Previous session">' + prevSet + '</span>' : '')) +
-      '</span>' + setFieldsHTML(ex, s, n, metric, { picker:state.settings.valuePicker, picking:s.id === picker.setId ? picker.field : null });
+      '</span>' + setFieldsHTML(ex, s, n, metric, { live:true, picker:state.settings.valuePicker, picking:s.id === picker.setId ? picker.field : null });
     /* A long press here toggles the warm-up flag (data-longpress); a tap still
        logs the set. The set editor (pencil) holds the same toggle as a plain
        button, so the gesture is never the only way in: a keyboard has no long
@@ -6009,6 +6267,7 @@ function htmlCurrentExercise(w, ex){
     prevHTML +
     (cue ? loadCueHTML(cue, ex) : '') +
     warmupButtonHTML(ex) +
+    (currentIdx >= 0 ? tableTarget(ex, currentIdx) : '') +
     '<div class="mt-4 ' + cols + '" role="group" aria-label="Sets for ' + esc(ex.name) + '">' + setsHTML + '</div>' +
     /* A superset partner has no button here: the rest bar's other clock is
        one, and it switches to that member. */
@@ -6016,9 +6275,6 @@ function htmlCurrentExercise(w, ex){
       '<button type="button" class="btn" data-action="add-set" aria-label="Add set to ' + esc(ex.name) + '" title="Add set">' + IC.plus + '<span>Set</span></button>' +
       '<button type="button" class="btn" data-action="exercise-menu" aria-haspopup="dialog" aria-label="More for ' + esc(ex.name) + '">More…</button>' +
       (oneSetPossible(ex) ? '<button type="button" class="btn" id="sets-view" data-action="sets-view">Show one set</button>' : '') +
-      (next ? '<span class="next-up muted small">Next: <button type="button" class="link-btn" data-action="jump-to" data-idx="' + w.exercises.indexOf(next) + '" ' +
-        'aria-label="Start ' + esc(next.name) + ' now">' + esc(next.name) + '</button>' +
-        (sameGroupNext(ex, next) ? ' (' + esc(exerciseGroup(next)) + ' again)' : '') + '</span>' : '') +
     '</div>' +
   '</div>';
 }
@@ -6082,7 +6338,7 @@ function overviewSheetHTML(w){
     const joined = partnerIndex >= 0 && Math.abs(partnerIndex - i) === 1;
     const pairClass = joined ? ' ' + pairStyle + '-pair ' + pairStyle + (i < partnerIndex ? '-first' : '-last') : '';
     const marker = partnerIndex >= 0 && !joined
-      ? (pairKey === 'supersetOf' ? '<span class="superset-inline" aria-label="Superset">+</span>' : '<span class="either-inline">OR</span>') : '';
+      ? (pairKey === 'supersetOf' ? '<span class="superset-inline" aria-label="Paired exercises">+</span>' : '<span class="either-inline">OR</span>') : '';
     const isNow = i === nowIdx;
     const settled = isSettledRow(w, ex, i);
     const logged = ex.sets.filter(s => s.completed);
@@ -6111,7 +6367,7 @@ function overviewSheetHTML(w){
       '<button type="button" class="item-name ov-open" id="ov-jump-' + i + '" data-action="overview-jump" data-idx="' + i + '" ' +
           'aria-label="' + (isNow ? 'Return to ' + esc(ex.name) : (settled ? 'Reopen ' : 'Start ') + esc(ex.name) + ' now') + '">' +
         '<span class="ov-title">' + (chip ? chip + ' ' : '') + (marker ? marker + ' ' : '') + esc(ex.name) +
-          (joined && i < partnerIndex ? '<span class="sr-only">' + (pairKey === 'supersetOf' ? ' in a superset with ' : ' or ') +
+          (joined && i < partnerIndex ? '<span class="sr-only">' + (pairKey === 'supersetOf' ? ' paired with ' : ' or ') +
             esc(w.exercises[partnerIndex].name) + '</span>' : '') + '</span>' +
         (meta ? '<span class="ov-meta">' + meta + '</span>' : '') +
         '<span class="ov-chev" aria-hidden="true">' + IC.chev + '</span></button>' +
@@ -6132,12 +6388,12 @@ function ovActionHTML(label, attrs, aside){
 }
 /* The session's less frequent actions, one tap behind More… beside Finish. An
    action that cannot run is left out. On a phone the workout screen has no
-   app header, so the other screens are listed here. Discarding is a
-   choice in Finish. */
+   app header, so the other screens are listed here. */
 function overviewMenuItems(){
   const w = state.activeWorkout, items = []; if (!w) return items;
   const add = (label, run, hint, cls) => items.push({ label, run, hint, cls });
-  if (canPairSession(w)) add('Superset…', () => actions['pair-open']({ scope:'session', kind:'supersetOf' }), 'This workout only.');
+  if ($('.fit-6 .one-set')) add('Show all sets', () => { ui.overviewOpen = false; actions['sets-view']({ all:true }); });
+  if (canPairSession(w)) add('Pair exercises…', () => actions['pair-open']({ scope:'session', kind:'supersetOf' }), 'This workout only.');
   /* for a session that does not show your level; History's editor has the
      same choice as a tool row (progressionToolHTML) */
   if (w.exercises.length && w.exercises.every(ex => ex.excludeFromProgression))
@@ -6146,6 +6402,7 @@ function overviewMenuItems(){
   if (!$('.app-header').getClientRects().length)
     [['history','History'], ['exercises','Exercises'], ['settings','Settings']].forEach(([view, label], i) =>
       add('Go to ' + label, () => navigate(view), i === 2 ? 'The workout keeps running on these screens.' : ''));
+  add('Discard workout…', confirmDiscardWorkout, '', 'btn-danger');
   return items;
 }
 function openOverviewMenu(){ actionMenu('Session', $('#overview-more'), overviewMenuItems(), 'More for this session'); }
@@ -6205,7 +6462,7 @@ function overviewSubtitle(w){
    pager. */
 function htmlActionBar(ex){
   return '<div class="actionbar" id="timer-panel" aria-label="Rest timer">' +
-    (ex ? valuePickerHTML(ex) : '') +
+    (ex ? nextHTML(ex) + valuePickerHTML(ex) : '') +
     '<div class="ab-drain" aria-hidden="true"><i id="timer-fill"></i></div>' +
     '<div class="ab-rows">' +
       '<div id="timer-slots" class="ab-slots" hidden></div>' +
@@ -6214,6 +6471,7 @@ function htmlActionBar(ex){
         '<span id="timer-others" class="ab-others" aria-label="Other rests" hidden></span>' +
       '</div>' +
       '<div class="ab-row ab-timer">' +
+        '<span id="rest-scope" hidden></span><span id="side-times" hidden></span>' +
         '<output id="timer-time" class="ab-time" aria-label="Rest time remaining">' + fmtClock(timer.remaining) + '</output>' +
         '<button type="button" class="btn" id="timer-toggle" data-action="timer-toggle">' + IC.play + '<span>Start</span></button>' +
         '<button type="button" class="btn ab-icon" id="timer-reset" data-action="timer-reset" ' +
@@ -6229,7 +6487,11 @@ function htmlActionBar(ex){
    timer needed to be. The picker opens in a dialog, so the band holds a
    button only. */
 function htmlAddExerciseTool(){
-  if (!state.activeWorkout || !addExerciseOptions()) return '';
+  if (!state.activeWorkout) return '';
+  if (!addExerciseOptions()) return state.activeWorkout.exercises.length ? '' :
+    '<button type="button" class="btn btn-primary" data-action="session-new-exercise">New exercise</button>';
+  if (!state.activeWorkout.exercises.length)
+    return '<button type="button" class="btn btn-primary" id="session-add-open" data-action="add-exercise-open">' + IC.plus + 'Add exercise…</button>';
   return ovActionHTML('Add exercise…', 'id="session-add-open" data-action="add-exercise-open"', 'at the end');
 }
 /* What is already in the session is dropped from the list rather than
@@ -6417,7 +6679,7 @@ function routineDetailHTML(r){
       html += '<div role="listitem" class="detail-item' +
           (pairStyle ? ' ' + pairStyle + '-pair ' + pairStyle + (gi === 0 ? '-first' : '-last') : '') + '">' +
         '<p class="detail-item-name">' + esc(name) +
-          (gi === 0 && group.length > 1 ? '<span class="sr-only">' + (pairStyle === 'superset' ? ', in a superset with ' : ', or ') +
+          (gi === 0 && group.length > 1 ? '<span class="sr-only">' + (pairStyle === 'superset' ? ', paired with ' : ', or ') +
             esc(partner ? partner.name : 'its alternative') + '</span>' : '') + '</p>' +
         '<p class="detail-item-target">' + esc(routineItemTarget(it, e)) + '</p>' +
         (last ? '<p class="detail-item-last">Last · ' + esc(relDays(last.date)) + ': ' +
@@ -6451,9 +6713,9 @@ function exerciseDetailHTML(e){
     ['Movement', familyLabel(e.movementFamily)],
     ['Muscle group', exerciseGroup(e) + (normalizeGroup(e.group) ? ' (set by hand)' : ' (from movement)')]];
   if (e.equipmentKey) facts.push(['Equipment', e.equipmentKey]);
-  if (e.straightSetsOnly) facts.push(['Straight sets only', 'Yes: warns when paired in a superset']);
+  if (e.straightSetsOnly) facts.push(['Straight sets only', 'Yes: warns when paired']);
   facts.push(['Rest', normalizeRestSeconds(e.restSeconds) != null ? fmtClock(normalizeRestSeconds(e.restSeconds)) + ' (this exercise)' : fmtClock(state.settings.defaultRest) + ' (Settings)']);
-  if (e.unilateral) facts.push(['Unilateral exercise', 'Yes: two taps per set, ' + state.settings.unilateralStart + ' side first (Settings)']);
+  if (e.unilateral) facts.push(['One side at a time', 'Yes: two taps per set, ' + state.settings.unilateralStart + ' side first (Settings)']);
   const dl = rows => '<dl class="detail-facts">' + rows.map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + v + '</dd>').join('') + '</dl>';
   let html = '<div class="detail-section">' + dl(facts.map(([k, v]) => [k, esc(v)])) +
     (e.notes ? '<p class="detail-note quote">“' + esc(e.notes) + '”</p>' : '') +
@@ -6494,18 +6756,12 @@ function workoutDetailActions(w){
 /* ---------- ROUTINES ---------- */
 function viewRoutines(){
   const plans = sortedPlans(), routines = stableRoutines();
-  /* With no routines the header is just the title: the empty state below
-     carries New routine and Import. */
-  const noRoutines = !state.routines.length;
   const startEmptyButton = '<button type="button" class="btn" data-action="start-empty">' + IC.plus + '<span>Start empty session</span></button>';
-  const head = '<div class="view-head"><div><h1>Workout</h1></div>' +
-    (ui.routineDraft || noRoutines ? '' : '<div class="view-actions routine-actions">' +
-      /* Start is this screen's main action, so New routine stays secondary */
+  const head = '<div class="view-head"><h1>Workout</h1></div>';
+  const tools = '<div class="view-actions routine-actions mt-4">' +
       '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New template</span></button>' +
       '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
-      startEmptyButton +
-      '</div>') +
-  '</div>';
+      startEmptyButton + '</div>';
   if (ui.routineDraft) return head + htmlRoutineEditor();
 
   /* What is ahead comes first: plans, then routines, then the last session. */
@@ -6517,13 +6773,11 @@ function viewRoutines(){
       startEmptyButton + '</div></div>';
     return head + html + lastSessionHTML();
   }
-  /* Start sits on one row: the top routine, the one "s" starts too (the most
-     pressing plan, else the first routine). Every other row opens its sheet,
-     which has its own Start. */
-  const topId = defaultRoutineId();
+  /* Only a scheduled plan gets extra emphasis. */
+  const topId = plans[0]?.r.id;
   const row = (r, day) => {
     const names = routineGroups(r.items).map(g => g.map(it => (exerciseById(it.exerciseId) || {}).name || '(removed)').join(' or ')).join(', ');
-    return '<li class="list-row is-openable' + (r.id === topId ? ' is-top' : '') + '">' +
+    return '<li class="list-row is-openable has-start">' +
       '<button type="button" class="list-open" ' + detailRowAttrs('routine', r.id, r.name, detailRowId('routine', r.id) + '-meta') + '>' +
         '<span class="list-main">' +
           '<span class="list-name">' + esc(r.name) + (day && day.overdue ? ' <span class="tag tag-warn">Overdue</span>' : '') + '</span>' +
@@ -6531,19 +6785,19 @@ function viewRoutines(){
             routineSummary(r.items) + ' · ' + esc(names) + '</span>' +
         '</span>' + IC.chev +
       '</button>' +
-      (r.id === topId ? '<span class="list-actions">' +
-        '<button type="button" class="btn btn-sm btn-primary" data-action="routine-start" data-id="' + esc(r.id) + '" aria-label="Start ' + esc(r.name) + '">' + IC.play + '<span>Start</span></button>' +
-      '</span>' : '') + '</li>';
+      '<span class="list-actions">' +
+        '<button type="button" class="btn btn-sm' + (r.id === topId ? ' btn-primary' : '') + '" data-action="routine-start" data-id="' + esc(r.id) + '" aria-label="Start ' + esc(r.name) + '">' + IC.play + '<span>Start</span></button>' +
+      '</span></li>';
   };
   if (plans.length){
     html += '<div class="section-title"><h2>Planned</h2><span class="rule"></span></div>' +
       '<ul class="list mb-4" aria-label="Planned sessions">' + plans.map(({ r, day }) => row(r, day)).join('') + '</ul>';
   }
   if (routines.length){
-    html += (plans.length ? '<div class="section-title"><h2>Templates</h2><span class="rule"></span></div>' : '') +
+    html += '<div class="section-title"><h2>Templates</h2><span class="rule"></span></div>' +
       '<ul class="list" aria-label="Templates">' + routines.map(r => row(r, null)).join('') + '</ul>';
   }
-  return head + html + lastSessionHTML();
+  return head + html + tools + lastSessionHTML();
 }
 function lastSessionHTML(){
   const last = sortedWorkouts()[0];
@@ -6551,7 +6805,7 @@ function lastSessionHTML(){
   return '<section class="panel last-session mt-4" aria-label="Last session">' +
     '<button type="button" class="list-open" data-action="go-history" aria-describedby="last-session-go">' +
       '<span class="list-main last-session-row">' +
-        '<strong>Last session</strong>' +
+        '<strong>' + (last.sample ? 'Sample session' : 'Last session') + '</strong>' +
         '<span class="small">' + esc(last.routineName) + '</span>' +
         '<span class="muted small">' + fmtDate(last.startedAt) + ' · ' + plural(workoutSets(last), 'set') + ' · ' + fmtNum(workoutVolume(last)) + ' ' + unitLabel() + '</span>' +
       '</span><span class="sr-only" id="last-session-go">Open history</span>' + IC.chev +
@@ -6741,7 +6995,7 @@ function htmlRoutineEditor(){
     const groupIndex = groups.findIndex(group => group.includes(it));
     const moveName = partner ? name + ' and ' + (partnerDef ? partnerDef.name : 'alternative') : name;
     const pairStyle = pairKey === 'supersetOf' ? 'superset' : 'either';
-    const pairSr = pairKey === 'supersetOf' ? ' in a superset with ' : ' or ';
+    const pairSr = pairKey === 'supersetOf' ? ' paired with ' : ' or ';
     const timed = e && e.unit === 'time';
     const loaded = e && e.unit !== 'time';
     const bodyweight = e && e.unit === 'bw';
@@ -6789,7 +7043,7 @@ function htmlRoutineEditor(){
     if (flag) html += '<div class="superset-warning" role="note">' +
       '<p><strong>Worth a second look:</strong> ' + esc(flag.reasons.join('; ')) + '.</p>' +
       '<div class="superset-warning-actions">' +
-        '<button type="button" class="btn btn-sm" data-action="superset-keep" data-group="' + esc(flag.supersetOf) + '">Keep superset</button>' +
+        '<button type="button" class="btn btn-sm" data-action="superset-keep" data-group="' + esc(flag.supersetOf) + '">Keep pair</button>' +
         '<button type="button" class="btn btn-sm" data-action="superset-split" data-group="' + esc(flag.supersetOf) + '">Split into straight sets</button>' +
       '</div></div>';
   });
@@ -6955,7 +7209,7 @@ function historyTabsHTML(){
 const historyPanel = (id, body) => '<div class="history-panel" data-history-panel="' + id + '"' + (historyTab() === id ? '' : ' hidden') + '>' + body + '</div>';
 function viewHistoryContent(){
   const head = '<div class="view-head"><div class="is-line"><h1>History</h1>' +
-    '<p class="view-sub">' + plural(state.workouts.length, 'logged workout') + '</p></div></div>';
+    '<p class="view-sub">' + plural(state.workouts.length, 'logged workout') + (state.workouts.some(w => w.sample) ? ' · includes sample data' : '') + '</p></div></div>';
   const ws = sortedWorkouts().map(visibleHistoryWorkout);
   if (!ws.length){
     const manager = htmlLoadCueManager();
@@ -7011,7 +7265,7 @@ function viewHistoryContent(){
            long ago it was share the muted line under it, which keeps the time
            axis of the list readable without the date fighting the name for
            attention. */
-        '<span class="hist-cell hist-title"><b>' + esc(w.routineName) + '</b>' +
+        '<span class="hist-cell hist-title"><b>' + (w.sample ? 'Sample · ' : '') + esc(w.routineName) + '</b>' +
           '<span class="k">' + fmtDate(w.startedAt) + ' · ' + relDays(w.startedAt) +
             (w.exercises.some(ex => ex.excludeFromProgression) ? ' <span class="status-chip skip">Not in progression</span>' : '') + '</span>' +
           (query ? '<span class="k">' + esc(w.exercises.filter(ex => normalizedExerciseName(ex.name).includes(query) ||
@@ -7952,7 +8206,7 @@ function settingsContext(){
   return {
     state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
     cloudSummaryText,storageAttention:hasRescuedData,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
-    historyImportSummaryHTML,oneSetView
+    historyImportSummaryHTML,oneSetView,pinPicker
   };
 }
 function viewSettings(){return LiftlogSettings.render(settingsContext());}
@@ -8016,12 +8270,20 @@ const actions = {
   'go-history'(){ navigate('history'); },
   'routine-start'(d){ startRoutine(d.id); },
   'start-empty'(){ startEmpty(); },
+  'session-new-exercise'(){ navigate('exercises'); actions['ex-form-toggle'](); },
   'add-exercise-open'(){ openAddExerciseDialog(); },
 
-  'toggle-set'(d, el, e){ if (!repeatedSetTap(e)) toggleSet(d.id); },
+  'toggle-set'(d, el, e){
+    if (repeatedSetTap(e)) return;
+    if (el.getAttribute('aria-pressed') === 'true'){ ui.logged = null; toggleSet(d.id); }
+    else logPickedSet(d.id, null);
+  },
   'one-set-done'(d, el, e){ if (!repeatedSetTap(e)) logPickedSet(d.id, null); },
   'one-set-step'(d, el){ stepSetValue(d.id, d.field, Number(d.dir), el.id); },
-  'sets-view'(d){ ui.allSetsFor = d.all ? allSetsKey(currentExercise()) : null; ui.focus = 'sets-view'; render(); },
+  'set-details'(){ ui.allSetsFor = allSetsKey(currentExercise()); ui.focus = 'sets-view'; render(); },
+  'sets-view'(d){ setOneSetView(!d.all); ui.focus = 'sets-view'; render(); },
+  'preview-next'(){ previewNext(); },
+  'undo-log'(){ const logged = ui.logged; ui.logged = null; logged?.undo(); },
   'pick-open'(d){ openPicker(d.id, d.fieldPick); },
   'pick-value'(d, el, e){
     if (repeatedLogPick(e)) return;
@@ -8136,12 +8398,12 @@ const actions = {
   'pair-close'(){ closePairDialog(false); },
   'pair-add'(){ addPair(); },
   /* the two answers to a flagged superset in the routine editor */
-  'superset-keep'(d){ if (keepSuperset(d.group)){ ui.focus = 'routine-form'; render(); toast('Superset kept'); } },
+  'superset-keep'(d){ if (keepSuperset(d.group)){ ui.focus = 'routine-form'; render(); toast('Pair kept'); } },
   'superset-split'(d){ if (splitSuperset(d.group)){ ui.focus = 'routine-form'; render(); toast('Split into straight sets'); } },
   'pair-unpair'(d){
     if (!pairScope().unpair(d.group)) return;
     closePairDialog(true);
-    if (ui.pairScope === 'session') toast('Superset split for this workout');
+    if (ui.pairScope === 'session') toast('Pair split for this workout');
   },
   'ritem-rm'(d){ removeRoutineItem(Number(d.idx)); },
   'ritem-plan'(d, el){ openSetPlanEditor(Number(d.idx), el && el.id ? el.id : 'ri-plan-' + d.idx); },
@@ -8158,8 +8420,8 @@ const actions = {
   /* Superset or either of, then the pair picker for that kind. */
   'pair-choose'(){
     actionMenu('Pair exercises', 'routine-pair-open', [
-      { label:'Superset…', hint:'Alternate two exercises set by set.', run:() => openPairDialog('routine', 'supersetOf') },
-      { label:'Either of…', hint:'Do one or the other in a workout.', run:() => openPairDialog('routine', 'eitherOf') }]);
+      { label:'Pair exercises…', hint:'Alternate two exercises set by set.', run:() => openPairDialog('routine', 'supersetOf') },
+      { label:'Exercise alternatives…', hint:'Do one or the other in a workout.', run:() => openPairDialog('routine', 'eitherOf') }]);
   },
   /* Back to one target for every set: the item's own summary figures. */
   'ritem-clear-plan'(d){
@@ -8540,7 +8802,7 @@ const SORTABLES = {
       const wasCurrent = currentExercise();
       const { landed, ended } = moveSessionExercise(w, from, to);
       save();
-      if (ended) toast('Superset split for this workout');
+      if (ended) toast('Pair split for this workout');
       ui.focus = focus || ('ov-grip-' + landed);
       render();
       const nowCurrent = currentExercise();
@@ -8725,6 +8987,7 @@ const binders = {
       const ex = currentExercise(); if (!ex) return;
       const s = ex.sets.find(x => x.id === t.dataset.id); if (!s) return;
       s[t.dataset.field] = normalizeSetNumber(t.dataset.field, inputLoad(t));
+      if (isLoadField(t.dataset.field)) refreshLoadChange();
       save({changed:['activeWorkout']});
     };
     const w=state.activeWorkout;if(!w)return write();
@@ -8782,7 +9045,7 @@ const changeHandlers = {
   'unilateral-start'(t){
     if (!SIDES.includes(t.value)) return;
     state.settings.unilateralStart = t.value; save(); render();
-    toast('Unilateral exercises start on the ' + t.value + ' side');
+    toast('Start on the ' + t.value + ' side');
   },
   'effort-metric'(t){
     state.settings.effortMetric = t.value; save();
@@ -8819,6 +9082,10 @@ const changeHandlers = {
     if (t.checked && key === 'vibrate') buzz();
     toast(SETTING_LABEL[key] + ' ' + (t.checked ? 'on' : 'off'));
   },
+  'pin-picker'(t){
+    pinPicker = t.checked;
+    try{ localStorage.setItem(LS_PIN_PICKER, pinPicker ? '1' : '0'); }catch(e){ /* session only */ }
+  },
   'one-set-view'(t){ setOneSetView(t.checked); toast('One-set view ' + (t.checked ? 'on' : 'off')); },
   'load-step'(t){
     const n = toNum(t.value);
@@ -8853,7 +9120,7 @@ const changeHandlers = {
     toast(adjusted ? 'Time updated. The end moved to the start time, since it cannot come first.' :
       (field === 'startedAt' ? 'Start time updated' : 'End time updated'));
   },
-  'set-weight'(t){ cascadeWeight(t.dataset.id, normalizeSetNumber(t.dataset.field, inputLoad(t))); },
+  'set-weight'(t){ cascadeWeight(t.dataset.id, normalizeSetNumber(t.dataset.field, inputLoad(t))); refreshLoadChange(); },
   'set-reps'(t){
     const ex = currentExercise();
     setReps(t.dataset.id, normalizeSetNumber(ex && ex.unit === 'time' ? 'durationSeconds' : 'reps', t.value));

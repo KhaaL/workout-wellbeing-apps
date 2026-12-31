@@ -22,8 +22,8 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     const visible = loc => loc.evaluate(el => el.innerText.trim());
 
-    /* 1. Header buttons: New template and New exercise are outlined, not filled. */
-    assert.equal(await page.locator('.view-head [data-action="routine-new"]').evaluate(b => b.classList.contains('btn-primary')), false);
+    /* 1. Create buttons: New template and New exercise are outlined, not filled. */
+    assert.equal(await page.locator('.routine-actions [data-action="routine-new"]').evaluate(b => b.classList.contains('btn-primary')), false);
     await page.evaluate(() => window.testAPI.navigate('exercises'));
     assert.equal(await page.locator('.view-head [data-action="ex-form-toggle"]').evaluate(b => b.classList.contains('btn-primary')), false);
 
@@ -39,14 +39,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('#detail-edit').click();
     assert.equal(await visible(page.locator('#routine-form .target-weight .cap')), 'Weight');
 
-    /* 4. The empty finish dialog: Cancel left, Save anyway right, Discard workout apart on its own line. */
+    /* 4. The empty finish dialog: Cancel left, Save anyway right. */
     await page.evaluate(() => { const t = window.testAPI; t.ui.routineDraft = null; t.startRoutine('r'); t.navigate('today'); });
     await page.locator('#overview-toggle-btn').click(); await page.locator('#overview-finish').click();
     const dlg = page.getByRole('dialog', { name:'No sets completed' });
     const boxes = await dlg.locator('button').evaluateAll(bs => bs.map(b => { const r = b.getBoundingClientRect(); return { t:b.textContent, x:Math.round(r.x), y:Math.round(r.y) }; }));
-    const [cancel, save, discard] = ['Cancel', 'Save anyway', 'Discard workout'].map(t => boxes.find(b => b.t === t));
+    const [cancel, save] = ['Cancel', 'Save anyway'].map(t => boxes.find(b => b.t === t));
     assert.ok(cancel.y === save.y && cancel.x < save.x, 'Cancel and Save anyway side by side, Cancel left');
-    assert.ok(discard.y > save.y, 'Discard workout below them');
+    assert.equal(boxes.length, 2, 'Discard is separate from saving');
     await dlg.getByRole('button', { name:'Cancel' }).click();
 
     assert.deepEqual(errors, []);

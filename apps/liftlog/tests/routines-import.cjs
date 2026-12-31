@@ -30,19 +30,19 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.match(await page.locator('#toast-region').textContent(), /Imported 2 templates and 1 plan/);
 
     /* With templates, Import is an outlined button the size of New template, to its right. */
-    const quiet = page.locator('.view-head .file-btn');
-    assert.equal(await quiet.count(), 1, 'the header shows an import button');
+    const quiet = page.locator('.routine-actions .file-btn');
+    assert.equal(await quiet.count(), 1, 'the template tools show an import button');
     assert.equal((await quiet.textContent()).trim(), 'Import');
-    const [q, n] = [await quiet.locator('span').boundingBox(), await page.locator('.view-head [data-action="routine-new"]').boundingBox()];
+    const [q, n] = [await quiet.locator('span').boundingBox(), await page.locator('.routine-actions [data-action="routine-new"]').boundingBox()];
     assert.ok(Math.abs(q.height - n.height) <= 1, 'the import button is the height of New template');
     assert.ok(q.x > n.x + n.width, 'the import button sits to the right of New template');
     await quiet.locator('input').setInputFiles(file);
     await page.waitForFunction(() => /skipped/.test(document.querySelector('#toast-region').textContent));
     assert.equal(await page.evaluate(() => window.testAPI.state.routines.length), 3, 'importing the same file again adds nothing');
 
-    /* The editor replaces the header's actions. */
-    await page.locator('.view-head [data-action="routine-new"]').click();
-    assert.equal(await page.locator('.view-head input[data-change="import-routines"]').count(), 0, 'the template editor has no import button');
+    /* The editor replaces the template tools. */
+    await page.locator('.routine-actions [data-action="routine-new"]').click();
+    assert.equal(await page.locator('.routine-actions input[data-change="import-routines"]').count(), 0, 'the template editor has no import button');
 
     /* Settings' format reference opens and lists every field, the last one included. */
     await page.evaluate(() => { window.testAPI.navigate('settings'); document.querySelectorAll('details').forEach(d => { d.open = true; }); });

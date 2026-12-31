@@ -132,11 +132,13 @@ const lib = [
     });
     assert.equal(await page.locator('.overview-row').nth(1).locator('.status-chip.warm').first().textContent(), 'back again: same muscle group as Seated Cable Row');
     await page.evaluate(() => { const t = window.testAPI; t.ui.overviewOpen = false; t.render(); });
-    assert.equal(await page.locator('#main .next-up').textContent(), 'Next: Face Pull (back again)', 'the Next line warns ahead');
+    assert.equal(await page.locator('#main .next-up').count(), 0);
+    await page.evaluate(() => { const t = window.testAPI; t.toggleSet(t.state.activeWorkout.exercises[0].sets[0].id); });
+    assert.match(await page.locator('#main .next-up').textContent(), /Face Pull.*Same muscle group/);
     await page.evaluate(() => {
       const t = window.testAPI; t.ui.overviewOpen = false;
       const row = t.state.activeWorkout.exercises[0];
-      row.sets.forEach(s => t.toggleSet(s.id));
+      row.sets.filter(s => !s.completed).forEach(s => t.toggleSet(s.id));
     });
     const live = await page.evaluate(() => {
       const t = window.testAPI, fp = t.state.activeWorkout.exercises[1];

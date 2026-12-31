@@ -28,7 +28,7 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the bench rests');
     await page.locator('#overview-toggle-btn').click();
     await page.locator('#overview-more').click();
-    await page.getByRole('button', { name:'Superset…' }).click();
+    await page.getByRole('button', { name:'Pair exercises…' }).click();
     await page.locator('#pair-first').selectOption({ label:'Bench Press · #1' });
     await page.locator('#pair-second').selectOption({ label:'Seated Row · #2' });
     await page.locator('#pair-add').click();
@@ -37,8 +37,8 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     assert.equal(await onScreen(), 'Seated Row', 'closing the overview shows the member that is not resting');
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.id), 'ex-panel-top', 'focus lands on the exercise');
     const slots = () => page.locator('#timer-slots .ab-slot').evaluateAll(els => els.map(el => (el.classList.contains('is-current') ? '*' : '') +
-      el.querySelector('.ab-slot-name').textContent + ': ' + el.querySelector('.ab-slot-next').textContent.replace(/\d+:\d\d$/, 'm:ss')));
-    assert.deepEqual(await slots(), ['Bench Press: set 2 in m:ss', '*Seated Row: set 1 now'], 'the bench clock keeps counting in its own place, toward its next set');
+      el.querySelector('.ab-slot-name').textContent + ': ' + el.querySelector('.ab-slot-next, .ab-slot-now').textContent.replace(/\d+:\d\d$/, 'm:ss')));
+    assert.deepEqual(await slots(), ['A · Bench Press: m:ss', '*B · Seated Row: Ready'], 'the bench clock keeps counting in its own place, toward its next set');
 
     /* 2. Both resting: the member on screen stays, whatever tab was visited. */
     await page.locator('#main .set-done-btn').first().click();
@@ -82,14 +82,16 @@ const lib = [['bench', 'Bench Press', 'horizontal_push'], ['row', 'Seated Row', 
     /* 6. A resting partner's clock is a button that switches to it; the clock of the member on screen is not. */
     await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     assert.equal(await onScreen(), 'Seated Row', 'a bench set hands over to the row');
-    assert.equal((await slots())[0], 'Bench Press: set 3 in m:ss');
+    assert.equal((await slots())[0], 'A · Bench Press: m:ss');
     await page.locator('#timer-slots button.ab-slot').click();
     assert.equal(await onScreen(), 'Bench Press', 'tapping the partner\u2019s clock switches to it');
-    assert.equal(await page.locator('#timer-slots button.ab-slot').evaluate(b => b.querySelector('.ab-slot-name').textContent), 'Seated Row', 'only the other member\u2019s clock is a button');
+    assert.equal(await page.locator('#timer-slots button.ab-slot').evaluate(b => b.querySelector('.ab-slot-name').textContent), 'B · Seated Row', 'only the other member\u2019s clock is a button');
 
     /* 7. The Next name under the sets opens that exercise. */
-    await page.locator('#main .next-up .link-btn').click();
-    assert.equal(await onScreen(), 'Cable Curl', 'tapping Next opens the next exercise');
+    await page.locator('#main .next-up').click();
+    assert.equal(await onScreen(), 'Bench Press', 'preview leaves the current exercise in place');
+    await page.getByRole('button', { name:'Start now' }).click();
+    assert.equal(await onScreen(), 'Seated Row', 'Start now opens the partner');
 
     assert.deepEqual(errors, []);
     console.log('superset-return: 15 checks passed');

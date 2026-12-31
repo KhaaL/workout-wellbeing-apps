@@ -9,7 +9,8 @@ const steps='# Setup\nSeat height 4.\n\n1. Brace\n2. Press\n   - exhale at the t
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   await context.route('**/*',route=>route.request().url().startsWith('https://liftlog.test/')?route.fulfill({contentType:'text/html',body:html}):route.abort());
   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('https://liftlog.test/');
+  await page.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); });
+    await page.goto('https://liftlog.test/');
   await page.evaluate(()=>window.testAPI.navigate('exercises'));
   await page.locator('[data-action="ex-form-toggle"]').first().click();
   const form=page.locator('form[data-form="ex-new"]');

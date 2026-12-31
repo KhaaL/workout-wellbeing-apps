@@ -1,4 +1,4 @@
-// One-set view (trial): the card shows the next set with plus, minus and Done; the table stays one tap away. node apps/liftlog/tests/one-set-view.cjs after npm run build.
+// One-set view shows the next set with plus, minus and Done. The layout preference survives reload.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -26,11 +26,11 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     /* What the card shows: each field's value, or the placeholder that stands for it. */
     const shown = () => card.locator('input').evaluateAll(all => all.map(i => i.value || i.placeholder).join(' | '));
 
-    /* 1. Off by default. The switch is stored on the device and stays out of saved data. */
+    /* 1. On by default on a new touch device. The switch is stored on the device and stays out of saved data. */
     await begin([item('squat'), item('row')]);
-    assert.equal(await card.count(), 0); assert.equal(await table.count(), 3);
+    assert.equal(await card.count(), 1); assert.equal(await table.count(), 0);
     await page.evaluate(() => window.testAPI.navigate('settings'));
-    const flip = page.locator('#sw-one-set'); assert.equal(await flip.isChecked(), false);
+    const flip = page.locator('#sw-one-set'); assert.equal(await flip.isChecked(), true);
     await flip.check();
     assert.equal(await page.evaluate(() => localStorage.getItem('liftlog.v1.one-set-view')), '1');
     assert.equal(await page.evaluate(() => { window.testAPI.flushSave(); return /oneSet/i.test(JSON.stringify(window.testAPI.state)); }), false);
@@ -49,11 +49,11 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     assert.equal(await card.locator('h3').textContent(), 'Set 2 of 3');
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains('one-set-done')), true, 'the next Done has the focus');
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the rest starts');
-    assert.match(await page.locator('.one-set-logged').textContent(), /^Logged: 42.5 × 9$/);
+    assert.match(await page.locator('.log-feedback').textContent(), /42.5 kg × 9/);
 
     /* 3. Undo reopens the set with its figures. A double tap on Done logs one set. */
-    assert.match(await page.locator('#toast-region').textContent(), /Set 1 logged\s*Undo/);
-    await page.locator('#toast-region button', { hasText:'Undo' }).tap();
+    assert.match(await page.locator('.log-feedback').textContent(), /Set 1 logged.*Undo/);
+    await page.locator('.log-feedback button', { hasText:'Undo' }).tap();
     assert.deepEqual((await sets())[0], [false, 42.5, 9]); assert.equal(await card.locator('h3').textContent(), 'Set 1 of 3');
     await page.waitForTimeout(600);
     await page.evaluate(() => { window.testAPI.setTapGap = 500; });
@@ -74,6 +74,7 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     assert.equal(await table.count(), 3); assert.equal(await card.count(), 0);
     await page.locator('#sets-view').tap(); assert.equal(await card.count(), 1);
     await page.locator('#sets-view').tap(); await page.locator('#btn-next-ex').tap();
+    assert.equal(await table.count(), 3); await page.locator('#sets-view').tap();
     assert.equal(await card.count(), 1); assert.equal(await page.locator('#workout-title').textContent(), 'Row');
 
     /* 6. Typed figures reach the button and the log; the last set moves on. */
@@ -87,6 +88,18 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     await begin([item('plank', { weight:null, repsMin:30, repsMax:45 })]);
     assert.equal(await shown(), '30'); await step('More seconds'); assert.equal(await shown(), '35');
     assert.equal(await card.locator('input').count(), 1, 'a timed set has no weight');
+    await begin([item('squat', { targetRir:2 })]);
+    assert.equal(await shown(), '40 | 8 | 2');
+    const effort = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets.map(s => s.rir ?? null));
+    assert.deepEqual(await effort(), [null, null, null]);
+    await done.tap();
+    assert.deepEqual(await effort(), [2, null, null]);
+    await step('More RIR'); assert.equal(await shown(), '40 | 8 | 3');
+    for (let i = 0; i < 4; i++) await step('Less RIR');
+    await done.tap();
+    assert.deepEqual(await effort(), [2, 0, null]);
+    await begin([item('squat', { targetRir:10 })]);
+    await step('More RIR'); assert.equal(await shown(), '40 | 8 | 10');
     await begin([item('dip', { weight:null })], 'rir');
     await step('More weight'); assert.equal(await shown(), '2.5 | 8 | –');
     assert.equal(await card.locator('input[id^="se-"]').inputValue(), '');
@@ -99,7 +112,7 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     await done.tap(); assert.equal(await card.locator('h3').textContent(), 'Set 2 of 3');
 
     /* 8a. A unilateral set takes one Done per side, each with its own Undo; figures typed in between stay. */
-    const heading = () => card.locator('h3').textContent(), undo = () => page.locator('#toast-region button', { hasText:'Undo' }).tap();
+    const heading = () => card.locator('h3').textContent(), undo = () => page.locator('.log-feedback button', { hasText:'Undo' }).tap();
     const half = () => page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets[0].firstSide ?? null);
     await begin([item('one')]);
     assert.equal(await heading(), 'Set 1 of 3 · Left'); assert.equal(await done.textContent(), 'Done left');
@@ -107,7 +120,7 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     assert.equal(await heading(), 'Set 1 of 3 · Right'); assert.equal(await done.textContent(), 'Done right');
     assert.equal(await half(), 'left'); assert.equal((await sets())[0][0], false);
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), true, 'the left side rests');
-    assert.match(await page.locator('#toast-region').textContent(), /Set 1: left side done/);
+    assert.match(await page.locator('.log-feedback').textContent(), /Set 1 · left side logged/);
     await step('More reps'); await undo();
     assert.equal(await half(), null); assert.equal(await heading(), 'Set 1 of 3 · Left'); assert.equal(await shown(), '40 | 9');
     assert.equal(await page.evaluate(() => window.testAPI.timer.running), false, 'its rest is taken back');
@@ -122,12 +135,12 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
     await page.evaluate(() => { window.testAPI.setTapGap = 0; });
 
     /* 8b. In a superset Done hands over to the partner, the line names it, and a tap on the line switches early. */
-    const title = () => page.locator('#workout-title').textContent(), partner = card.locator('.one-set-partner');
+    const title = () => page.locator('#workout-title').textContent(), partner = page.locator('.next-up');
     await begin([item('squat', { sets:2, supersetOf:'s' }), item('row', { sets:1, supersetOf:'s' })]);
-    assert.equal(await partner.textContent(), 'Superset · then Row');
-    await done.tap(); assert.equal(await title(), 'Row'); assert.equal(await partner.textContent(), 'Superset · then Squat');
+    assert.match(await partner.textContent(), /B · Row/);
+    await done.tap(); assert.equal(await title(), 'Row'); assert.match(await partner.textContent(), /A · Squat/);
     await undo(); assert.equal(await title(), 'Squat'); assert.equal(await heading(), 'Set 1 of 2');
-    await partner.tap(); assert.equal(await title(), 'Row'); assert.equal((await sets())[0][0], false, 'switching logs nothing');
+    await partner.tap(); assert.equal(await title(), 'Squat'); await step('Start now'); assert.equal(await title(), 'Row'); assert.equal((await sets())[0][0], false, 'switching logs nothing');
     await done.tap(); assert.equal(await title(), 'Squat'); assert.equal(await partner.count(), 0, 'no partner line once the partner is finished');
     await done.tap(); await done.tap(); assert.equal((await sets()).every(s => s[0]), true);
 
@@ -160,7 +173,15 @@ const item = (exerciseId, extra) => ({ id:'i-' + exerciseId, exerciseId, sets:3,
         assert.deepEqual(got, { over:0, side:0, clear:true, onTop:true }, width + 'x' + height + ' ' + kind + ' ' + when);
       };
       await fits('first set'); await card.locator('input[id^="sr-"]').tap(); await fits('picker open');
-      await page.getByRole('button', { name:'9 reps', exact:true }).tap(); await done.tap(); await fits('a set logged, with its toast');
+      await page.getByRole('button', { name:'9 reps', exact:true }).tap(); await done.tap(); await fits('a set logged, with inline Undo');
+      assert.ok(await page.locator('.log-feedback button').evaluate(button => {
+        const r = button.getBoundingClientRect();
+        return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest('button') === button &&
+          [...document.querySelectorAll('.one-set-step')].every(step => {
+            const b = step.getBoundingClientRect();
+            return b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom;
+          });
+      }), 'Undo stays clear of the steppers at ' + width + 'x' + height);
       if (kind !== 'plain'){ await done.tap(); await fits('both rests running'); }
     }
 

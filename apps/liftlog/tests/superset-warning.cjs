@@ -71,7 +71,7 @@ const routines = () => [
     await edit('r4'); assert.equal(await flags.count(), 0, 'a clean pair shows nothing');
     await edit('r1'); assert.equal(await flags.count(), 1);
     assert.match(await flags.textContent(), /Bulgarian Split Squat is straight-sets-only/);
-    assert.deepEqual(await flags.locator('button').allTextContents(), ['Keep superset', 'Split into straight sets']);
+    assert.deepEqual(await flags.locator('button').allTextContents(), ['Keep pair', 'Split into straight sets']);
     const rowAfter = await page.evaluate(() => { const w = document.querySelector('#routine-form .superset-warning'); return w.previousElementSibling.classList.contains('superset-last'); });
     assert.equal(rowAfter, true, 'the warning follows the second row of the pair');
 
@@ -86,7 +86,7 @@ const routines = () => [
     assert.equal((await state('state')).routines.find(r => r.id === 'r1').keptSupersets, undefined);
     console.log('PASS Split into straight sets removes only the link');
 
-    /* 10. Keep superset: that pair, that routine. */
+    /* 10. Keep pair: that pair, that routine. */
     await edit('r2'); await flags.locator('[data-action="superset-keep"]').click();
     assert.equal(await flags.count(), 0, 'the warning goes');
     await save();
@@ -100,7 +100,7 @@ const routines = () => [
     assert.equal(await flags.count(), 1, 'another partner is another pair: it warns');
     await save();
     assert.equal((await state('state')).routines.find(r => r.id === 'r2').keptSupersets, undefined, 'a kept choice that names no superset any more is dropped');
-    console.log('PASS Keep superset is per pair and per template');
+    console.log('PASS Keep pair is per pair and per template');
 
     /* The pair dialog warns before a superset is made, never blocks, and the choice to go on is the answer. */
     await reset();
@@ -113,10 +113,10 @@ const routines = () => [
     const dialog = page.locator('#pair-dlg');
     await page.selectOption('#pair-first', '1'); await page.selectOption('#pair-second', '2');
     assert.equal(await page.locator('#pair-warning').isVisible(), false, 'hip thrust and a row: nothing to say');
-    assert.equal((await page.textContent('#pair-add')).trim(), 'Create superset');
+    assert.equal((await page.textContent('#pair-add')).trim(), 'Create pair');
     await page.selectOption('#pair-first', '0'); await page.selectOption('#pair-second', '1');
-    assert.match(await page.textContent('#pair-warning'), /Bulgarian Split Squat is straight-sets-only.*still create the superset/);
-    assert.equal((await page.textContent('#pair-add')).trim(), 'Create superset anyway');
+    assert.match(await page.textContent('#pair-warning'), /Bulgarian Split Squat is straight-sets-only.*still create the pair/);
+    assert.equal((await page.textContent('#pair-add')).trim(), 'Create pair anyway');
     assert.equal(await page.evaluate(() => window.testAPI.ui.routineDraft.items.some(it => it.supersetOf)), false, 'nothing is paired before the button');
     await page.click('#pair-add'); await dialog.waitFor({ state:'hidden' });
     assert.equal(await page.evaluate(() => window.testAPI.ui.routineDraft.items.filter(it => it.supersetOf).length), 2);
@@ -157,7 +157,7 @@ const routines = () => [
     await picker.setInputFiles(file(fileRoutines, exercises));
     const review = page.locator('#import-match-dlg');
     await review.waitFor({ state:'visible' });
-    assert.equal(await page.textContent('#import-match-title'), 'Review imported supersets');
+    assert.equal(await page.textContent('#import-match-title'), 'Review imported exercise pairs');
     const listed = await page.textContent('#import-superset-flags');
     assert.match(listed, /Flagged day: Bulgarian Split Squat \+ Hip Thrust \(Machine A\) \(Bulgarian Split Squat is straight-sets-only\)/);
     assert.doesNotMatch(listed, /Clean day/, 'only flagged supersets are listed');
@@ -229,7 +229,7 @@ const routines = () => [
     await reset();
     await page.evaluate(() => { window.testAPI.state.exercises.forEach(e => { delete e.straightSetsOnly; }); window.testAPI.navigate('exercises'); window.testAPI.ui.showExerciseForm = true; window.testAPI.render(); });
     assert.equal(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] strong').textContent(), 'Straight sets only');
-    assert.match(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] .hint').textContent(), /^For a heavy or technical lift that needs full rest\. Pairing it in a superset gets a warning\.$/);
+    assert.match(await page.locator('[data-form="ex-new"] label[for="ex-new-straight"] .hint').textContent(), /^For a heavy or technical lift that needs full rest\. Pairing it gets a warning\.$/);
     await page.fill('[data-form="ex-new"] input[name="exname"]', 'Heavy Carry');
     await page.locator('[data-form="ex-new"] .switch').first().click();
     await page.click('[data-form="ex-new"] button[type="submit"]');

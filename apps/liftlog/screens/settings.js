@@ -5,7 +5,7 @@ const LiftlogSettings = (() => {
     const {
       state,ui,IC,THEMES,REST_MIN,REST_MAX,LOAD_STEP_BOUNDS,WARMUP_PERCENT_BOUNDS,WARMUP_MAX_STEPS,esc,unitLabel,fmtNum,fmtDate,convertWeight,toLocalInput,
       cloudSummaryText,storageAttention,historyExerciseIdentities,exerciseById,unresolvedHistoryExercises,
-      historyImportSummaryHTML,oneSetView
+      historyImportSummaryHTML,oneSetView,pinPicker
     }=context;
     function bodyweightSettingsHTML(){
       const entries = state.bodyweights || [];
@@ -94,7 +94,7 @@ const LiftlogSettings = (() => {
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
-          '<h3>Value picker</h3><p class="desc">Buttons for load, reps and effort above the rest timer. The last pick logs the set. ' +
+          '<h3>Value picker</h3><p class="desc">Tap a field for load, reps or effort. In All sets, the last pick logs the set. In One set, tap Done. ' +
             'When off, a field opens the number pad and you tap Done.</p>' +
           '<div class="switch-row">' +
             '<label for="sw-picker"><strong>Show the value picker</strong></label>' +
@@ -102,6 +102,9 @@ const LiftlogSettings = (() => {
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
+          '<div class="switch-row"><label for="sw-pin-picker"><strong>Keep picker open in All sets</strong></label>' +
+          '<input class="switch" type="checkbox" id="sw-pin-picker" data-change="pin-picker"' + (pinPicker ? ' checked' : '') + '></div>' +
+        '</div><div class="setting-block">' +
           '<h3>One-set view</h3><p class="desc">Shows only the next set, with plus and minus buttons and one Done button.</p>' +
           '<div class="switch-row">' +
             '<label for="sw-one-set"><strong>Show one set at a time</strong></label>' +
@@ -131,9 +134,9 @@ const LiftlogSettings = (() => {
           '</div>' +
         '</div>' +
         '<div class="setting-block">' +
-          '<h3>Unilateral exercises</h3><p class="desc">A unilateral exercise logs each set in two taps, one per side. ' +
+          '<h3>One side at a time</h3><p class="desc">A unilateral exercise logs each set in two taps, one per side. ' +
             'This side comes first. Each side rests on its own clock.</p>' +
-          '<div class="radio-row" role="radiogroup" aria-label="Unilateral exercises start on">' +
+          '<div class="radio-row" role="radiogroup" aria-label="Starting side">' +
             [['left','Left side first'], ['right','Right side first']].map(([v,label]) =>
               '<label class="radio-pill"><input type="radio" name="unilateral-start" value="' + v + '" data-change="unilateral-start"' + (s.unilateralStart === v ? ' checked' : '') + '><span>' + label + '</span></label>').join('') +
           '</div>' +

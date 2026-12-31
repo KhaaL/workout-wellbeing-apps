@@ -1,4 +1,4 @@
-// Unilateral exercises (in a superset: both sides, then the partner): Done logs the first side and starts that side's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
+// One side at a time (in a superset: both sides, then the partner): Done logs the first side and starts that side's rest, a half-filled box waits for the other side, which logs the set. node apps/liftlog/tests/unilateral.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -13,7 +13,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     const page = await (await browser.newContext({ viewport:{ width:390, height:844 } })).newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, render, startRoutine, currentMemberIndex, prepareBackup, saveNewExercise, switchSupersetMember, tickTimer, restoreTimer,
+    const html = appWithTestAPI(`{ get clockLabel(){ const el = document.createElement('span'); el.innerHTML = nextSetLabel(timer).html; return el.textContent; }, navigate, render, startRoutine, currentMemberIndex, prepareBackup, saveNewExercise, switchSupersetMember, tickTimer, restoreTimer,
       get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
@@ -31,7 +31,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
         sets:ex.sets.map(s => ({ done:!!s.completed, first:s.firstSide || null })),
         half:open ? open.classList.contains('is-half') : null, aria:open ? open.getAttribute('aria-label') : null,
         mark:document.querySelector('#main .set-row.is-current .set-mark')?.textContent ?? null,
-        label:document.querySelector('#timer-label').textContent, rest:t.timer.seconds, running:t.timer.running };
+        label:t.clockLabel, rest:t.timer.seconds, running:t.timer.running };
     });
     const tapDone = () => page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
 
@@ -82,9 +82,9 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     v = await page.evaluate(() => { const t = window.testAPI, ex = t.state.activeWorkout.exercises[0], s = ex.sets[1];
       return { done:s.completed, order:s.firstSideAt > 0 && s.completedAt >= s.firstSideAt, logged:ex.sets.filter(x => x.completed).length,
         rest:t.restTimers.get('exercise:rdl|right').seconds, running:t.restTimers.get('exercise:rdl|right').running,
-        slot:document.querySelector('#timer-slots .ab-slot[data-key="exercise:rdl|left"] .ab-slot-next').textContent.replace(/\d+:\d\d$/, 'm:ss'),
+        slot:document.querySelector('#timer-slots [data-key="exercise:rdl|left"] .ab-slot-time').textContent.replace(/\d+:\d\d$/, 'm:ss'),
         now:t.state.activeWorkout.exercises[t.currentMemberIndex(t.state.activeWorkout)].name }; });
-    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, slot:'set 3 (L), left side, in m:ss', now:'Seated Row' },
+    assert.deepEqual(v, { done:true, order:true, logged:2, rest:75, running:true, slot:'m:ss', now:'Seated Row' },
       'the RDL rest runs in its own place in the bar while the row is up');
 
     /* 5. Un-logging a set clears its first side. */
@@ -96,7 +96,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
     /* 6. Settings: right side first, the setting saves on change. */
     await begin([{ id:'i0', exerciseId:'rdl', sets:2, repsMin:8, repsMax:10, weight:60 }], 'left');
     await page.evaluate(() => window.testAPI.navigate('settings'));
-    await page.getByRole('radiogroup', { name:'Unilateral exercises start on' }).getByText('Right side first').click();
+    await page.getByRole('radiogroup', { name:'Starting side' }).getByText('Right side first').click();
     assert.equal(await page.evaluate(() => window.testAPI.state.settings.unilateralStart), 'right');
     await page.evaluate(() => window.testAPI.navigate('today'));
     v = await look();
@@ -107,7 +107,7 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
 
     /* 6b. One clock per side, about 40 s between taps, rest 75 s (passes run 1 s over, since a clock ends on a whole second): the bar shows the one that ends first. */
     const bar = () => page.evaluate(() => { const t = window.testAPI;
-      return [document.querySelector('#timer-label').textContent, Math.round(t.timer.running ? (t.timer.endsAt - Date.now()) / 1000 : t.timer.remaining)]; });
+      return [t.clockLabel, Math.round(t.timer.running ? (t.timer.endsAt - Date.now()) / 1000 : t.timer.remaining)]; });
     const near = async (label, sec, why) => { const [l, r] = await bar(); assert.equal(l, label, why); assert.ok(Math.abs(r - sec) <= 3, why + ': ' + r + ' s, want ' + sec); };
     const pass = sec => page.evaluate(sec => { const t = window.testAPI; for (const c of [t.timer, ...t.restTimers.values()]) if (c.running) c.endsAt -= sec * 1000; t.tickTimer(); }, sec);
     await begin([{ id:'i0', exerciseId:'rdl', sets:3, repsMin:8, repsMax:10, weight:60 }]);
@@ -152,9 +152,9 @@ const warm = { type:'warmup', weight:20, reps:8, restSec:45 }, work = { type:'wo
 
     /* 9. The exercise editor shows the toggle. */
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.navigate('exercises'); t.ui.showExerciseForm = true; t.render(); });
-    const toggle = page.getByRole('checkbox', { name:/^Unilateral exercise/ });
+    const toggle = page.getByRole('checkbox', { name:/^One side at a time/ });
     assert.equal(await toggle.count(), 1); assert.equal(await toggle.isChecked(), false);
-    assert.match(await page.locator('#main').textContent(), /Unilateral/, 'the library row is tagged');
+    assert.match(await page.locator('#main').textContent(), /one side at a time/i, 'the library row is tagged');
 
     assert.deepEqual(errors, []);
     console.log('unilateral: 10 checks passed');

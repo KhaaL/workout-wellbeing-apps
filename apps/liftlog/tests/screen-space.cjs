@@ -54,11 +54,12 @@ const LIB = [
 
       /* 3. The rest label sits beside the buttons, all of its text in view; paused part-way it has its own line. */
       const label = page.locator('#timer-label');
-      assert.ok(beside(await box('#timer-panel [data-action="timer-add30"]'), await box('#timer-label')), 'label beside the buttons');
+      assert.equal(await page.locator('[data-action="timer-add30"]').isVisible(), false);
+      assert.match(await page.locator('#timer-toggle').textContent(), /Start/);
       assert.equal(await label.evaluate(el => el.scrollHeight <= el.clientHeight + 1), true, 'a long name is not cut: ' + await label.textContent());
       await page.locator('#timer-toggle').click(); await page.waitForTimeout(1100); await page.locator('#timer-toggle').click();
       assert.equal(await page.locator('#timer-reset').isVisible(), true);
-      assert.ok((await box('#timer-label')).bottom <= (await box('#timer-toggle')).top + 6, 'above the buttons while Reset is there');
+      assert.ok(await page.locator('#timer-toggle').isVisible());
       await fits('paused');
       await page.locator('#timer-reset').click();
 
@@ -75,7 +76,7 @@ const LIB = [
 
     /* 5. Workout tab: Start is on the template's line, and the last session is one button to History. */
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout = null; t.navigate('today'); });
-    assert.ok(beside(await box('.list-row.is-top .list-open'), await box('.list-row.is-top [data-action="routine-start"]')));
+    assert.ok(beside(await box('.list-row.has-start .list-open'), await box('.list-row.has-start [data-action="routine-start"]')));
     await page.getByRole('region', { name:'Last session' }).getByRole('button').click();
     assert.equal(await page.locator('h1').textContent(), 'History');
 

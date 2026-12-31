@@ -251,12 +251,12 @@ function unpairRoutineItems(groupId){
 }
 /* One dialog serves both kinds of pair; only its words change. */
 const PAIR_KINDS = {
-  eitherOf:{ title:'Either of', second:'Or this exercise', add:'Pair exercises',
+  eitherOf:{ title:'Exercise alternatives', second:'Or this exercise', add:'Pair exercises',
     desc:'Choose two exercises already in this template. Completing either one removes the other from that workout only.',
     current:'Current pairs', join:' or ', unpair:'Unpair', empty:'Add two unpaired exercises to create another pair.' },
-  supersetOf:{ title:'Superset', second:'Alternate with', add:'Create superset',
+  supersetOf:{ title:'Paired exercises', second:'Alternate with', add:'Create pair',
     desc:'Choose two exercises already in this template. In a workout you alternate between them set by set, and each exercise rests on its own timer.',
-    current:'Current supersets', join:' + ', unpair:'Split', empty:'Add two unpaired exercises to create a superset.' }
+    current:'Current pairs', join:' + ', unpair:'Split', empty:'Add two unpaired exercises to create a pair.' }
 };
 /* …and both places that pair: the routine being edited, and the workout in
    progress. A scope names its list, which entries in it may pair, how a pair
@@ -279,7 +279,7 @@ const PAIR_SCOPES = {
     unpair:key => context.unpairSessionExercises(key),
     opener:() => 'overview-more',
     copy:{ desc:'Choose two exercises with sets still to do. You alternate between them set by set, and each exercise rests on its own timer. ' +
-      'This workout only: the template or plan stays as it is.', empty:'A superset needs two unpaired exercises with sets still to do.' }
+      'This workout only: the template or plan stays as it is.', empty:'A pair needs two unpaired exercises with sets still to do.' }
   }
 };
 const pairScope = () => PAIR_SCOPES[context.ui.pairScope] || PAIR_SCOPES.routine;
@@ -303,8 +303,8 @@ function renderPairWarning(){
   const reasons = context.ui.pairKind === 'supersetOf' && first !== '' && second !== '' && list[Number(first)] && list[Number(second)]
     ? context.supersetWarning(list[Number(first)], list[Number(second)]) : [];
   box.hidden = !reasons.length;
-  box.textContent = reasons.length ? 'Worth a second look: ' + reasons.join('; ') + '. You can still create the superset.' : '';
-  add.textContent = reasons.length ? 'Create superset anyway' : add.dataset.label;
+  box.textContent = reasons.length ? 'Worth a second look: ' + reasons.join('; ') + '. You can still create the pair.' : '';
+  add.textContent = reasons.length ? 'Create pair anyway' : add.dataset.label;
 }
 function refreshSecondPairPicker(){
   const first = context.$('#pair-first').value;
@@ -361,7 +361,7 @@ function addPair(){
   if (a !== '' && b !== '' && pairScope().pair(Number(a), Number(b), context.ui.pairKind)){
     if (warned){ const d = context.ui.routineDraft; d.keptSupersets = [...new Set([...(d.keptSupersets || []), key])]; }
     closePairDialog(true);
-    if (context.ui.pairScope === 'session') context.toast('Superset created for this workout');
+    if (context.ui.pairScope === 'session') context.toast('Pair created for this workout');
     return;
   }
   const error = context.$('#pair-error');

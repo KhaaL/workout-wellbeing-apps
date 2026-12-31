@@ -6,7 +6,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
   const browser = await launchBrowser();
   try {
     const html = appWithTestAPI(`{ navigate, startRoutine, toggleSet, currentExercise, recentChanges, flushSave,
-      deleteExercise:(...a) => exercisesController().deleteExercise(...a), confirmFinishWorkout, get state(){return state} }`);
+      deleteExercise:(...a) => exercisesController().deleteExercise(...a), confirmDiscardWorkout, get state(){return state} }`);
     const ctx = await browser.newContext({ serviceWorkers:'block', viewport:{ width:390, height:844 } });
     await ctx.route('**/*', route => route.request().url().startsWith('https://liftlog.test/')
       ? route.fulfill({ contentType:'text/html', body:html }) : route.abort());
@@ -47,14 +47,14 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
     /* 4. A discarded workout comes back with its logged set. */
     await page.evaluate(() => { const t = window.testAPI; t.startRoutine(t.state.routines[0].id); t.navigate('today');
-      t.toggleSet(t.currentExercise().sets[0].id, false); t.confirmFinishWorkout(); });
+      t.toggleSet(t.currentExercise().sets[0].id, false); t.confirmDiscardWorkout(); });
     await dlg.getByRole('button', { name:'Discard workout' }).click();
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout), null);
     await undo();
     assert.equal(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[0].sets.filter(s => s.completed).length), 1, 'Undo brings the session back');
 
     /* 5. It is not restored over another workout in progress. */
-    await page.evaluate(() => window.testAPI.confirmFinishWorkout());
+    await page.evaluate(() => { window.testAPI.confirmDiscardWorkout(); });
     await dlg.getByRole('button', { name:'Discard workout' }).click();
     const restore = await page.evaluate(() => {
       const t = window.testAPI, entry = t.recentChanges.list().find(e => e.label === 'Discarded workout');

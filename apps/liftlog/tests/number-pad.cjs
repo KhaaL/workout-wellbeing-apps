@@ -11,6 +11,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     page.on('pageerror', e => errors.push(e.message));
     const html = appWithTestAPI(`{ navigate, render, newRoutineDraft, get state(){return state}, get ui(){return ui} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
+    await page.addInitScript(() => { localStorage.setItem('liftlog.v1.one-set-view','0'); });
     await page.goto('https://liftlog.test/');
     await page.evaluate(() => {
       const t = window.testAPI;

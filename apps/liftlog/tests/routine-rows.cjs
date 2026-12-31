@@ -1,4 +1,4 @@
-// Workout screen and routine editor: Start on the top routine only, one way in to pairing, rows with a handle and a pencil. node tests/routine-rows.cjs after npm run build.
+// Workout screen and routine editor: Start on each routine, one way in to pairing, rows with a handle and a pencil. node tests/routine-rows.cjs after npm run build.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -19,8 +19,9 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.state.workouts = []; t.state.activeWorkout = null; t.navigate('today');
     });
 
-    /* 1. Start sits on the top routine's row only; the other row opens its sheet, which has Start. */
-    assert.deepEqual(await page.locator('#main [data-action="routine-start"]').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label'))), ['Start Day A']);
+    /* 1. Each template can start directly or open its detail sheet. */
+    assert.deepEqual(await page.locator('#main [data-action="routine-start"]').evaluateAll(bs => bs.map(b => b.getAttribute('aria-label'))), ['Start Day A', 'Start Day B']);
+    assert.equal(await page.locator('#main .btn-primary[data-action="routine-start"]').count(), 0);
     await page.getByRole('button', { name:'Day B', exact:true }).click();
     assert.equal(await page.locator('#detail-start').isVisible(), true, 'the sheet starts it');
     await page.locator('#detail-close').click();
@@ -37,18 +38,18 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     assert.deepEqual(await order(), ['Last session']);
     await page.evaluate(() => { const t = window.testAPI; t.state.routines = window.kept; t.state.workouts = []; t.render(); });
 
-    /* 2. The editor has one Pair exercises row; its menu offers Superset… and Either of…. */
+    /* 2. The editor has one Pair exercises row; its menu offers Pair exercises… and Exercise alternatives…. */
     await page.waitForFunction(() => !document.querySelector('#detail-dlg').open);
     await page.getByRole('button', { name:'Day A', exact:true }).click();
     await page.locator('#detail-edit').click();
     assert.equal(await page.locator('#routine-form [data-action="pair-open"]').count(), 0, 'no separate pair buttons');
     await page.locator('#routine-pair-open').click();
     const choose = page.getByRole('dialog', { name:'Pair exercises' });
-    assert.deepEqual(await choose.locator('button').allTextContents(), ['Superset…', 'Either of…', 'Cancel']);
-    await choose.getByRole('button', { name:'Superset…' }).click();
-    await page.getByRole('dialog', { name:'Superset' }).waitFor();
-    assert.equal(await page.getByRole('dialog', { name:'Superset' }).isVisible(), true);
-    await page.getByRole('dialog', { name:'Superset' }).getByRole('button', { name:'Close' }).click();
+    assert.deepEqual(await choose.locator('button').allTextContents(), ['Pair exercises…', 'Exercise alternatives…', 'Cancel']);
+    await choose.getByRole('button', { name:'Pair exercises…' }).click();
+    await page.getByRole('dialog', { name:'Paired exercises' }).waitFor();
+    assert.equal(await page.getByRole('dialog', { name:'Paired exercises' }).isVisible(), true);
+    await page.getByRole('dialog', { name:'Paired exercises' }).getByRole('button', { name:'Close' }).click();
 
     /* 3. Each row has a handle and a pencil, no arrows or trash; the handle moves, the pencil removes. */
     assert.equal(await page.locator('#routine-form .item-row [data-action="ritem-up"], #routine-form .item-row [data-action="ritem-rm"]').count(), 0);

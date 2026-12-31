@@ -97,7 +97,7 @@ const routinesFile = {
     assert.deepEqual(await page.locator('#main .set-row [data-field="targetRir"], #main .set-row [data-field="rir"]').evaluateAll(els => els.map(e => e.placeholder)).then(p => p.slice(2)), ['1', '2', '2'],
       'each row shows its own RIR target');
     const placeholders = await page.locator('#main .set-row [data-field="reps"]').evaluateAll(els => els.map(e => e.placeholder));
-    assert.deepEqual(placeholders.slice(2), ['6–8', '10–12', '10–12'], 'each row shows its own range');
+    assert.deepEqual(placeholders.slice(2), ['6', '10', '10'], 'each row shows its default reps');
     assert.equal(await page.locator('#main .sets-head span').nth(1).evaluate(e => e.firstChild.textContent), 'Weight', 'a machine stack has no implements');
 
     /* A load typed on the top set never fills a blank back-off row. */
@@ -114,6 +114,9 @@ const routinesFile = {
     for (let i = 0; i < 5; i++) await page.locator('#main .set-row:not(.is-done) .set-done-btn').first().click();
     const logged = await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].sets.map(s => [s.completed, s.reps]));
     assert.deepEqual(logged, [[true, 8], [true, 3], [true, 6], [true, 10], [true, 10]], 'warm-ups keep their count; others log their own lower bound');
+
+    assert.deepEqual(await page.evaluate(() => window.testAPI.state.activeWorkout.exercises[1].sets.map(s => s.rir ?? null)),
+      [null, null, 1, 2, 2], 'only working sets default to their individual RIR targets');
 
     /* A dumbbell load is typed per dumbbell and stored as the total. */
     await page.evaluate(() => { const t = window.testAPI; t.state.activeWorkout.currentExerciseIndex = 2;

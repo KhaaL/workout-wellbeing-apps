@@ -1,4 +1,4 @@
-// Narrow screens: at 320 and 359 px the open set row shows "102.5" and "10–12" whole, stays inside its card and keeps 44 px buttons. node apps/liftlog/tests/narrow-sets.cjs after npm run build.
+// The default reps and full weight fit in the active row at 320 and 359 px.
 const assert = require('node:assert/strict');
 const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
 
@@ -27,7 +27,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         return { fits, inside:[...row.children].every(c => c.getBoundingClientRect().right <= panel.right + 0.5),
           tappable:btns.every(b => b.width >= 44 && b.height >= 44) };
       });
-      const want = effort === 'rir' ? ['102.5:true', '10–12:true', '–:true'] : ['102.5:true', '10–12:true'];
+      const want = effort === 'rir' ? ['102.5:true', '10:true', '–:true'] : ['102.5:true', '10:true'];
       assert.deepEqual(v, { fits:want, inside:true, tappable:true }, width + ' px, effort ' + effort);
       assert.deepEqual(errors, []);
       checks += 2;

@@ -4,7 +4,7 @@ const LiftlogWorkoutController = {
   create(context){
 /* A planned set leaves its count and effort blank: the inputs show the target
    range and target RIR as faint placeholders, and logging an untouched set
-   records the lower bound (fillSetDefaults). A new set copies the load from
+   records the lower bound and working-set RIR target (fillSetDefaults). A new set copies the load from
    the set it follows, never the count or the effort: those are what each set
    is for, and a copied figure hides the target it should be measured against. */
 function newSetFrom(ex, copyFrom){
@@ -249,6 +249,22 @@ function supersetTurn(w){
   }
   return null;
 }
+/* Predict the destination after the whole set (both sides). Only the
+   pending row is projected. Previewing never mutates the live workout. */
+function afterSet(w, set){
+  const cur = currentMemberIndex(w), ex = w.exercises[cur];
+  const projected = { ...w, exercises:w.exercises.slice() };
+  const block = projected.exercises[cur] = { ...ex, sets:ex.sets.map(s => s === set ? { ...s, completed:true } : s) };
+  const last = allSetsDone(block);
+  const partner = !last && context.isWarmup(set) ? null : supersetTurn(projected);
+  let index = partner ? partner.index : last ? nextOpenBlock(projected) : cur;
+  if (index >= 0 && last && !partner){
+    enterAt(projected, index);
+    index = currentMemberIndex(projected);
+  }
+  const next = projected.exercises[index];
+  return { index, last, setIndex:next ? next.sets.findIndex(s => !s.completed) : -1 };
+}
 function currentExercise(){
   const w = context.state.activeWorkout;
   return w ? w.exercises[currentMemberIndex(w)] || null : null;
@@ -267,13 +283,16 @@ function allSetsDone(ex){
    durationSeconds — writing it to `reps` is exactly the v2 bug v3 undid. */
 function fillSetDefaults(ex, s){
   const field = ex.unit === 'time' ? 'durationSeconds' : 'reps';
-  const low = context.setTarget(ex, s).targetRepsMin;
+  const { targetRepsMin:low, targetRir } = context.setTarget(ex, s);
+  if (!context.isWarmup(s) && targetRir != null && context.toNum(s.rir) == null)
+    s.rir = context.normalizeSetNumber('rir', targetRir);
   if (context.toNum(s[field]) == null) s[field] = low != null ? low : 0;
   if (!s.unit) s.unit = ex.unit === 'time' ? 'time' : (ex.unit === 'bw' ? 'bw' : context.state.settings.unit);
 }
 function toggleWarmup(setId, focusId){
   const ex = currentExercise(); if (!ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s) return;
+  if (context.ui.logged?.s === s) context.ui.logged = null;
   const on = !context.isWarmup(s);
   context.trackChange(context.setUndoTarget(context.state.activeWorkout,ex,s),'Edited set type',()=>{context.setWarmup(s,on);context.save({changed:['activeWorkout']});});
   context.ui.focus = focusId || 'sd-' + setId;
@@ -283,7 +302,7 @@ function toggleWarmup(setId, focusId){
 }
 /* Figures that are probably a typo: more than twice the planned maximum
    (12 typed for a 6 max is a slip; 30 for a 10 max is a missing key), or no
-   reps with an RIR recorded. A placeholder RIR is not a value. Timed sets
+   reps with an RIR recorded. Check the same defaults that Done will save. Timed sets
    have no rep target to compare with. Returns one sentence per doubt. */
 function setDoubts(ex, s){
   if (ex.unit === 'time') return [];
@@ -330,7 +349,7 @@ function askEitherRemoval(w, ex, partner){
     } else delete partner.eitherOf;
     delete ex.eitherOf;
     context.save({changed:['activeWorkout']});
-    if (remove) context.toast('Either of: removed ' + partner.name + ' from this workout');
+    if (remove) context.toast('Alternative removed · ' + partner.name + ' from this workout');
     context.render();
   });
 }
@@ -344,8 +363,7 @@ function startRest(ex, side){
     context.startTimer();
   }
 }
-/* onLogged, when given, runs once the set is logged, after any doubt dialog,
-   with whether the log reset or started the rest clock. */
+/* Run the feedback callback after any confirmation and timer changes. */
 function toggleSet(setId, checked, onLogged){
   const ex = currentExercise(); if (!ex) return;
   const i = ex.sets.findIndex(x => x.id === setId);
@@ -362,6 +380,8 @@ function toggleSet(setId, checked, onLogged){
     context.announce('Set ' + (i+1) + ': ' + s.firstSide + ' side done. ' + context.otherSide(s.firstSide) + ' side next.');
     startRest(ex, s.firstSide);
     context.dropFinishedSibling();
+    context.ui.valuePicker = null;
+    if (typeof onLogged === 'function') onLogged();
     context.ui.focus = 'sd-' + setId; context.render();
     return;
   }
@@ -376,20 +396,14 @@ function toggleSet(setId, checked, onLogged){
       return;
     }
   }
+  const destination = !s.completed && afterSet(w, s);
   s.completed = !s.completed;
   if (s.completed){ s.completedAt = Date.now(); fillSetDefaults(ex, s); }
   else { s.completedAt = null; delete s.firstSideAt; delete s.firstSide; }
-  const lastSet = s.completed && allSetsDone(ex);
-  let finished = lastSet;
+  const lastSet = destination && destination.last;
   const askPartner = s.completed ? eitherPartnerToAsk(w, ex) : null;
-  /* In a superset a logged set hands over to the partner. The superset is
-     finished only when every member is. A warm-up stays on this exercise,
-     unless it was this member's last open set. */
-  const inSuperset = s.completed && supersetRun(w, w.currentExerciseIndex).length > 1;
-  const turn = inSuperset ? supersetTurn(w) : null;
-  if (inSuperset) finished = !turn;
-  const holdForWarmup = context.isWarmup(s) && !allSetsDone(ex);
-  const handOver = turn && !holdForWarmup && turn.index !== currentMemberIndex(w) ? w.exercises[turn.index] : null;
+  const moves = destination && destination.index !== currentMemberIndex(w);
+  const handOver = moves && w.exercises[destination.index];
   context.save({changed:['activeWorkout']});
   if (s.completed){
     context.announce('Set ' + (i+1) + ' of ' + ex.sets.length + ' complete.' + (handOver ? ' Now: ' + handOver.name + '.' : ''));
@@ -402,52 +416,47 @@ function toggleSet(setId, checked, onLogged){
   }
   /* checking the last open box leaves nothing to log here, so move on rather
      than sit on a fully-done set list */
-  if (finished) advanceExercise(false, true);
-  else if (handOver){ pointAt(w, turn.index); context.save({changed:['activeWorkout']}); context.ui.focus = 'ex-panel-top'; context.render(); }
-  else { context.ui.focus = 'sd-' + setId; context.render(); }
+  if (moves){
+    pointAt(w, destination.index < 0 ? w.exercises.length : destination.index);
+    context.save({changed:['activeWorkout']});
+    context.ui.focus = 'ex-panel-top';
+  } else context.ui.focus = 'sd-' + setId;
+  context.ui.valuePicker = null;
+  if (s.completed && typeof onLogged === 'function') onLogged();
+  context.render();
   if (askPartner) askEitherRemoval(w, ex, askPartner);
-  if (s.completed && typeof onLogged === 'function') onLogged(lastSet || !!context.state.settings.autoRest);
 }
 /* The side the second tap logged, else undefined. */
 function secondSide(ex, s){
   return context.isUnilateral(ex) && s.firstSide ? context.otherSide(s.firstSide) : undefined;
 }
-/* A pick that fills a set's last field logs the set, as its done box would.
-   The toast names what was logged and offers Undo for 6 seconds. The one-set
-   card passes no field: it lists the logged figures itself. Its first tap on a
-   unilateral set logs one side only, which has its own Undo. */
+/* Keep the previous deadlines, including both sides, so Undo restores
+   only the affected exercise and never rewinds the partner's rest. */
 function logPickedSet(setId, field){
   const w = context.state.activeWorkout, ex = currentExercise(); if (!w || !ex) return;
   const s = ex.sets.find(x => x.id === setId); if (!s || s.completed) return;
   const before = structuredClone(s), n = ex.sets.indexOf(s) + 1;
-  if (context.isUnilateral(ex) && !s.firstSideAt){
-    toggleSet(setId);
-    context.toast('Set ' + n + ': ' + s.firstSide + ' side done', { label:'Undo', run:() => {
+  const restore = context.captureRests(w, currentMemberIndex(w));
+  const half = context.isUnilateral(ex) && !s.firstSideAt;
+  const feedback = () => {
+    const label = 'Set ' + n + (half ? ' · ' + s.firstSide + ' side logged' :
+      (s.firstSide ? ' · Both sides logged' : ' logged') + ' · ' + context.loggedSetText(ex, s));
+    context.ui.logged = { w, ex, s, label, half, undo(){
       const at = w.exercises.indexOf(ex);
-      if (context.state.activeWorkout !== w || at === -1) return;
-      pointAt(w, at); undoFirstSide(setId);
-    } });
-    return;
-  }
-  toggleSet(setId, false, restTouched => context.toast('Set ' + n + ' logged' + (field ? ': ' + context.loggedSetText(ex, s) : ''),
-    { label:'Undo', run:() => undoPickedLog(w, ex, setId, before, field, restTouched) }));
-}
-/* Undo reopens the set with the figures it had before the log, goes back to
-   its exercise and leaves its rest clock stopped and full, so logging the set
-   again starts the rest afresh. The picker reopens on the field last picked. */
-function undoPickedLog(w, ex, setId, before, field, restTouched){
-  const s = ex.sets.find(x => x.id === setId), at = w.exercises.indexOf(ex);
-  if (context.state.activeWorkout !== w || at === -1 || !s || !s.completed){ context.toast('That set can no longer be reopened.'); return; }
-  Object.keys(s).forEach(k => { delete s[k]; });
-  Object.assign(s, before);
-  ex.skipped = false;
-  pointAt(w, at);
-  context.save({changed:['activeWorkout']});
-  if (restTouched) context.endRest(secondSide(ex, s));
-  context.ui.valuePicker = { setId, field };
-  context.ui.focus = 'sd-' + setId;
-  context.render();
-  context.announce('Set ' + (ex.sets.indexOf(s) + 1) + ' reopened.');
+      if (context.state.activeWorkout !== w || at < 0 || !ex.sets.includes(s)) return;
+      if (half){ delete s.firstSideAt; delete s.firstSide; }
+      else { Object.keys(s).forEach(k => { delete s[k]; }); Object.assign(s, before); }
+      ex.skipped = false;
+      pointAt(w, at);
+      restore();
+      context.ui.valuePicker = field ? { setId, field } : null;
+      context.ui.focus = 'sd-' + setId;
+      context.save({changed:['activeWorkout']});
+      context.render();
+      context.announce('Set ' + n + ' reopened.');
+    } };
+  };
+  toggleSet(setId, false, feedback);
 }
 /* The manual override: work on another member of the current superset now,
    say because its station just came free. */
@@ -545,6 +554,8 @@ function openSetEditor(setId){
     /* a logged set's new figures get the same typo check as logging it */
     const draft={...set};for(const {input,field}of inputs)draft[field]=context.normalizeSetNumber(field,context.inputLoad(input));
     if(set.completed&&!(await confirmSetFigures(ex,draft,number,'Save changes')))return;
+    // The edit has its own Undo. Retire the earlier log so it cannot overwrite the edit.
+    if (context.ui.logged?.s === set) context.ui.logged = null;
     context.trackChange(context.setUndoTarget(context.state.activeWorkout,ex,set),'Edited set',()=>{for(const {input,field}of inputs)set[field]=context.normalizeSetNumber(field,context.inputLoad(input));context.save();});dialog.close();context.ui.focus='sd-'+setId;context.render();});
   actions.append(document.createElement('hr'));
   if(!set.completed&&set.firstSideAt)button('Undo '+set.firstSide+' side','',()=>{dialog.close();undoFirstSide(setId);});
@@ -741,7 +752,7 @@ function addSet(){
    work, a set with no load, and an exercise that already has warm-ups or
    logged sets get none. */
 function warmupPlan(ex){
-  if (!ex || ex.unit === 'time' || ex.sets.some(s => s.completed || context.isWarmup(s))) return [];
+  if (!ex || ex.unit === 'time' || ex.sets.some(s => s.completed || s.firstSideAt || context.isWarmup(s))) return [];
   const first = ex.sets[0], bodyweight = ex.unit === 'bw';
   const load = first && context.toNum(bodyweight ? first.addedWeight : first.weight);
   if (load == null || load <= 0) return [];
@@ -910,8 +921,8 @@ function unpairSessionExercises(key){
 function finishWorkout(){
   const w = context.state.activeWorkout; if (!w) return;
   const done = context.workoutSets(w);
-  const commit = discard => {
-    if (discard){ context.discardRecoverableWorkout(); return; }
+  const commit = () => {
+    if (context.state.activeWorkout !== w) return;
     w.finishedAt = Date.now();
     /* how the plan was performed stays with the session in progress */
     delete w.supersetSide;
@@ -947,12 +958,10 @@ function finishWorkout(){
   if (done === 0){
     context.dialog({ title:'No sets completed', body:'This workout has no completed sets. Do you want to save it anyway?',
       buttons:[
-        /* Cancel left and the save right, as in every editor; Discard apart below */
         { label:'Cancel', value:'cancel', cls:'', autofocus:true },
-        { label:'Save anyway', value:'save', cls:'btn-primary' },
-        { label:'Discard workout', value:'discard', cls:'btn-danger btn-apart' }
-      ]}).then(v => { if (v === 'save') commit(false); else if (v === 'discard') commit(true); });
-  } else commit(false);
+        { label:'Save anyway', value:'save', cls:'btn-primary' }
+      ]}).then(v => { if (v === 'save') commit(); });
+  } else commit();
 }
 /* Working sets the plan still holds and nobody logged: finishing drops them.
    An either-of pair counts its larger member, like the planned-set totals;
@@ -962,10 +971,7 @@ function openWorkSets(w){
   const open = ex => ex.skipped ? 0 : ex.sets.filter(s => !s.completed && !context.isWarmup(s)).length;
   return context.routineGroups(w.exercises).reduce((n, group) => n + context.groupPlannedSets(group, open), 0);
 }
-/* The Finish button always asks: finishing drops unlogged rows, and this is the
-   only place a workout in progress is discarded. A discarded workout goes to
-   Recently deleted, with Undo in the toast, so there is no second question.
-   A workout with nothing logged gets finishWorkout's own wording instead. */
+/* Discarding is a separate action in the session menu. */
 function confirmFinishWorkout(){
   const w = context.state.activeWorkout; if (!w) return;
   const open = openWorkSets(w), done = context.workoutSets(w);
@@ -974,10 +980,9 @@ function confirmFinishWorkout(){
     (open === 1 ? 'it' : 'them') + ' from this workout.' : context.plural(done, 'set') + ' logged.',
     buttons:[
       { label:'Cancel', value:'cancel', cls:'', autofocus:true },
-      { label:'Finish workout', value:'save', cls:'btn-primary' },
-      { label:'Discard workout', value:'discard', cls:'btn-danger btn-apart' }
-    ]}).then(v => { if (v === 'save') finishWorkout(); else if (v === 'discard') context.discardRecoverableWorkout(); });
+      { label:'Finish workout', value:'save', cls:'btn-primary' }
+    ]}).then(v => { if (v === 'save' && w === context.state.activeWorkout) finishWorkout(); });
 }
-    return {buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,supersetTurn,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets};
+    return {afterSet,buildWorkoutExercise,beginWorkout,newWorkout,startRoutine,startEmpty,newRoutineItem,addExerciseToWorkout,supersetRun,supersetTurn,currentMemberIndex,pointAt,settleSupersets,currentExercise,allSetsDone,toggleWarmup,toggleSet,logPickedSet,switchSupersetMember,cascadeWeight,setReps,openSetEditor,canSwap,swapExercise,openExerciseMenu,warmupPlan,addWarmups,deleteSet,addSet,advanceExercise,goToPreviousExercise,reopenExercise,isSettledRow,hasWorkLeft,takesTurn,moveSessionExercise,nextOpenBlock,pairSessionExercises,unpairSessionExercises,finishWorkout,confirmFinishWorkout,openWorkSets};
   }
 };

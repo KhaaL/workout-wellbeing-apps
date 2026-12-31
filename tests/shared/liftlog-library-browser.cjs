@@ -51,6 +51,7 @@ const fixture={version:14,settings:{lastModifiedAt:1},exercises:[
   assert.equal(await page.evaluate(()=>testAPI.state.activeWorkout.exercises.length),2);
   assert.equal(await sheet.isVisible(),false,'starting closes the preview and exposes workout controls');
   assert.equal(await page.evaluate(()=>document.activeElement.id),'workout-title');
+  await page.locator("#sets-view").click();
   // The quiet button above the sets adds the Settings warm-ups (50% then 75%) before the first working set; a swap drops them with the old movement's load.
   const warmButton=page.locator('#main [data-action="add-warmups"]');assert.equal((await warmButton.textContent()).trim(),'2 warm-up sets · first chest press today');
   await warmButton.click();await page.locator('.set-row.is-warmup').nth(1).waitFor();assert.equal(await page.locator('.set-row.is-warmup').count(),2);
