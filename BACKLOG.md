@@ -52,6 +52,28 @@ the shared dialog, whose own buttons are done.
 `tests/shared/theme-bars-browser.cjs` lists the first two as exceptions in
 `lowFills`. Remove each entry with its fix.
 
+## Undo after a plan import replaces an entry — open
+
+Found on 2026-12-31 while building the shared import dialog
+(`packages/app-ui/plan-import.js`).
+
+- [ ] Choosing Replace in the import dialog overwrites a saved template or plan
+  with no undo, in Liftlog and in Bike Cardio. Add an Undo that puts the earlier
+  version back, in both apps in the same change, with a browser test.
+
+## Merged branches to delete — open
+
+Checked on 2026-12-31: none of these held a commit missing from `main`. Before
+deleting one, confirm that `git rev-list --count origin/main..origin/<branch>`
+prints 0.
+
+- [ ] `claude/harmonize-plan-import`
+- [ ] `claude/liftlog-done-rest`
+- [ ] `claude/amazing-ptolemy-l92vag`
+- [ ] `claude/stoic-fermat-nlnoyd`
+- [ ] `ccr-f1489dee-9gqor8`
+- [ ] `ccr-e5fb579d-5s1i25`
+
 ## Future extraction candidates
 
 - Liftlog workout, history, exercise and routine templates remain inline, along
