@@ -14,4 +14,10 @@ async function navigate(page,view){
   await page.getByRole('button',{name:'Menu',exact:true}).click();
   await page.getByRole('dialog',{name:'Workout menu'}).getByRole('button',{name:label,exact:true}).click();
 }
-module.exports={navigate,finishWorkout};
+// Discarding sits in the session menu, apart from Finish, which an empty session hides.
+async function discardWorkout(page){
+  await openOverview(page);await page.locator('#overview-more').click();
+  await page.getByRole('button',{name:'Discard workout…',exact:true}).click();
+  await page.getByRole('dialog',{name:'Discard workout?'}).getByRole('button',{name:'Discard workout',exact:true}).click();
+}
+module.exports={navigate,openOverview,finishWorkout,discardWorkout};

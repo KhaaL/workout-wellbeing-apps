@@ -1,4 +1,4 @@
-const {navigate: navigateUI,finishWorkout}=require('./ui-navigation.cjs');
+const {navigate: navigateUI,discardWorkout}=require('./ui-navigation.cjs');
 /* Real service-worker install/update cycle and two-tab workout deferral. */
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
@@ -55,7 +55,7 @@ const server=http.createServer((req,res)=>{
         await navigateUI(page,'setup');await page.click('#endSaved');await page.click('#again');
       }else{
         // End the recoverable workout through its normal confirmation.
-        await finishWorkout(page);await page.getByRole('button',{name:'Discard workout',exact:true}).click();
+        await discardWorkout(page);
       }
       await openUpdates(page);await page.waitForFunction(()=>!document.getElementById('applyAppUpdate').disabled);
       await page.waitForFunction(({stateKey,app})=>{const s=JSON.parse(localStorage.getItem(stateKey));return !(app==='bike-cardio'?s.active:s.activeWorkout);},{stateKey,app});

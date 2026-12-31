@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
 const headers=require('./site-headers.cjs');
-const {finishWorkout}=require('./ui-navigation.cjs');
+const {openOverview,finishWorkout}=require('./ui-navigation.cjs');
 const root=path.resolve(__dirname,'../..'),html=app=>fs.readFileSync(path.join(root,'dist',app,'index.html'),'utf8');
 const at=iso=>new Date(iso).getTime();
 (async()=>{
@@ -29,6 +29,9 @@ const at=iso=>new Date(iso).getTime();
     // An empty session opens the add-exercise sheet first.
     if(await lift.locator('dialog[open]').count())await lift.keyboard.press('Escape');
     assert.equal(await reminder.count(),0,'no reminder on the workout screen');
+    // Finish shows once the session holds an exercise; with no set logged it asks before saving.
+    await openOverview(lift);await lift.locator('#session-add-open').click();
+    await lift.getByRole('dialog',{name:'Add exercise'}).getByRole('button',{name:'Add',exact:true}).click();
     await finishWorkout(lift);
     await lift.getByRole('button',{name:'Save anyway'}).click();
     await reminder.waitFor();
