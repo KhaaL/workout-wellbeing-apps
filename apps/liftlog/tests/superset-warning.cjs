@@ -153,18 +153,17 @@ const routines = () => [
       exDef('x3', 'DB Bench Press', 'horizontal_push'), exDef('x4', 'Seated Cable Row (neutral grip)', 'horizontal_pull')];
     const fileRoutines = [{ name:'Flagged day', items:[item('f1', 'x1', { supersetOf:'p' }), item('f2', 'x2', { supersetOf:'p' })] },
       { name:'Clean day', items:[item('c1', 'x3', { supersetOf:'q' }), item('c2', 'x4', { supersetOf:'q' })] }];
-    const picker = page.locator('#main input[data-change="import-routines"]').first();
-    await picker.setInputFiles(file(fileRoutines, exercises));
-    const review = page.locator('#import-match-dlg');
-    await review.waitFor({ state:'visible' });
-    assert.equal(await page.textContent('#import-match-title'), 'Review imported exercise pairs');
-    const listed = await page.textContent('#import-superset-flags');
+    const review = page.locator('.plan-import');
+    const choose = async (...args) => { await page.locator('#main [data-action="import-routines"]').first().click(); await page.locator('#planImportFile').setInputFiles(file(...args)); await page.locator('.plan-preview').first().waitFor(); };
+    await choose(fileRoutines, exercises);
+    const listed = await page.textContent('.plan-advice');
+    assert.match(listed, /Exercise pairs worth a second look/);
     assert.match(listed, /Flagged day: Bulgarian Split Squat \+ Hip Thrust \(Machine A\) \(Bulgarian Split Squat is straight-sets-only\)/);
     assert.doesNotMatch(listed, /Clean day/, 'only flagged supersets are listed');
-    await page.click('#import-match-cancel'); await review.waitFor({ state:'hidden' });
+    await review.getByRole('button', { name:'Cancel' }).click(); await review.waitFor({ state:'detached' });
     assert.equal((await state('state')).routines.length, 0, 'cancel changes nothing');
-    await picker.setInputFiles(file(fileRoutines, exercises));
-    await review.waitFor({ state:'visible' }); await page.click('#import-match-ok'); await review.waitFor({ state:'hidden' });
+    await choose(fileRoutines, exercises);
+    await review.getByRole('button', { name:'Import', exact:true }).click(); await review.waitFor({ state:'detached' });
     await page.waitForFunction(() => window.testAPI.state.routines.length === 2);
     const imported = await state('state');
     assert.equal(imported.routines.length, 2, 'the import is never blocked');
@@ -176,9 +175,10 @@ const routines = () => [
     /* A pair the file marks as kept is not listed again, so the sample (a straight-sets-only exercise in a kept superset) imports straight through. */
     await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = []; t.render(); });
     const keptRoutines = [{ ...fileRoutines[0], keptSupersets:['x1|x2'] }];
-    await picker.setInputFiles(file(keptRoutines, exercises));
-    await page.waitForFunction(() => window.testAPI.state.routines.length === 1);
-    assert.equal(await review.evaluate(d => d.open), false, 'a kept pair asks nothing');
+    const importNow = async () => { await review.getByRole('button', { name:'Import', exact:true }).click(); await review.waitFor({ state:'detached' }); };
+    await choose(keptRoutines, exercises);
+    assert.equal(await page.isVisible('.plan-advice'), false, 'a kept pair is not listed');
+    await importNow();
     const keptAfter = (await state('state')).routines[0];
     assert.deepEqual(keptAfter.keptSupersets, [[...keptAfter.items.map(it => it.exerciseId)].sort().join('|')], 'the keep follows the exercises to their new IDs');
     await page.evaluate(() => { const t = window.testAPI; t.ui.routineDraft = t.newRoutineDraft(t.state.routines[0]); t.render(); });
@@ -186,19 +186,20 @@ const routines = () => [
     await page.evaluate(() => { window.testAPI.ui.routineDraft = null; window.testAPI.render(); });
     await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = []; t.render(); });
     const sample = await page.evaluate(() => JSON.stringify(window.sampleFile()));
-    await picker.setInputFiles({ name:'sample.json', mimeType:'application/json', buffer:Buffer.from(sample) });
-    await page.waitForFunction(() => window.testAPI.state.routines.length === 3);
-    assert.equal(await review.evaluate(d => d.open), false, 'the sample imports without a review');
+    const { routines:sampleRoutines, exercises:sampleExercises } = JSON.parse(sample);
+    await choose(sampleRoutines, sampleExercises, '1.19.0');
+    assert.equal(await page.locator('.plan-advice:visible, .plan-question').count(), 0, 'the sample has nothing to ask');
+    await importNow();
     const split = (await state('state')).exercises.find(e => e.name === 'Bulgarian Split Squat');
     assert.equal(split.straightSetsOnly, true, 'the sample carries the flag');
     assert.ok((await state('state')).exercises.filter(e => e.straightSetsOnly).map(e => e.name).sort().join() === 'Bulgarian Split Squat,Leg Press', 'on Leg Press and the split squat');
     console.log('PASS a kept pair is not listed again; the sample carries the flag and imports clean');
 
-    /* A file with no flagged superset imports without the extra step; and an old file without the field reads as false everywhere. */
+    /* A file with no flagged superset imports without advice; and an old file without the field reads as false everywhere. */
     await page.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = []; t.render(); });
-    await picker.setInputFiles(file([fileRoutines[1]], exercises.slice(2), '1.15.0'));
-    await page.waitForFunction(() => window.testAPI.state.routines.length === 1);
-    assert.equal(await review.evaluate(d => d.open), false, 'no dialog for a file with nothing to flag');
+    await choose([fileRoutines[1]], exercises.slice(2), '1.15.0');
+    assert.equal(await page.isVisible('.plan-advice'), false, 'no advice for a file with nothing to flag');
+    await importNow();
     assert.ok((await state('state')).exercises.every(e => !e.straightSetsOnly), 'a 1.15 templates file imports as false');
     console.log('PASS older template files import unchanged');
 

@@ -21,14 +21,14 @@ const plan=fs.readFileSync(path.join(root,'examples','bike-plan-sprint.json'),'u
   assert.equal(await page.locator('#plansCard #importPlan').count(),1,'the card holds the import button');
   assert.match(await page.textContent('#plansCard'),/No planned sessions\./);
 
-  // Invalid JSON names the problem; a valid plan previews as its phase table before saving.
+  // Invalid JSON names the problem; a valid plan previews as its phase table before the import.
   await page.click('#importPlan');const add=page.getByRole('dialog',{name:'Import planned sessions'});
-  await page.fill('#planInput','{"name": "x",');await add.getByRole('button',{name:'Check plan'}).click();
-  assert.match(await add.locator('.save-status').textContent(),/not valid JSON/);assert.equal(await add.getByRole('button',{name:'Save',exact:true}).isDisabled(),true);
-  await page.fill('#planInput','```json\n'+plan+'\n```');await add.getByRole('button',{name:'Check plan'}).click();
+  await page.fill('#planImportText','{"name": "x",');await add.getByText(/not valid JSON/).waitFor();
+  assert.equal(await add.getByRole('button',{name:'Import',exact:true}).isDisabled(),true);
+  await page.fill('#planImportText','```json\n'+plan+'\n```');await add.locator('.plan-preview').waitFor();
   assert.match(await add.locator('.plan-preview').textContent(),/20:35 minimum · 4 efforts/);
   assert.equal(await add.locator('.plan-preview tbody tr').count(),11,'one row per phase without the countdowns');
-  await add.getByRole('button',{name:'Save',exact:true}).click();await add.waitFor({state:'detached'});
+  await add.getByRole('button',{name:'Import',exact:true}).click();await add.waitFor({state:'detached'});
   assert.equal(await api(()=>window.testAPI.storage.state.plans.length),1);await noSideScroll('Workout screen');
 
   // Use sets up the next ride; Start asks to confirm the plan's conditions.

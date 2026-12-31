@@ -34,19 +34,23 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const newer = { app:'liftlog', kind:'routines', schemaVersion:'1.99.0', version:99, exercises:[{ id:'fx', name:'Future Lift', unit:'kg' }],
       routines:[{ id:'fr', name:'Future template', items:[{ id:'fi', exerciseId:'fx', sets:1, repsMin:5, repsMax:5 }] }] };
     await page.evaluate(f => window.testAPI.importRoutines(new File([JSON.stringify(f)], 'f.json')), newer);
-    await page.waitForFunction(() => /newer Liftlog/.test(document.querySelector('#toast-region').textContent));
-    assert.match(await toastText(), /That file is from a newer Liftlog \(1\.99\.0\)\. Update this app, then import it\./);
+    const importStatus = page.locator('.plan-import .save-status');
+    await page.waitForFunction(() => document.querySelector('.plan-import .save-status')?.textContent);
+    assert.match(await importStatus.textContent(), /That file is from a newer Liftlog \(1\.99\.0\)\. Update this app, then import it\./);
     assert.equal(await routines(), before, 'no template imported');
+    await page.locator('.plan-import').getByRole('button', { name:'Cancel' }).click();
     await page.evaluate(() => window.testAPI.importHistory(new File([JSON.stringify({ app:'liftlog', kind:'history', schemaVersion:'2.0.0', workouts:[] })], 'h.json')));
     await page.waitForFunction(() => /2\.0\.0/.test(document.querySelector('#toast-region').textContent));
 
-    /* 3. A current file with an unknown set type imports, and the toast counts what it skipped. */
+    /* 3. A current file with an unknown set type imports, and the preview counts what it leaves out. */
     const odd = { ...newer, schemaVersion:'1.17.0', version:17 };
     odd.routines[0].items[0] = { id:'fi', exerciseId:'fx', sets:1, repsMin:5, repsMax:5,
       setPlan:[{ type:'cluster', weight:100, reps:2 }, { type:'working', weight:80, repsMin:5, repsMax:5 }] };
     await page.evaluate(f => window.testAPI.importRoutines(new File([JSON.stringify(f)], 'f.json')), odd);
+    await page.locator('.plan-preview').waitFor();
+    assert.match(await page.locator('.plan-preview').textContent(), /Leaves out 1 planned set of a type this app does not know\./);
+    await page.locator('.plan-import').getByRole('button', { name:'Import', exact:true }).click();
     await page.waitForFunction(() => /Imported/.test(document.querySelector('#toast-region').textContent));
-    assert.match(await toastText(), /skipped 1 planned set of a type this app does not know/);
 
     /* 4. Restore from file refuses a file from the removed workout handoff and keeps the data. */
     const routinesBefore = await routines();

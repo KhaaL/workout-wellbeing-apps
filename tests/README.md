@@ -34,7 +34,9 @@ All scenarios use synthetic records, isolated storage and mocked cloud requests.
 | `shared/features.test.cjs` | Cached history serialization, unchanged backups, cleanup of state left by the removed workout handoff, and comparison semantics |
 | `shared/features-browser.cjs` | Comparison layout and selected/OS theme colour matrix on a mobile profile |
 | `shared/storage.test.cjs` | Migration, save failures, restore, configuration transfer, stable comparison, history merge/clear, recovery, conflicts and independent uploads despite ignored write conditions |
-| `shared/bike-plans-browser.cjs` | Bike planned sessions at phone width: the Import plan button, paste and check a plan, use it, confirm conditions, effort prompts and the cadence rule, effort table, conditions, baseline comparison, stale-input protection and plan deletion |
+| `shared/plan-import.test.cjs` | Plan import without a browser: JSON in a chat reply, naming the other app's file, matching saved plans by id or by name and day, copy names, and Liftlog's templates file check field by field |
+| `shared/plan-import-browser.cjs` | The shared import dialog in Liftlog and Bike at 320px: automatic check, refusals that name the field or the other app, preview, unchanged plans, Replace and Keep both, file input, copying the format, focus return |
+| `shared/bike-plans-browser.cjs` | Bike planned sessions at phone width: the Import plan button, paste and import a plan, use it, confirm conditions, effort prompts and the cadence rule, effort table, conditions, baseline comparison, stale-input protection and plan deletion |
 | `shared/connection.test.cjs` | Shared cloud connection across two apps' engines: per-app paths and history, history tied to its destination, moving older connections, switching, forgetting and storage events |
 | `shared/connection-browser.cjs` | Shared connection on one local origin: save in Tabata, use in Check-in, separate backup paths, live change in an open app, Bike and Liftlog text, switching an app's own connection, forgetting everywhere |
 | `shared/encryption.test.cjs` | Encrypted backups against a separate implementation: recovery key text and mistakes, changed files, wrong key or app, the first encrypted copy and its read-back, no plain upload with the switch on, plain and encrypted cloud copies in both modes, restores, gzip and both file formats, lost upload responses, repeated failed checks, rejected credentials and size limits |
@@ -62,7 +64,7 @@ All scenarios use synthetic records, isolated storage and mocked cloud requests.
 | `../apps/liftlog/tests/edit-sheet.cjs` | Editing an exercise from Exercises opens an editor sheet: no inline form, Save, Cancel and Escape return focus to the row, a name clash keeps it open |
 | `../apps/liftlog/tests/duplicate-exercise.cjs` | Duplicate in an exercise's sheet: copied definition, new id, no history, next free name, archived source, touch target |
 | `../apps/liftlog/tests/recovery.cjs` | Paused restore, review, reload and explicit cloud publication |
-| `../apps/liftlog/tests/superset-warning.cjs` | Straight sets only and superset warnings: the rule and its reasons, the routine editor (Keep superset, Split into straight sets), the pair dialog in a routine and in a live workout, import review, the Library toggle, kept choices per routine and files from before the field |
+| `../apps/liftlog/tests/superset-warning.cjs` | Straight sets only and superset warnings: the rule and its reasons, the routine editor (Keep superset, Split into straight sets), the pair dialog in a routine and in a live workout, import preview, the Library toggle, kept choices per routine and files from before the field |
 
 Browser and Liftlog suites load the built apps in `dist/`; `npm test` and the
 browser npm scripts build first, and a direct `node` run needs `npm run build`.

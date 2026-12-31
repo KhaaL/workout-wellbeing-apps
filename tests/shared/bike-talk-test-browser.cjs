@@ -16,9 +16,9 @@ const sample=name=>fs.readFileSync(path.join(root,'examples',name),'utf8');
   await page.route('https://talk.test/**',route=>route.fulfill({contentType:'text/html',body:html}));await page.goto('https://talk.test/');
   const api=fn=>page.evaluate(fn);
   const noSideScroll=async where=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),where+' fits the screen width');
-  const add=async (json,expect)=>{await page.click('#importPlan');const dialog=page.getByRole('dialog',{name:'Import planned sessions'});await page.fill('#planInput',json);
-    await dialog.getByRole('button',{name:'Check plan'}).click();const text=await dialog.locator('.plan-preview').textContent();
-    await dialog.getByRole('button',{name:'Save',exact:true}).click();await dialog.waitFor({state:'detached'});return text;};
+  const add=async (json,expect)=>{await page.click('#importPlan');const dialog=page.getByRole('dialog',{name:'Import planned sessions'});await page.fill('#planImportText',json);
+    const text=await dialog.locator('.plan-preview').textContent();
+    await dialog.getByRole('button',{name:'Import',exact:true}).click();await dialog.waitFor({state:'detached'});return text;};
 
   // Both samples import. The Zone 2 ride's footer counts its own 35-minute main block.
   assert.match(await add(sample('bike-plan-zone2.json')),/45 min minimum/);

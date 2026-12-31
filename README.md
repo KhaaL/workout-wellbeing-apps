@@ -142,9 +142,15 @@ controls, timing, wake-lock lifecycle, recovery, cloud/file backups and offline 
   identifier matches the machine. Update or delete either; applying one
   affects the next ride only. Both collections are included in full backups;
   older backups start with empty collections.
-- **Bike planned sessions:** Workout → Planned sessions → **Import plan** takes a plan
-  pasted from a coaching chat (JSON; **Copy plan format** gives the chat the
-  format). **Use** sets up the next ride from it; the ride logs each effort's
+- **Plan import:** Liftlog (Workout → **Import**) and Bike (Workout → Planned
+  sessions → **Import plan**) use one dialog. Paste JSON from a coaching chat or
+  choose a file; it is checked at once and shown as a preview, and **Import**
+  saves it. **Copy plan format** gives the chat the format; Liftlog's lists your
+  exercises with it. An invalid value refuses the file and names the field, and a
+  file from the other app is named. A plan with a saved `id`, or a saved name (and
+  day), offers **Replace** or **Keep both**: Replace is preselected for the same
+  `id`, Keep both for the same name. An unchanged plan is not imported again.
+- **Bike planned sessions:** plans come from the plan import. **Use** sets up the next ride from it; the ride logs each effort's
   resistance, a cadence rule sets the next effort, and the summary records watts
   about 5 s into each effort, conditions and a baseline. A step can hold an HR
   band the app checks live and a question answered at its end; a talk-test plan
@@ -228,7 +234,7 @@ Cloud backups need the site's origin (no path) in the bucket's CORS rules; see
 | `packages/storage-engine/encryption.js` | Recovery key, sealing and opening encrypted backups |
 | `packages/storage-engine/remote.js` | S3 signing, separate-file backups, conditional sync, retries and recovery |
 | `packages/storage-ui/` | Shared storage summary and notice, Backups & cloud storage panel, provider checks and backup browser |
-| `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates and read-only activity across apps (`activity.js`) |
+| `packages/app-ui/` | Shared themes, controls, navigation, numeric adjustments, Markdown rendering, safe updates, the plan import dialog (`plan-import.js`) and read-only activity across apps (`activity.js`) |
 | `apps/bike-cardio/history.js`, `apps/liftlog/comparisons.js` | Comparable workout interpretation |
 | `scripts/build.mjs` | Site build: home page, app folders, per-folder security headers, redirects and offline cache versions |
 | `site/` | Home page and site-wide 404 page sources |
@@ -627,7 +633,7 @@ Exercises → Edit has **Straight sets only** for a heavy or technical lift that
 needs full rest. A superset is flagged, never blocked, when either exercise has
 it, or when both share a muscle group other than `none`. The warning appears under
 the pair in the template editor, in the pair dialog (template and live workout)
-before the superset is made, and in the template import review. **Keep pair**
+before the superset is made, and in the template import preview. **Keep pair**
 stores the choice for that pair in that template (`keptSupersets`); **Split into
 straight sets** only removes the link between the two items.
 

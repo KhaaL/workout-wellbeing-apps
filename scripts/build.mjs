@@ -13,7 +13,7 @@ const concat=async(dir,names)=>(await Promise.all(names.map(name=>read(dir,name)
    so source files never carry a second copy of a module. Edit the canonical
    files; open or test the built app in dist/. */
 const shared={
-  'app-foundation':await concat('packages/app-ui',['foundation.js','comparisons.js','markdown.js','activity.js']),
+  'app-foundation':await concat('packages/app-ui',['foundation.js','comparisons.js','markdown.js','activity.js','plan-import.js']),
   'app-ui-styles':await concat('packages/app-ui',['themes.css','components.css']),
   'theme-bootstrap':await read('packages/app-ui','theme-bootstrap.js'),
   'storage-engine':await concat('packages/storage-engine',['local.js','encryption.js','remote.js','undo.js']),
@@ -26,7 +26,7 @@ const appModules={
     ['presets.js','bike-presets'],['plan-ui.js','bike-plan-ui'],['targets.js','bike-targets'],['trace.js','bike-trace'],['heart-rate.js','bike-heart-rate'],['power.js','bike-power'],
     ['bluetooth.js','bike-bluetooth'],['plans.js','bike-plans'],['workout-core.js','bike-workout-core'],['history.js','bike-history']
   ],
-  liftlog:[['schema.js','liftlog-schema'],['controllers/exercises.js','liftlog-exercises-controller'],['controllers/routines.js','liftlog-routines-controller'],['controllers/workout.js','liftlog-workout-controller'],['storage-adapter.js','liftlog-storage-adapter'],['screens/settings.js','liftlog-settings-screen'],['comparisons.js','liftlog-comparisons'],['controllers/session-copy.js','liftlog-session-copy']],
+  liftlog:[['schema.js','liftlog-schema'],['routine-file.js','liftlog-routine-file'],['controllers/exercises.js','liftlog-exercises-controller'],['controllers/routines.js','liftlog-routines-controller'],['controllers/workout.js','liftlog-workout-controller'],['storage-adapter.js','liftlog-storage-adapter'],['screens/settings.js','liftlog-settings-screen'],['comparisons.js','liftlog-comparisons'],['controllers/session-copy.js','liftlog-session-copy']],
   tabata:[['bell-audio.js','tabata-bell-audio'],['whistle-audio.js','tabata-whistle-audio'],['timer-core.js','tabata-timer-core'],['storage-adapter.js','tabata-storage-adapter'],['app.js','tabata-app']],
   checkin:[['checkin-core.js','checkin-core'],['storage-adapter.js','checkin-storage-adapter'],['app.js','checkin-app']]
 };

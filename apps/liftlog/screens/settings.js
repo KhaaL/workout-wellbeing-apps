@@ -167,7 +167,7 @@ const LiftlogSettings = (() => {
               '<h4 id="transfer-routines-title">Templates</h4>' +
               '<div class="transfer-actions">' +
                 '<button type="button" class="btn" data-action="export-routines" aria-label="Export templates">' + IC.down + '<span>Export</span></button>' +
-                '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
+                '<button type="button" class="btn" data-action="import-routines" aria-label="Import templates and plans">' + IC.up + '<span>Import</span></button>' +
               '</div>' +
             '</div>' +
             '<div class="transfer-group" role="group" aria-labelledby="transfer-history-title">' +

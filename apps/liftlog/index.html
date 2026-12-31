@@ -1146,15 +1146,14 @@ table.shortcuts tr:last-child td{ border-bottom:0; }
 .view-actions{ display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }
 /* Import beside New routine is a full button: same height on every screen */
 .view-actions{ align-items:stretch; }
-.view-actions .file-btn span, .routine-actions .file-btn span{ height:100%; box-sizing:border-box; }
 .routine-actions{ align-items:stretch; }
 /* New routine, Import and Start empty session share one row on every screen.
    On a phone the row is a three-column grid: icons go and a label may wrap to a
    second line, so no label is shortened and the three keep one height. */
 @media (max-width:520px){
   .routine-actions{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; align-items:stretch; }
-  .routine-actions > .btn, .routine-actions > .file-btn, .routine-actions .file-btn span{ width:100%; min-width:0; justify-content:center; text-align:center; }
-  .routine-actions .btn, .routine-actions .file-btn span{ padding-inline:var(--sp-2); line-height:1.2; white-space:normal; }
+  .routine-actions > .btn{ width:100%; min-width:0; justify-content:center; text-align:center; }
+  .routine-actions .btn{ padding-inline:var(--sp-2); line-height:1.2; white-space:normal; }
   .routine-actions .ic{ display:none; }
 }
 
@@ -1772,21 +1771,6 @@ button.ab-other{ min-height:40px; padding-inline:8px; background:var(--surface-2
   </div>
 </dialog>
 
-<dialog id="import-match-dlg" class="dlg-wide" aria-labelledby="import-match-title" aria-describedby="import-match-desc">
-  <div class="dlg-body">
-    <h2 id="import-match-title">Match imported exercises</h2>
-    <p class="desc" id="import-match-desc">Using an exercise you already have keeps its history and progression in one series.
-      Nothing is imported until you confirm.</p>
-    <div id="import-match-list" class="history-link-list"></div>
-    <div id="import-superset-flags" class="superset-warning mt-3" role="status" hidden></div>
-    <p id="import-match-auto" class="hint mt-3"></p>
-  </div>
-  <div class="dlg-actions">
-    <button type="button" class="btn" id="import-match-cancel">Cancel import</button>
-    <button type="button" class="btn btn-primary" id="import-match-ok">Import templates</button>
-  </div>
-</dialog>
-
 <noscript><p class="noscript-note">Liftlog needs JavaScript to run. Turn it on in your browser settings.</p></noscript>
 
 <script>
@@ -1802,6 +1786,8 @@ button.ab-other{ min-height:40px; padding-inline:8px; background:var(--surface-2
 /* app-updates:end */
 /* liftlog-schema:start */
 /* liftlog-schema:end */
+/* liftlog-routine-file:start */
+/* liftlog-routine-file:end */
 /* liftlog-storage-adapter:start */
 /* liftlog-storage-adapter:end */
 /* liftlog-settings-screen:start */
@@ -3828,6 +3814,7 @@ function targetRangeLabel(...args){return routinesController().targetRangeLabel(
 function pairRoutineItems(...args){return routinesController().pairRoutineItems(...args);}
 function unpairRoutineItems(...args){return routinesController().unpairRoutineItems(...args);}
 const SET_PLAN_TYPES=routinesController().SET_PLAN_TYPES;
+const SET_PLAN_MAX=routinesController().SET_PLAN_MAX;
 const pairScope=routinesController().pairScope;
 function pairCandidates(...args){return routinesController().pairCandidates(...args);}
 function refreshSecondPairPicker(...args){return routinesController().refreshSecondPairPicker(...args);}
@@ -4409,38 +4396,91 @@ function matchImportedExercise(source){
     top[0].tier === 'name' ? [...top].sort((a, b) => exerciseSessionCount(b.ex.id) - exerciseSessionCount(a.ex.id))[0] : null;
   return { status:'review', target:pick ? pick.ex.id : null, candidates };
 }
-/* Pure: reads state, writes nothing. Routines are filtered exactly as before
-   (invalid or already-present names skipped), and only exercises those
-   routines use are matched. */
+/* Pure: reads state, writes nothing. Only exercises the routines use are
+   matched. saved[i] is the template or plan here that routine i belongs to. */
 function planRoutineImport(obj){
   const list = Array.isArray(obj) ? obj : obj && obj.routines;
   if (!Array.isArray(list) || !list.length) return null;
-  const exIn = Array.isArray(obj.exercises) ? obj.exercises.filter(e => e && typeof e.name === 'string' && e.name.trim()) : [];
-  const names = new Set(state.routines.map(routineKey));
-  const routines = [], matches = new Map();
-  let skipped = 0;
-  list.forEach(r => {
-    const name = r && typeof r.name === 'string' ? normalizedExerciseName(r.name) : '';
-    if (!name || !Array.isArray(r.items) || names.has(routineKey(r))){ skipped++; return; }
-    names.add(routineKey(r));
-    routines.push(r);
-    r.items.forEach(it => {
-      const src = it && exIn.find(e => e.id === it.exerciseId);
-      if (!src || matches.has(src)) return;
-      const source = { ...src, unit:isUnit(src.unit) ? src.unit : 'kg',
-        loadMode:normalizeLoadMode(src.loadMode, src.unit), equipmentKey:String(src.equipmentKey || ''),
-        movementFamily:String(src.movementFamily || inferMovementFamily(src.name, src.category)) };
-      matches.set(src, { src, source, ...matchImportedExercise(source) });
-    });
-  });
-  return { exIn, routines, skipped, matches:[...matches.values()] };
+  const exIn = Array.isArray(obj.exercises) ? obj.exercises : [];
+  const matches = new Map();
+  list.forEach(r => r.items.forEach(it => {
+    const src = exIn.find(e => e.id === it.exerciseId);
+    if (!src || matches.has(src)) return;
+    const source = { ...src, unit:isUnit(src.unit) ? src.unit : 'kg',
+      loadMode:normalizeLoadMode(src.loadMode, src.unit), equipmentKey:String(src.equipmentKey || ''),
+      movementFamily:String(src.movementFamily || inferMovementFamily(src.name, src.category)) };
+    matches.set(src, { src, source, ...matchImportedExercise(source) });
+  }));
+  return { exIn, routines:list, matches:[...matches.values()], saved:WorkoutPlanImport.pair(list, state.routines, routineKey) };
 }
+/* One imported routine as this Library stores it, without an id. resolved maps
+   a file exercise to { id, keepWeight }. Null when none of its exercises exist. */
+function importedRoutine(plan, r, resolved){
+  const itemIds = new Set();
+  const items = r.items.map(it => {
+    const src = plan.exIn.find(e => e.id === it.exerciseId);
+    const match = src && resolved.get(src);
+    const local = match ? exerciseById(match.id) : exerciseById(it.exerciseId);
+    if (!local) return null;
+    const sourceItemId = validId(it.id) && !itemIds.has(it.id) ? it.id : uid();
+    itemIds.add(sourceItemId);
+    /* loads that mean another number here (per hand, added to bodyweight) are
+       left for the workout to fill in, in every planned set too */
+    const keep = !match || match.keepWeight, item = importedItem(it, sourceItemId, local.id);
+    return keep ? item : normalizeRoutineItem({ ...item, weight:null,
+      setPlan:item.setPlan && item.setPlan.map(e => ({ ...e, weight:null })) });
+  }).filter(Boolean);
+  if (!items.length) return null;
+  cleanRoutinePairs(items);
+  keepRoutinePairsAdjacent(items);
+  /* a kept superset warning names exercises by ID: the file's IDs become this Library's */
+  const localId = fileId => { const src = plan.exIn.find(e => e.id === fileId), match = src && resolved.get(src);
+    return match ? match.id : exerciseById(fileId) ? fileId : null; };
+  const kept = (r.keptSupersets || []).map(k => {
+    const [a, b, ...more] = k.split('|'), x = localId(a), y = localId(b);
+    return b && !more.length && x && y ? keptSupersetKey(x, y) : null; }).filter(Boolean);
+  return normalizeKeptSupersets({ ...normalizePlanFields({ id:null, name:r.name.trim(), items,
+    plan:r.plan === true, plannedFor:r.plannedFor }), keptSupersets:kept });
+}
+function importedItem(it, id, exerciseId){
+  return normalizeRoutineItem({ id, exerciseId,
+    sets:it.sets == null ? 3 : it.sets,
+    repsMin:it.repsMin == null ? (it.reps == null ? 8 : it.reps) : it.repsMin,
+    repsMax:it.repsMax == null ? (it.reps == null ? (it.repsMin == null ? 8 : it.repsMin) : it.reps) : it.repsMax,
+    targetRir:it.targetRir, weight:it.weight, eitherOf:it.eitherOf, supersetOf:it.supersetOf,
+    implementCount:it.implementCount, setPlan:deepCopy(it.setPlan || null) });
+}
+/* What a routine prescribes, for telling an unchanged copy from a new version:
+   item ids are left out, and a pair is known by its two exercises. */
+function routineContent(r){
+  const partner = (it, key) => it[key] ? r.items.filter(x => x[key] === it[key]).map(x => x.exerciseId).join('|') : '';
+  return JSON.stringify([r.name.trim(), r.plan === true, r.plannedFor || '', [...(r.keptSupersets || [])].sort(),
+    r.items.map(it => [it.exerciseId, it.sets, it.repsMin, it.repsMax, it.targetRir ?? null, it.weight ?? null, it.implementCount ?? null,
+      partner(it, 'eitherOf'), partner(it, 'supersetOf'),
+      (it.setPlan || []).map(e => [e.type, e.weight ?? null, e.reps ?? null, e.repsMin ?? null, e.repsMax ?? null, e.targetRir ?? null, e.restSec ?? null])])]);
+}
+/* Unchanged only when every exercise is matched without a question. */
+function savedUnchanged(plan, i){
+  const saved = plan.saved[i]; if (!saved) return false;
+  const resolved = new Map(plan.matches.filter(m => m.status === 'exact')
+    .map(m => [m.src, { id:m.target, keepWeight:sameLoadNumbers(exerciseById(m.target), m.source) }]));
+  const settled = plan.routines[i].items.every(it => { const src = plan.exIn.find(e => e.id === it.exerciseId); return !src || resolved.has(src); });
+  const next = settled && importedRoutine(plan, plan.routines[i], resolved);
+  return !!next && routineContent(next) === routineContent(saved.row);
+}
+const countRoutines = list => { const plans = list.filter(r => r.plan === true).length, templates = list.length - plans;
+  return [templates ? plural(templates, 'template') : '', plans ? plural(plans, 'plan') : ''].filter(Boolean).join(' and '); };
+/* A saved template or plan matched by id is replaced: the file holds a newer
+   version of it. Matched by name alone it can be a coincidence, so both stay. */
+const importAction = (plan, i) => !plan.saved[i] ? 'add' : savedUnchanged(plan, i) ? 'skip' : plan.saved[i].by === 'id' ? 'replace' : 'copy';
 /* choices: Map from a plan match's src to a Library id, or '' to create. A
-   choice whose exercise has gone since the review falls back to creating. */
-function applyRoutineImport(plan, choices){
-  const resolved = new Map();
-  let addedR = 0, addedPlans = 0, skippedR = plan.skipped, addedEx = 0, matchedEx = 0;
-  plan.matches.forEach(m => {
+   choice whose exercise has gone since the review falls back to creating.
+   actions: 'add', 'replace', 'copy' or 'skip' for each routine. */
+function applyRoutineImport(plan, choices, actions = plan.routines.map((r, i) => importAction(plan, i))){
+  const resolved = new Map(), done = [];
+  const used = new Set(plan.routines.filter((r, i) => actions[i] !== 'skip').flatMap(r => r.items.map(it => it.exerciseId)));
+  let addedEx = 0, matchedEx = 0;
+  plan.matches.filter(m => used.has(m.src.id)).forEach(m => {
     const choice = choices && choices.has(m.src) ? choices.get(m.src) : m.target;
     let local = choice ? exerciseById(choice) : null;
     if (local) matchedEx++;
@@ -4459,44 +4499,18 @@ function applyRoutineImport(plan, choices){
         instructions:String(src.instructions || '').slice(0, WorkoutMarkdown.MAX_LENGTH), url:safeUrl(src.url) };
       state.exercises.push(local); addedEx++;
     }
-    /* A planned load that means a different number here (per hand, added to
-       bodyweight) is left for the workout to fill in. */
     resolved.set(m.src, { id:local.id, keepWeight:sameLoadNumbers(local, m.source) });
   });
-  plan.routines.forEach(r => {
-    const itemIds = new Set();
-    const items = r.items.map(it => {
-      if (!it) return null;
-      const src = plan.exIn.find(e => e.id === it.exerciseId);
-      const match = src && resolved.get(src);
-      const local = match ? exerciseById(match.id) : it.exerciseId ? exerciseById(it.exerciseId) : null;
-      if (!local) return null;
-      const sourceItemId = validId(it.id) && !itemIds.has(it.id) ? it.id : uid();
-      itemIds.add(sourceItemId);
-      return normalizeRoutineItem({ id:sourceItemId, exerciseId:local.id,
-        sets:it.sets == null ? 3 : it.sets,
-        repsMin:it.repsMin == null ? (it.reps == null ? 8 : it.reps) : it.repsMin,
-        repsMax:it.repsMax == null ? (it.reps == null ? (it.repsMin == null ? 8 : it.repsMin) : it.reps) : it.repsMax,
-        targetRir:it.targetRir, weight:!match || match.keepWeight ? it.weight : null,
-        eitherOf:it.eitherOf, supersetOf:it.supersetOf, implementCount:it.implementCount,
-        /* loads that mean another number here (per hand, added load) are dropped
-           from every planned set too, like the item's own load */
-        setPlan:Array.isArray(it.setPlan) ? it.setPlan.map(e => e && typeof e === 'object' && match && !match.keepWeight
-          ? { ...e, weight:null } : e) : undefined });
-    }).filter(Boolean);
-    cleanRoutinePairs(items);
-    keepRoutinePairsAdjacent(items);
-    if (!items.length){ skippedR++; return; }
-    const routineId = validId(r.id) && !state.routines.some(x => x.id === r.id) ? r.id : uid();
-    /* a kept superset warning names exercises by ID: the file's IDs become this Library's */
-    const localId = fileId => { const src = plan.exIn.find(e => e.id === fileId), match = src && resolved.get(src);
-      return match ? match.id : exerciseById(fileId) ? fileId : null; };
-    const kept = (Array.isArray(r.keptSupersets) ? r.keptSupersets : []).map(k => {
-      const [a, b, ...more] = String(k).split('|'), x = localId(a), y = localId(b);
-      return b && !more.length && x && y ? keptSupersetKey(x, y) : null; }).filter(Boolean);
-    state.routines.push(normalizeKeptSupersets({ ...normalizePlanFields({ id:routineId, name:String(r.name).trim(), items,
-      plan:r.plan === true, plannedFor:r.plannedFor }), keptSupersets:kept }));
-    addedR++; if (r.plan === true) addedPlans++;
+  plan.routines.forEach((r, i) => {
+    if (actions[i] === 'skip') return;
+    const next = importedRoutine(plan, r, resolved);
+    if (!next) return;
+    /* A replaced template keeps its id and its place in the list. */
+    const at = actions[i] === 'replace' ? state.routines.findIndex(x => x.id === plan.saved[i].row.id) : -1;
+    next.id = at !== -1 ? state.routines[at].id : validId(r.id) && !state.routines.some(x => x.id === r.id) ? r.id : uid();
+    next.name = WorkoutPlanImport.freeName(next.name, name => state.routines.some((x, n) => n !== at && routineKey(x) === routineKey({ ...next, name })));
+    if (at !== -1) state.routines[at] = next; else state.routines.push(next);
+    done.push(next);
   });
   /* A routine import may promote an ID that was previously known only from
      history. It is now its own live Library identity, so any older review
@@ -4504,11 +4518,9 @@ function applyRoutineImport(plan, choices){
   state.exerciseLinks = (state.exerciseLinks || []).filter(link => !exerciseById(link.sourceId));
   state.historySeparateIds = (state.historySeparateIds || []).filter(id => !exerciseById(id));
   save(); render();
-  toast('Imported ' + ([addedR - addedPlans ? plural(addedR - addedPlans, 'template') : '', addedPlans ? plural(addedPlans, 'plan') : ''].filter(Boolean).join(' and ') || '0 templates') +
-    (skippedR ? ' · skipped ' + skippedR + ' duplicate or invalid' : '') +
+  toast('Imported ' + (countRoutines(done) || '0 templates') +
     (matchedEx ? ' · matched ' + plural(matchedEx, 'existing exercise', 's') : '') +
-    (addedEx ? ' · added ' + plural(addedEx, 'new exercise', 's') : '') +
-    (plan.unknownSetTypes ? ' · skipped ' + plural(plan.unknownSetTypes, 'planned set') + ' of a type this app does not know' : ''));
+    (addedEx ? ' · added ' + plural(addedEx, 'new exercise', 's') : ''));
 }
 /* Supersets in the file that are worth a second look, per routine, judged on
    the exercises they would use: the Library entry a match picks, else the
@@ -4534,10 +4546,6 @@ function importSupersetFlags(plan, choiceFor){
     return { name:String(r.name).trim(), pairs };
   }).filter(flag => flag.pairs.length);
 }
-function importSupersetFlagsHTML(flags){
-  return '<p><strong>Exercise pairs worth a second look</strong> <span class="hint">(imported as written; you can split or keep them in the template editor)</span></p><ul>' +
-    flags.map(f => '<li>' + esc(f.name) + ': ' + f.pairs.map(p => esc(p.names.join(' + ')) + ' (' + esc(p.reasons.join('; ')) + ')').join(' · ') + '</li>').join('') + '</ul>';
-}
 function importMatchNote(m){
   const best = m.candidates[0];
   if (best.tier === 'name' && best.compatible) return 'Several exercises in your Library have this name.';
@@ -4549,61 +4557,32 @@ function importMatchNote(m){
   }
   return best.tier === 'strong' ? 'A similarly named exercise is in your Library.' : 'Possibly related exercises are in your Library.';
 }
-function importMatchRowHTML(m, i){
-  const meta = ex => esc(exerciseLoadLabel(ex)) + (ex.equipmentKey ? ' · ' + esc(ex.equipmentKey) : '');
-  const options = m.candidates.map(c => '<option value="' + esc(c.ex.id) + '"' + (m.target === c.ex.id ? ' selected' : '') +
-      (c.keepsLoad ? '' : ' data-drops-load="1"') + '>' +
-      esc(c.ex.name) + ' · ' + meta(c.ex) + (c.ex.archived ? ' · archived' : '') + '</option>').join('') +
-    '<option value=""' + (m.target ? '' : ' selected') + '>Create as a new exercise' +
-      (exerciseNameTaken(m.source.name) ? ' (“' + esc(distinctExerciseName(m.source.name, m.source)) + '”)' : '') + '</option>';
-  const selected = m.candidates.find(c => c.ex.id === m.target);
-  return '<div class="history-link-row">' +
-    '<div><div class="history-link-name">' + esc(m.source.name) + '</div>' +
-      '<div class="history-link-meta">In the file: ' + meta(m.source) + '</div>' +
-      '<div class="history-link-suggestion">' + esc(importMatchNote(m)) + '</div></div>' +
-    '<div><label class="field"><span class="cap">In your Library</span>' +
-      '<select id="import-match-' + i + '">' + options + '</select></label>' +
-      '<p class="history-link-meta" id="import-match-' + i + '-load"' + (selected && !selected.keepsLoad ? '' : ' hidden') +
-        '>The file\u2019s planned load is left out: it is a different number there (per hand or added to bodyweight).</p></div></div>';
+/* The question the import dialog asks about an uncertain match. */
+function importMatchQuestion(m){
+  const meta = ex => exerciseLoadLabel(ex) + (ex.equipmentKey ? ' · ' + ex.equipmentKey : '');
+  return { title:m.source.name, meta:'In the file: ' + meta(m.source), hint:importMatchNote(m), label:'In your Library', value:m.target || '',
+    options:[...m.candidates.map(c => ({ value:c.ex.id, label:c.ex.name + ' · ' + meta(c.ex) + (c.ex.archived ? ' · archived' : ''),
+      note:c.keepsLoad ? '' : 'The file\u2019s planned load is left out: it is a different number there (per hand or added to bodyweight).' })),
+      { value:'', label:'Create as a new exercise' + (exerciseNameTaken(m.source.name) ? ' (“' + distinctExerciseName(m.source.name, m.source) + '”)' : '') }] };
 }
-/* Resolves to the user's choices, or null when the import is cancelled
-   (the Cancel button, Esc or Android back). */
-function reviewRoutineImport(plan, review){
-  const dlg = $('#import-match-dlg');
-  const list = $('#import-match-list');
-  list.innerHTML = review.map(importMatchRowHTML).join('');
-  /* superset advice follows the matches as they are chosen; it never blocks the import */
-  const paintFlags = () => {
-    const picked = new Map(review.map((m, i) => [m.src, $('#import-match-' + i).value]));
-    const flags = importSupersetFlags(plan, m => picked.has(m.src) ? picked.get(m.src) : m.target);
-    const box = $('#import-superset-flags');
-    box.hidden = !flags.length; box.innerHTML = flags.length ? importSupersetFlagsHTML(flags) : '';
-  };
-  list.onchange = e => {
-    const hint = e.target.tagName === 'SELECT' && $('#' + e.target.id + '-load');
-    if (hint) hint.hidden = !e.target.selectedOptions[0].dataset.dropsLoad;
-    paintFlags();
-  };
-  $('#import-match-title').textContent = review.length ? 'Match imported exercises' : 'Review imported exercise pairs';
-  $('#import-match-desc').textContent = (review.length ? 'Using an exercise you already have keeps its history and progression in one series. ' : '') +
-    'Nothing is imported until you confirm.';
-  paintFlags();
-  const auto = plan.matches.filter(m => m.status === 'exact').length;
-  const created = plan.matches.filter(m => m.status === 'new').length;
-  $('#import-match-auto').textContent = [auto ? plural(auto, 'other exercise') + ' matched exactly' : '',
-    created ? plural(created, 'exercise') + ' with no match will be created' : ''].filter(Boolean).join(' · ');
-  $('#import-match-auto').hidden = !auto && !created;
-  return new Promise(res => {
-    let choices = null;
-    $('#import-match-ok').onclick = () => {
-      choices = new Map(review.map((m, i) => [m.src, $('#import-match-' + i).value]));
-      dlg.close();
-    };
-    $('#import-match-cancel').onclick = () => dlg.close();
-    dlg.addEventListener('close', () => res(choices), { once:true });
-    dlg.showModal();
-    ($('#import-match-0') || $('#import-match-ok')).focus();
-  });
+/* One routine in the import preview: each exercise with its target. */
+function importPreview(plan, i){
+  const r = plan.routines[i], saved = plan.saved[i];
+  const known = r.items.map(it => { const src = plan.exIn.find(e => e.id === it.exerciseId);
+    return { it, def:src ? plan.matches.find(m => m.src === src).source : exerciseById(it.exerciseId) }; });
+  const found = known.filter(x => x.def), missing = known.length - found.length;
+  if (!found.length) throw new Error('“' + r.name.trim() + '”: none of its exercises are in the file or in your Library.');
+  const unknown = r.items.reduce((n, it) => n + (it.setPlan || []).filter(e => !SET_PLAN_TYPES.includes(e.type)).length, 0);
+  const items = found.map(x => ({ ...importedItem(x.it, x.it.id || uid(), x.it.exerciseId), def:x.def }));
+  const partner = it => { const key = it.eitherOf ? 'eitherOf' : it.supersetOf ? 'supersetOf' : '', other = key && items.find(x => x !== it && x[key] === it[key]);
+    return other ? (key === 'eitherOf' ? 'or ' : 'superset with ') + other.def.name : ''; };
+  return { name:r.name.trim(), plan:r.plan === true,
+    meta:(r.plan === true ? 'Plan · ' + (r.plannedFor ? planDay(r).label : 'Anytime') : 'Template') + ' · ' + routineSummary(items),
+    notes:[missing ? 'Leaves out ' + plural(missing, 'exercise') + ' that neither the file nor your Library defines.' : '',
+      unknown ? 'Leaves out ' + plural(unknown, 'planned set') + ' of a type this app does not know.' : ''].filter(Boolean),
+    details:'Exercises', columns:['Exercise', 'Target'],
+    rows:items.map(it => [it.def.name, [it.setPlan ? setPlanSummary(it, it.def) : routineItemTarget(it, it.def), partner(it)].filter(Boolean).join(' · ')]),
+    match:saved && { name:saved.row.name, same:savedUnchanged(plan, i), choice:saved.by === 'id' ? 'replace' : 'copy' } };
 }
 /* A file from a newer Liftlog can carry fields this one does not know, and
    an import would drop them without a word. Its schemaVersion (major.minor,
@@ -4619,25 +4598,36 @@ function newerFileMessage(obj){
   }
   return newer ? 'That file is from a newer Liftlog (' + (obj.schemaVersion || 'version ' + obj.version) + '). Update this app, then import it.' : '';
 }
-/* Set-plan entries of a type this app does not know are dropped by
-   normalizeSetPlan; the import toast counts them so a shorter plan is said. */
-function unknownSetTypeCount(obj){
-  const routines = obj && Array.isArray(obj.routines) ? obj.routines : [];
-  return routines.reduce((n, r) => n + (r && Array.isArray(r.items) ? r.items : []).reduce((m, it) =>
-    m + (it && Array.isArray(it.setPlan) ? it.setPlan.filter(e => !e || !SET_PLAN_TYPES.includes(e.type)).length : 0), 0), 0);
-}
+/* The shared import dialog, with Liftlog's format, check and save. */
 function importRoutines(file){
-  readJSONFile(file, async obj => {
-    const newer = newerFileMessage(obj);
-    if (newer){ toast(newer); return; }
-    const plan = planRoutineImport(obj);
-    if (!plan){ toast('No templates found in that file'); return; }
-    plan.unknownSetTypes = unknownSetTypeCount(obj);
-    const review = plan.matches.filter(m => m.status === 'review');
-    const flagged = importSupersetFlags(plan, m => m.target).length > 0;
-    const choices = review.length || flagged ? await reviewRoutineImport(plan, review) : null;
-    if ((review.length || flagged) && !choices){ toast('Import cancelled. Nothing was changed.'); return; }
-    applyRoutineImport(plan, choices);
+  let plan, review;
+  WorkoutPlanImport.open({
+    app:'liftlog', title:'Import templates and plans', count:countRoutines, format:routineFormatText, file,
+    hint:'Paste templates or plans from your coaching chat, or choose a .json file.',
+    returnFocus:() => $('#main [data-action="import-routines"]'),
+    check(obj){
+      const newer = newerFileMessage(obj);
+      if (newer) throw new Error(newer);
+      LiftlogRoutineFile.check(obj, { limits:ITEM_LIMITS, setTypes:SET_PLAN_TYPES, setPlanMax:SET_PLAN_MAX, rest:[REST_MIN, REST_MAX], units:UNITS,
+        groups:EXERCISE_GROUPS, instructionsMax:WorkoutMarkdown.MAX_LENGTH, validId, validDay:validPlanDay, fitLoadMode:normalizeLoadMode });
+      plan = planRoutineImport(obj); review = plan.matches.filter(m => m.status === 'review');
+      const entries = plan.routines.map((r, i) => importPreview(plan, i));
+      const auto = plan.matches.filter(m => m.status === 'exact').length, created = plan.matches.filter(m => m.status === 'new').length;
+      return { entries, questions:review.map(importMatchQuestion), questionsTitle:'Match imported exercises',
+        questionsHint:'Using an exercise you already have keeps its history and progression in one series.',
+        notes:[[auto ? plural(auto, review.length ? 'other exercise' : 'exercise') + ' matched exactly' : '',
+          created ? plural(created, 'exercise') + ' with no match will be created' : ''].filter(Boolean).join(' · ')].filter(Boolean),
+        /* superset advice follows the matches as they are chosen; it never blocks the import */
+        advice:answers => {
+          const flags = importSupersetFlags(plan, m => review.includes(m) ? answers[review.indexOf(m)] : m.target);
+          return flags.length ? { title:'Exercise pairs worth a second look. They are imported as written; you can split or keep them in the template editor.',
+            items:flags.map(f => f.name + ': ' + f.pairs.map(p => p.names.join(' + ') + ' (' + p.reasons.join('; ') + ')').join(' · ')) } : null;
+        } };
+    },
+    save({ actions, answers }){
+      applyRoutineImport(plan, new Map(review.map((m, i) => [m.src, answers[i]])), actions);
+      return '';
+    }
   });
 }
 
@@ -4773,33 +4763,34 @@ function schemaHelpHTML(){
   const units = UNITS.map(u => '<code>' + u + '</code>').join(' · ');
 
   return '<p class="dlg-lede">Both importers accept a file exported by Liftlog, and anything else with the ' +
-      'same shape. Every value is clamped or dropped on the way in, so a malformed field costs you that ' +
-      'field, not the import. Unknown fields are ignored.</p>' +
+      'same shape. A templates file with an invalid value is refused, and the message names the field. In a history file ' +
+      'an invalid value is clamped or dropped. Unknown fields are ignored.</p>' +
 
     '<h3 class="sh-h">Templates file</h3>' +
     '<p class="desc">A template references exercises by <code>exerciseId</code>. Each id is resolved against your ' +
       'exercises first, then by name, and finally created from the file\u2019s own <code>exercises</code> array \u2014 ' +
       'which is why templates travel with the exercises they need. When a name is only similar, or matches an exercise ' +
       'recorded differently, the import asks which of your exercises to use before changing anything. ' +
-      'Templates whose name you already have are skipped. An item can carry a <code>setPlan</code> with one entry per set ' +
+      'A template or plan you already have, by <code>id</code> or by name (for a plan: name and day), can be replaced or kept beside the imported one. An unchanged one is left alone. An item can carry a <code>setPlan</code> with one entry per set ' +
       '(the sample\u2019s Upper body template has two), and <code>implementCount</code> for a load spread over several implements. ' +
       'An exercise can name its muscle <code>group</code> (the sample\u2019s Calf Raise sets <code>none</code>).</p>' +
     rows([
       ['routines[]', 'required', 'The list. A bare top-level array is accepted too.'],
-      ['routines[].name', 'string, required', 'Skipped if missing, or if a template of that name already exists (for a plan: that name on that day).'],
+      ['routines[].name', 'string, required', 'Kept beside a saved one of the same name, the import gets “(copy)” after it.'],
+      ['routines[].id', 'optional string', 'Reuse the <code>id</code> of a saved template or plan to replace it. Left out: a new one.'],
       ['routines[].plan', 'optional boolean', '<code>true</code> makes it a one-off plan: listed under Planned on the Workout tab, and removed once the session started from it is saved. The workout keeps what it prescribed. Omitted: a template.'],
-      ['routines[].plannedFor', 'optional string', 'A plan’s calendar day as <code>YYYY-MM-DD</code>. Missing or invalid means anytime; a past day stays listed as overdue until the plan is started or deleted.'],
-      ['routines[].keptSupersets', 'optional array', 'Pairing warnings you chose to keep in this template: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the template’s exercise pairs are dropped. The import review does not list a kept pair.'],
+      ['routines[].plannedFor', 'optional string', 'A plan’s calendar day as <code>YYYY-MM-DD</code>. Missing means anytime; it needs <code>plan</code>; a past day stays listed as overdue until the plan is started or deleted.'],
+      ['routines[].keptSupersets', 'optional array', 'Pairing warnings you chose to keep in this template: each entry is the two exercise IDs of the pair, sorted and joined with <code>|</code>. Entries that no longer name one of the template’s exercise pairs are dropped. The import preview does not list a kept pair.'],
       ['routines[].items[]', 'required', 'One entry per exercise; order is the order you train in.'],
-      ['items[].exerciseId', 'string, required', 'Resolved by id, then name, then created from <code>exercises[]</code>. Uncertain matches are confirmed in a review before import.'],
-      ['items[].sets', 'integer', 'Clamped to ' + L.sets[0] + '\u2013' + L.sets[1] + '. Default 3.'],
-      ['items[].repsMin', 'integer', 'Lower rep target, clamped to ' + L.reps[0] + '\u2013' + L.reps[1] + '. Default 8. For a timed movement this is <em>seconds</em>. Legacy <code>reps</code> is accepted as both bounds.'],
-      ['items[].repsMax', 'integer', 'Upper rep target, clamped to the same range. Values below <code>repsMin</code> are reordered.'],
-      ['items[].targetRir', 'integer | null', 'Optional target reps in reserve, clamped to 0\u201310. Done records the target on working sets when RIR is left blank.'],
-      ['items[].eitherOf', 'optional string', 'Exactly two different exercises in a template share a key to form an either-of pair. They are placed together; logging the first set of one asks whether to remove the other from that workout only. Invalid or incomplete pairs become independent exercises.'],
-      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a template share a key to form an alternating pair. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and an alternating pair at once. Invalid or incomplete exercise pairs become independent exercises. Finished workouts do not record pairings.'],
+      ['items[].exerciseId', 'string, required', 'Resolved by id, then name, then created from <code>exercises[]</code>. The preview asks about uncertain matches. An exercise nobody defines is left out, and the preview says so.'],
+      ['items[].sets', 'integer', L.sets[0] + '\u2013' + L.sets[1] + '. Default 3.'],
+      ['items[].repsMin', 'integer', 'Lower rep target, ' + L.reps[0] + '\u2013' + L.reps[1] + '. Default 8. For a timed movement this is <em>seconds</em>. Legacy <code>reps</code> is accepted as both bounds.'],
+      ['items[].repsMax', 'integer', 'Upper rep target, in the same range and not below <code>repsMin</code>.'],
+      ['items[].targetRir', 'integer | null', 'Optional target reps in reserve, 0\u201310. Done records the target on working sets when RIR is left blank.'],
+      ['items[].eitherOf', 'optional string', 'Exactly two different exercises in a template share a key to form an either-of pair. They are placed together; logging the first set of one asks whether to remove the other from that workout only. Any other number of exercises with the key is refused.'],
+      ['items[].supersetOf', 'optional string', 'Exactly two different exercises in a template share a key to form an alternating pair. They are placed together; a workout alternates between them set by set, and each exercise rests on its own timer between its sets. An item cannot be in an either-of pair and an alternating pair at once. Any other number of exercises with the key is refused. Finished workouts do not record pairings.'],
       ['items[].weight', 'number | null', 'Planned load, or added load for a bodyweight exercise. <code>null</code> uses last time\u2019s figure.'],
-      ['items[].setPlan', 'optional array', 'One entry per set, in order, each with its own load and target. When present it overrides <code>sets</code>, <code>repsMin</code>, <code>repsMax</code>, <code>targetRir</code> and <code>weight</code>, which stay as a summary for older versions. <code>sets</code> becomes the number of non-warm-up entries. Unknown entry types are dropped; a plan with no non-warm-up entry is dropped whole.'],
+      ['items[].setPlan', 'optional array', 'One entry per set, in order, each with its own load and target. When present it overrides <code>sets</code>, <code>repsMin</code>, <code>repsMax</code>, <code>targetRir</code> and <code>weight</code>, which stay as a summary for older versions. <code>sets</code> becomes the number of non-warm-up entries. An entry of an unknown type is left out, and the preview says so. At least one entry must not be a warm-up.'],
       ['setPlan[].type', 'enum', '<code>warmup</code> \u00b7 <code>working</code> \u00b7 <code>top</code> \u00b7 <code>backoff</code>. Warm-ups are tagged W and count toward neither volume nor records; top and back-off sets are tagged T and B. In a pair only non-warm-up sets alternate.'],
       ['setPlan[].weight', 'number', 'The set\u2019s load. Left out on a non-warm-up set, it uses the same position\u2019s load from last time.'],
       ['setPlan[].reps', 'integer', 'Warm-ups: the fixed count (seconds for a timed movement).'],
@@ -4812,7 +4803,7 @@ function schemaHelpHTML(){
       ['exercises[].loadMode', 'enum', '<code>total</code>, <code>per_hand</code>, <code>machine_stack</code>, <code>bodyweight_added</code>, or <code>duration</code>. Same-series analytics require matching load mode and equipment identity.'],
       ['exercises[].movementFamily', 'string', 'A volume grouping such as <code>horizontal_push</code> or <code>vertical_pull</code>. It does not join load progression.'],
       ['exercises[].instructions', 'string', 'How to perform the movement, in Markdown: # headings, **bold**, *italic*, lists nested up to 3 levels, &gt; quotes and --- dividers. Links, images, tables and HTML are shown as typed. At most 10,000 characters.'],
-      ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> survive; anything else is dropped.'],
+      ['exercises[].url', 'string', 'A link showing how to perform the movement. Only <code>http</code> and <code>https</code> are accepted.'],
       ['exercises[].group', 'optional enum', EXERCISE_GROUPS.map(g => '<code>' + g + '</code>').join(' \u00b7 ') + '. The muscle group for spacing exercises: an exercise that starts less than 3:00 after another of its group gets a warning and the rest of the 3:00. Missing means the default from <code>movementFamily</code> (push families: press, pull families: back, squat: quads, hinge: posterior, core: core, anything else: none). <code>none</code> is never part of a conflict (rehab, arm isolation).'],
       ['exercises[].straightSetsOnly', 'optional boolean', '<code>true</code> marks a heavy or technical lift that needs full rest. Pairing it shows a warning (never blocks); the same warning appears when both exercises share a group other than <code>none</code>. Missing means <code>false</code>, so files from schema 1.16 and earlier import unchanged.'],
       ['exercises[].unilateral', 'optional boolean', '<code>true</code> marks a movement trained one side at a time. Every set, warm-ups included, logs in two taps, one per side, starting on <code>settings.unilateralStart</code>; each tap starts that side\u2019s own rest (a warm-up\u2019s own, else the exercise\u2019s). Missing means <code>false</code>. A schema 1.18 <code>sideRestSeconds</code> reads as <code>true</code>.'],
@@ -4896,6 +4887,25 @@ function sampleRoutinesDownload(){
   });
   file.exercises = [...library, ...extra];
   return { file, count:library.length };
+}
+/* What Copy plan format puts on the clipboard: the rules, then the sample as
+   JSON with your own exercises, so a chat can plan with their ids. Exercises
+   carry only what an import matches them by. */
+function routineFormatText(){
+  const { file } = sampleRoutinesDownload(), L = ITEM_LIMITS;
+  const exercises = file.exercises.map(({ id, name, category, movementFamily, unit, loadMode, equipmentKey }) =>
+    ({ id, name, category, movementFamily, unit, loadMode, equipmentKey }));
+  const list = rows => '[\n  ' + rows.map(x => JSON.stringify(x)).join(',\n  ') + '\n ]';
+  return 'Liftlog templates and plans format. Reply with one JSON object, no comments. An invalid value is refused.\n' +
+    'A routine is a template. With "plan": true it is for one session, on "plannedFor" (YYYY-MM-DD) or any day.\n' +
+    'items: one per exercise, in training order. "exerciseId" is an id from "exercises". Use the listed ones; add a definition for a new one.\n' +
+    '"sets" ' + L.sets.join(' to ') + ', "repsMin" and "repsMax" ' + L.reps.join(' to ') + ' (seconds for unit "time"), "targetRir" 0 to 10 or null, "weight" 0 or higher or null (null: last time\u2019s load).\n' +
+    '"supersetOf" or "eitherOf": the same key on exactly two exercises. Superset alternates them; either-of means do one of the two.\n' +
+    '"setPlan" (optional) lists every set: "type" is ' + SET_PLAN_TYPES.map(t => '"' + t + '"').join(', ') + '. A warm-up has "reps" and "restSec" (' + REST_MIN + ' to ' + REST_MAX + '); other sets have "repsMin", "repsMax" and "targetRir".\n' +
+    '"implementCount" 1 to 10: the weight is the total over that many implements, such as two dumbbells.\n' +
+    'exercises: "unit" is ' + UNITS.map(u => '"' + u + '"').join(', ') + ' ("bw" is bodyweight). "loadMode" is "total", "per_hand" or "machine_stack"; "bodyweight_added" for "bw"; "duration" for "time".\n' +
+    'To change a saved template or plan, keep its "id". Leave "id" out for a new one.\n' +
+    'Example:\n{"app": "liftlog", "kind": "routines",\n "exercises": ' + list(exercises) + ',\n "routines": ' + list(file.routines.map(r => ({ ...r, id:undefined }))) + '}';
 }
 function downloadSample(kind){
   if (kind === 'routines'){
@@ -6787,7 +6797,7 @@ function viewRoutines(){
   const head = '<div class="view-head"><h1>Workout</h1></div>';
   const tools = '<div class="view-actions routine-actions mt-4">' +
       '<button type="button" class="btn" data-action="routine-new">' + IC.plus + '<span>New template</span></button>' +
-      '<label class="file-btn"><span>' + IC.up + ' Import</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
+      '<button type="button" class="btn" data-action="import-routines">' + IC.up + '<span>Import</span></button>' +
       startEmptyButton + '</div>';
   if (ui.routineDraft) return head + htmlRoutineEditor();
 
@@ -6796,7 +6806,7 @@ function viewRoutines(){
   if (!state.routines.length){
     html += '<div class="empty"><h3>Nothing here yet</h3><p>Templates are ordered lists of exercises with targets. Create one, or import a templates file.</p>' +
       '<div class="form-actions routine-actions"><button type="button" class="btn btn-primary" data-action="routine-new">' + IC.plus + '<span>New template</span></button>' +
-      '<label class="file-btn"><span>' + IC.up + ' Import templates</span><input type="file" accept=".json,application/json" data-change="import-routines" aria-label="Import templates from a JSON file"></label>' +
+      '<button type="button" class="btn" data-action="import-routines">' + IC.up + '<span>Import templates</span></button>' +
       startEmptyButton + '</div></div>';
     return head + html + lastSessionHTML();
   }
@@ -8608,6 +8618,7 @@ const actions = {
     $('#schema-dlg').showModal();
   },
   'schema-close'(){ $('#schema-dlg').close(); },
+  'import-routines'(){ importRoutines(); },
   'sample-routines'(){ downloadSample('routines'); },
   'sample-history'(){ downloadSample('history'); }
 };
@@ -9152,7 +9163,6 @@ const changeHandlers = {
     setReps(t.dataset.id, normalizeSetNumber(ex && ex.unit === 'time' ? 'durationSeconds' : 'reps', t.value));
     if (ex) paintRepRange(ex);
   },
-  'import-routines'(t){ withPickedFile(t, importRoutines); },
   'import-history'(t){ withPickedFile(t, importHistory); }
 };
 /* file inputs are reset so re-picking the same file fires change again */

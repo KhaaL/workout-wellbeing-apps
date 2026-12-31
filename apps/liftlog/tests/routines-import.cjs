@@ -8,7 +8,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ navigate, sampleRoutinesFile, planRoutineImport, applyRoutineImport, get state(){return state} }`);
+    const html = appWithTestAPI(`{ navigate, sampleRoutinesFile, routineFormatText, planRoutineImport, applyRoutineImport, get state(){return state} }`);
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const sample = await page.evaluate(() => {
@@ -18,31 +18,72 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       return JSON.stringify(t.sampleRoutinesFile());
     });
     const file = { name:'routines.json', mimeType:'application/json', buffer:Buffer.from(sample) };
-    const pickers = page.locator('#main input[data-change="import-routines"]');
+    const pickers = page.locator('#main [data-action="import-routines"]'), dlg = page.getByRole('dialog', { name:'Import templates and plans' });
+    const status = dlg.locator('.save-status'), importButton = dlg.getByRole('button', { name:'Import', exact:true });
+    const choose = async f => { await page.locator('#planImportFile').setInputFiles(f); await page.waitForFunction(() => document.querySelector('.plan-import .save-status').textContent); };
 
     /* With no routines, the empty state carries the one import button. */
     assert.equal(await pickers.count(), 1, 'the empty Templates tab shows one import button');
-    assert.equal(await page.locator('.empty .file-btn').textContent(), ' Import templates');
+    assert.equal(await page.locator('.empty [data-action="import-routines"]').textContent(), 'Import templates');
     assert.equal(await page.locator('.view-head .view-sub, .view-head [data-action="routine-new"]').count(), 0, 'the empty header has no count line and no New template button');
     assert.equal(await page.locator('.empty [data-action="routine-new"]').count(), 1, 'the empty state keeps New template');
-    await pickers.first().setInputFiles(file);
-    await page.waitForFunction(() => window.testAPI.state.routines.length === 3);
+    /* The file is checked and shown; nothing is saved before Import. */
+    await pickers.first().click(); await choose(file);
+    assert.equal(await status.textContent(), 'routines.json: 2 templates and 1 plan ready to import.');
+    assert.equal(await dlg.locator('.plan-preview').count(), 3, 'each template and plan has a preview');
+    assert.equal(await page.evaluate(() => window.testAPI.state.routines.length), 0, 'the preview saves nothing');
+    await importButton.click(); await dlg.waitFor({ state:'detached' });
+    assert.equal(await page.evaluate(() => window.testAPI.state.routines.length), 3);
     assert.match(await page.locator('#toast-region').textContent(), /Imported 2 templates and 1 plan/);
 
     /* With templates, Import is an outlined button the size of New template, to its right. */
-    const quiet = page.locator('.routine-actions .file-btn');
+    const quiet = page.locator('.routine-actions [data-action="import-routines"]');
     assert.equal(await quiet.count(), 1, 'the template tools show an import button');
     assert.equal((await quiet.textContent()).trim(), 'Import');
-    const [q, n] = [await quiet.locator('span').boundingBox(), await page.locator('.routine-actions [data-action="routine-new"]').boundingBox()];
+    const [q, n] = [await quiet.boundingBox(), await page.locator('.routine-actions [data-action="routine-new"]').boundingBox()];
     assert.ok(Math.abs(q.height - n.height) <= 1, 'the import button is the height of New template');
     assert.ok(q.x > n.x + n.width, 'the import button sits to the right of New template');
-    await quiet.locator('input').setInputFiles(file);
-    await page.waitForFunction(() => /skipped/.test(document.querySelector('#toast-region').textContent));
-    assert.equal(await page.evaluate(() => window.testAPI.state.routines.length), 3, 'importing the same file again adds nothing');
+    await quiet.click(); await choose(file);
+    assert.match(await status.textContent(), /Already saved and unchanged\. There is nothing to import\./, 'the same file again has nothing to add');
+    assert.equal(await importButton.isDisabled(), true);
+    await dlg.getByRole('button', { name:'Cancel' }).click(); await dlg.waitFor({ state:'detached' });
+
+    /* A template of a saved name but another id keeps both by default; an edited one with the saved id replaces it in place. */
+    const edited = JSON.parse(sample); edited.routines.splice(1); edited.routines[0].items[0].sets = 5;
+    const paste = async obj => { await quiet.click(); await page.fill('#planImportText', JSON.stringify(obj)); await page.waitForFunction(() => document.querySelector('.plan-import .save-status').textContent); };
+    const stored = () => page.evaluate(() => window.testAPI.state.routines.map(r => [r.id, r.name, r.items[0].sets]));
+    await paste(edited);
+    assert.equal(await dlg.getByRole('radio', { name:'Replace' }).isChecked(), true);
+    await importButton.click(); await dlg.waitFor({ state:'detached' });
+    assert.deepEqual((await stored())[0], ['rt-lower', 'Lower body', 5], 'the edited template takes the old one’s place');
+    assert.equal((await stored()).length, 3);
+    delete edited.routines[0].id; edited.routines[0].items[0].sets = 4;
+    await paste(edited);
+    assert.equal(await dlg.getByRole('radio', { name:'Keep both' }).isChecked(), true);
+    await importButton.click(); await dlg.waitFor({ state:'detached' });
+    assert.deepEqual((await stored()).filter(r => /^Lower/.test(r[1])).map(r => r.slice(1)), [['Lower body', 5], ['Lower body (copy)', 4]], 'keep both adds a copy with its own name');
+    edited.routines[0].items[0].sets = 2;
+    await paste(edited); await dlg.getByRole('radio', { name:'Replace' }).check();
+    await importButton.click(); await dlg.waitFor({ state:'detached' });
+    assert.deepEqual((await stored())[0], ['rt-lower', 'Lower body', 2], 'a name match can be replaced too, and keeps its id');
+
+    /* An invalid value refuses the file and names the exercise and field. */
+    edited.routines[0].items[1].sets = 99;
+    await paste(edited);
+    assert.equal(await status.textContent(), '“Lower body”, exercise 2: sets must be a whole number from 1 to 12.');
+    assert.equal(await importButton.isDisabled(), true);
+    await dlg.getByRole('button', { name:'Cancel' }).click(); await dlg.waitFor({ state:'detached' });
+
+    /* The copied format is itself an importable file: the text after "Example:". */
+    const text = await page.evaluate(() => window.testAPI.routineFormatText());
+    await quiet.click(); await page.fill('#planImportText', text.slice(text.indexOf('Example:') + 8));
+    await dlg.locator('.plan-preview').first().waitFor();
+    assert.match(await status.textContent(), /ready to import|unchanged/, 'the example in the copied format passes the check');
+    await dlg.getByRole('button', { name:'Cancel' }).click(); await dlg.waitFor({ state:'detached' });
 
     /* The editor replaces the template tools. */
     await page.locator('.routine-actions [data-action="routine-new"]').click();
-    assert.equal(await page.locator('.routine-actions input[data-change="import-routines"]').count(), 0, 'the template editor has no import button');
+    assert.equal(await page.locator('.routine-actions [data-action="import-routines"]').count(), 0, 'the template editor has no import button');
 
     /* Settings' format reference opens and lists every field, the last one included. */
     await page.evaluate(() => { window.testAPI.navigate('settings'); document.querySelectorAll('details').forEach(d => { d.open = true; }); });
@@ -78,6 +119,6 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     await page.locator('#schema-dlg [data-action="schema-close"]').click();
 
     assert.deepEqual(errors, []);
-    console.log('routines-import: 18 checks passed');
+    console.log('routines-import: 32 checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

@@ -31,9 +31,9 @@ async function checkPlanNotes(box,where){
     const noSideScroll=async where=>assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),where+' fits the screen width');
 
     await page.click('#importPlan');const add=page.getByRole('dialog',{name:'Import planned sessions'});
-    await page.fill('#planInput',JSON.stringify(plan));await add.getByRole('button',{name:'Check plan'}).click();
+    await page.fill('#planImportText',JSON.stringify(plan));await add.locator('.plan-preview').waitFor();
     await checkPlanNotes(add.locator('.plan-preview'),'The plan preview');
-    await add.getByRole('button',{name:'Save',exact:true}).click();await add.waitFor({state:'detached'});
+    await add.getByRole('button',{name:'Import',exact:true}).click();await add.waitFor({state:'detached'});
     await page.getByRole('button',{name:'Use '+plan.name}).click();
     assert.equal(await page.isVisible('#planNotes'),true);await checkPlanNotes(page.locator('#planNotes'),'The setup card');await noSideScroll('Setup');
     console.log('PASS plan notes render as Markdown in the plan preview and on setup, with safe links only');

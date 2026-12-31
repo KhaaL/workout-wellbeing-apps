@@ -160,7 +160,7 @@ const planExample=JSON.parse(fs.readFileSync(path.join(__dirname,'..','examples'
 const P=vm.runInContext('BikePlans',context);
 const json=value=>JSON.stringify(value);
 test('a planned sprint expands like the sprint template with the same durations',()=>{
-  const [plan]=P.parse(JSON.stringify(planExample),()=>'plan-a'),phases=P.expand(plan.steps);
+  const [plan]=P.parse(planExample,()=>'plan-a'),phases=P.expand(plan.steps);
   const template=C.build({mode:'sprint',warmupMinutes:8,n:4,eff:30,settleMinutes:2,recoverySeconds:60,sprintCooldownMinutes:5});
   assert.equal(json(phases.map(p=>[p.kind,p.duration,p.min??null])),json(template.map(p=>[p.kind,p.duration,p.min??null])));
   assert.equal(phases.filter(p=>p.kind==='recovery').length,3,'recovery runs between efforts only');
@@ -201,9 +201,10 @@ test('invalid plans fail with the step that is wrong',()=>{
   bad(raw=>{raw.steps[3].repeat=21;},/repeat must be a whole number from 2 to 20/);
   bad(raw=>{raw.steps[0].resistance=[8,6];},/resistance must be/);
   bad(raw=>{raw.scheduledFor='17/10/2026';},/scheduledFor/);
-  assert.throws(()=>P.parse('{"name": "x",'),/not valid JSON/);
-  const fenced=P.parse('```json\n'+JSON.stringify({plans:[planExample,{...planExample,name:'Second'}]})+'\n```',(()=>{let n=0;return ()=>'id-'+(++n);})());
-  assert.equal(json(fenced.map(p=>[p.id,p.name])),json([['id-1','Sprint baseline'],['id-2','Second']]),'code fences and a plans list are accepted');
+  const list=P.parse({plans:[planExample,{...planExample,name:'Second'}]},(()=>{let n=0;return ()=>'id-'+(++n);})());
+  assert.equal(json(list.map(p=>[p.id,p.name])),json([['id-1','Sprint baseline'],['id-2','Second']]),'a plans list is accepted');
+  assert.throws(()=>P.parse([planExample,{...planExample,name:'Second',scheduledFor:'soon'}]),/^Error: “Second”: scheduledFor must be a date/,'a list names the plan with the invalid field');
+  assert.throws(()=>P.parse([{...planExample,id:'a'},{...planExample,id:'a'}]),/id “a” is used twice/);
 });
 test('a planned ride records each effort with logged resistance and sensor readings',()=>{
   const T=vm.runInContext('BikeTrace',context),[plan]=P.parse(planExample,()=>'plan-d'),s=C.create({plan},1000,'efforts');

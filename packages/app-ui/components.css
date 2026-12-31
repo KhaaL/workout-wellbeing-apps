@@ -165,3 +165,24 @@ input.switch:checked::after{transform:translateX(19px)}
 .storage-notice{box-sizing:border-box;margin:12px auto 0;width:min(608px,calc(100% - 32px));display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:12px 16px;border:1px solid var(--warning);border-radius:var(--radius);background:var(--surface);color:var(--text)}
 .storage-notice p{flex:1 1 240px;margin:0;font-size:var(--fs-sm);min-width:0}
 html.workout-screen .storage-notice{display:none}
+
+/* Plan import (WorkoutPlanImport) and Bike's plan details. */
+.plan-dialog{width:min(96vw,640px);max-height:90dvh}.plan-dialog h2{font-size:24px;margin:0 0 12px}
+.plan-dialog .small{font-size:var(--fs-sm);color:var(--muted);margin:4px 0}
+.plan-dialog textarea{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:13px}
+.plan-dialog summary{min-height:44px;padding:10px 0;cursor:pointer}
+.plan-preview{border-top:1px solid var(--border);margin-top:12px;padding-top:8px}.plan-preview h3{margin:8px 0 4px;overflow-wrap:anywhere}
+.plan-table{overflow-x:auto}.plan-table table{width:100%;border-collapse:collapse;font-size:13px}
+.plan-table th,.plan-table td{text-align:left;vertical-align:top;padding:6px 6px 6px 0;border-bottom:1px solid var(--border);overflow-wrap:break-word}
+.plan-format{white-space:pre-wrap;font-size:12px;overflow-wrap:anywhere}
+.plan-import .field{display:block}
+.plan-import-tools{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}.plan-import-tools .btn{flex:1 1 140px;min-height:48px;margin:0}
+.plan-import .save-status{margin:12px 0;font-weight:600;overflow-wrap:anywhere}.plan-import .save-status:empty{display:none}
+.plan-choice{display:flex;flex-wrap:wrap;gap:0 20px;margin:8px 0;padding:0;border:0;min-width:0}.plan-choice legend{padding:0;font-size:var(--fs-sm)}
+.plan-choice label{display:flex;align-items:center;gap:8px;min-height:44px}.plan-choice input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--accent-strong)}
+.plan-question{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;border-top:1px solid var(--border);padding:12px 0}.plan-question select{width:100%;min-width:0}
+.plan-questions{margin-top:16px}.plan-questions h3{margin:0 0 4px}
+.plan-advice{margin:12px 0;padding:12px;border:1px solid var(--warning);border-radius:var(--radius);font-size:var(--fs-sm)}.plan-advice ul{margin:8px 0 0;padding-left:20px}
+@media(max-width:600px){.plan-question{grid-template-columns:1fr}}
+/* Import stays in reach below a long preview. */
+.plan-import .shared-actions{position:sticky;bottom:-24px;margin:16px -24px -24px;padding:12px 24px;background:var(--surface);border-top:1px solid var(--border)}

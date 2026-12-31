@@ -15,9 +15,12 @@ internally, so a plan runs through the same timer, HR gates, cues and history.
 
 ## Workflow
 
-1. **Workout → Planned sessions → Import plan**. Paste JSON or load a `.json` file, then
-   **Check plan**. The app shows each plan as a phase table with its minimum time.
-   **Save** stores it; a plan with an existing `id` replaces the saved one.
+1. **Workout → Planned sessions → Import plan**. Paste JSON or choose a `.json` file. The
+   app checks it at once and shows each plan as a phase table with its minimum
+   time. An invalid value refuses the whole file, and the message names the plan
+   and the field. **Import** stores the plans. A plan with a saved `id`, or with a
+   saved name on the same day, offers **Replace** (preselected for the same `id`;
+   the saved `id` stays) or **Keep both**. An unchanged plan is not stored again.
    **Copy plan format** copies a short description of this format to paste into
    the chat before asking for a plan.
 2. **Use.** The plan sets up the next ride: phases, name and cue style. **Stop

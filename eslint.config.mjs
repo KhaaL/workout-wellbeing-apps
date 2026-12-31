@@ -15,7 +15,7 @@ export const rules={
 export default [
   {ignores:['dist/**','node_modules/**']},
   {files:['packages/**/*.js','apps/bike-cardio/*.js','apps/liftlog/*.js','apps/liftlog/screens/*.js','apps/*/controllers/*.js'],
-    languageOptions:{sourceType:'script',globals:{...globals.browser,WorkoutStorage:'readonly',WorkoutCore:'readonly',HeartRateCore:'readonly',BikeTargets:'readonly',BikeHistorySchema:'readonly',BikeTrace:'readonly',PowerCore:'readonly',BikePlans:'readonly',BikePlanUI:'readonly',WorkoutMarkdown:'readonly',WorkoutUI:'readonly',WorkoutActivity:'readonly'}},rules},
+    languageOptions:{sourceType:'script',globals:{...globals.browser,WorkoutStorage:'readonly',WorkoutCore:'readonly',HeartRateCore:'readonly',BikeTargets:'readonly',BikeHistorySchema:'readonly',BikeTrace:'readonly',PowerCore:'readonly',BikePlans:'readonly',BikePlanUI:'readonly',WorkoutMarkdown:'readonly',WorkoutUI:'readonly',WorkoutActivity:'readonly',WorkoutPlanImport:'readonly'}},rules},
   {files:['apps/tabata/*.js'],languageOptions:{sourceType:'script',globals:{...globals.browser,TabataTimer:'readonly',TabataBellAudio:'readonly',TabataWhistleAudio:'readonly',TabataStorage:'readonly',WorkoutStorage:'readonly',WorkoutUI:'readonly',WorkoutUpdates:'readonly',WorkoutMarkdown:'readonly'}},rules},
   {files:['apps/checkin/*.js'],languageOptions:{sourceType:'script',globals:{...globals.browser,CheckinCore:'readonly',CheckinStorage:'readonly',WorkoutActivity:'readonly',WorkoutStorage:'readonly',WorkoutUI:'readonly',WorkoutUpdates:'readonly'}},rules},
   // Every app's service worker, after the app blocks: worker globals join the browser ones.

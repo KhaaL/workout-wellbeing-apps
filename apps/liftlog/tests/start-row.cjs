@@ -26,7 +26,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const boxes = await page.evaluate(scope => {
         const root = document.querySelector('#main ' + scope);
         const find = sel => root.querySelector(sel);
-        return [find('[data-action="routine-new"]'), find('.file-btn span'), find('[data-action="start-empty"]')].map(n => {
+        return [find('[data-action="routine-new"]'), find('[data-action="import-routines"]'), find('[data-action="start-empty"]')].map(n => {
           const r = n.getBoundingClientRect(); return { x:r.x, y:r.y, w:r.width, h:r.height, clipped:n.scrollWidth > n.clientWidth + 1 };
         });
       }, scope);

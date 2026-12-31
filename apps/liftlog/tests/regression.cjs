@@ -8,7 +8,16 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     const page = await browser.newPage({ viewport:{ width:390, height:844 } });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, schema:LiftlogSchema.create({ routines:routinesController, workout:workoutController }), normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, confirmDiscardWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`);
+    /* The import dialog checks a file, then waits for Import. finishImport presses it, or Cancel when there is nothing to import. */
+    const finishImport = async () => {
+      const dlg = () => document.querySelector('.plan-import');
+      while (!dlg().querySelector('.save-status').textContent) await new Promise(r => setTimeout(r, 10));
+      const text = dlg().querySelector('.save-status').textContent, [cancel, add] = dlg().querySelectorAll('.shared-actions button');
+      (add.disabled ? cancel : add).click();
+      await new Promise(r => setTimeout(r, 20));
+      return text;
+    };
+    const html = appWithTestAPI(`{ openDetail, sampleRoutinesFile, sampleHistoryFile, routinesPayload, historyPayload, backupPayload, applyFullBackup, prepareBackup, validateBackup, importRoutines, planRoutineImport, applyRoutineImport, exerciseNameKey, exerciseNameSimilarity, sameLoadNumbers, distinctExerciseName, linksBrokenBy, sortedPlans, defaultRoutineId, newPlanDraft, localDay, importHistory, normalizeImportedSet, normalizeImportedWorkout, schema:LiftlogSchema.create({ routines:routinesController, workout:workoutController }), normalizeRoutineItem, cleanRoutinePairs, keepRoutinePairsAdjacent, routineGroups, routineSummary, workoutSets, workoutPlannedSets, workoutVolume, progressionStatus, loadCueFor, pairRoutineItems, unpairRoutineItems, duplicateRoutine, removeRoutineItem, saveRoutineDraft, saveExerciseDraft, startRoutine, toggleSet, toggleWarmup, cascadeWeight, setReps, addSet, targetRangeLabel, parseRepRange, repRangeState, setUnit, trendCandidates, exSessions, canonicalExerciseId, unresolvedHistoryExercises, compatibleHistoryLink, setExerciseLink, keepHistoricalExerciseSeparate, addHistoricalExerciseToLibrary, mergeExercises, sameProgressionContract, exerciseLoadLabel, setSummary, remoteStartupSync, autoRemoteBackup, flushSave, save, render, isSettledRow, switchSupersetMember, moveSessionExercise, nextOpenBlock, pairSessionExercises, unpairSessionExercises, reopenExercise, navigate, currentExercise, settleSupersets, pauseTimer, finishWorkout, confirmDiscardWorkout, sampleExercises, sampleRoutines, get timer(){return timer}, get restTimers(){return restTimers}, get state(){return state}, get ui(){return ui} }`).replace('</body>', () => '<script>window.finishImport = ' + finishImport + '</script></body>');
     await page.route('https://liftlog.test/**', route => route.fulfill({ contentType:'text/html', body:html }));
     await page.goto('https://liftlog.test/');
     const result = await page.evaluate(async () => {
@@ -19,7 +28,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       t.state.exercises = []; t.state.routines = []; t.state.workouts = [];
       const sample = t.sampleRoutinesFile();
       check(sample.version === 19 && sample.schemaVersion === '1.19.0', 'sample version markers');
-      t.importRoutines(file(sample)); await wait();
+      t.importRoutines(file(sample)); await window.finishImport();
       check(t.state.routines.length === 3 && t.state.exercises.length === 8, 'routine sample imports all definitions');
       check(t.state.routines[1].plan === true && /^\d{4}-\d{2}-\d{2}$/.test(t.state.routines[1].plannedFor) && !('plan' in t.state.routines[0]),
         'the sample plan imports as a plan and the template stays stable');
@@ -31,7 +40,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
         groups[1].length === 2 && groups[1].every(it => it.supersetOf), 'sample either-of pair and superset survive import');
       check(r.items[0].repsMin === 5 && r.items[0].repsMax === 8 && r.items[0].targetRir === 2,
         'routine sample preserves rep range and target RIR');
-      t.importRoutines(file(sample)); await wait();
+      t.importRoutines(file(sample)); await window.finishImport();
       check(t.state.routines.length === 3, 'routine import deduplicates');
       check(t.state.routines[2].items.map(it => it.setPlan.map(e => e.type).join()).join('|') === 'warmup,warmup,working,working,working|warmup,warmup,top,backoff,backoff' &&
         t.state.routines[2].items[0].implementCount === 2, 'the sample set plans and implement count survive import');
@@ -157,7 +166,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       check(badStep.settings.loadStep === 5, 'an invalid stored step falls back to the unit default');
       const roundtrip = structuredClone(t.routinesPayload(t.state.exercises, [r]));
       roundtrip.routines[0].name = 'Round trip';
-      t.importRoutines(file(roundtrip)); await wait();
+      delete roundtrip.routines[0].id; t.importRoutines(file(roundtrip)); await window.finishImport();
       check(t.routineGroups(t.state.routines[1].items).length === 2, 'real export and reimport preserve pair');
       t.state.routines.splice(1);
       const invalid = [{exerciseId:'a',eitherOf:'g'}, {exerciseId:'b',eitherOf:'g'}, {exerciseId:'c',eitherOf:'g'}];
@@ -801,7 +810,7 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       check(payload.routines[0].items[0].supersetOf === 'ss', 'routine export carries the superset key');
       payload.routines[0].id = 'rt-ss-copy'; payload.routines[0].name = 'Upper copy';
       t.importRoutines(new File([JSON.stringify(payload)], 'r.json', {type:'application/json'}));
-      await new Promise(r => setTimeout(r, 60));
+      await window.finishImport();
       const copy = t.state.routines.find(r => r.name === 'Upper copy');
       check(copy && copy.items[0].supersetOf && copy.items[0].supersetOf === copy.items[1].supersetOf,
         'routine import preserves the superset');
@@ -1200,43 +1209,44 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
     });
     const importFile = () => im.evaluate(() => window.testAPI.importRoutines(
       new File([JSON.stringify(window.__matchFile)], 'routines.json', {type:'application/json'})));
-    const matchDialog = im.getByRole('dialog', {name:'Match imported exercises'});
+    const matchDialog = im.getByRole('dialog', {name:'Import templates and plans'});
     await importFile();
-    await matchDialog.waitFor();
-    assert.equal(await matchDialog.locator('.history-link-row').count(), 6, 'only uncertain matches are listed for review');
-    assert.equal(await matchDialog.locator('.history-link-row', {hasText:'Leg Press'}).getByRole('option', {name:/Create as a new exercise \(“Leg Press \(gym-b-press\)”\)/}).count(), 1,
+    await matchDialog.locator('.plan-question').first().waitFor();
+    assert.equal(await matchDialog.locator('.plan-question').count(), 6, 'only uncertain matches are listed for review');
+    assert.equal(await matchDialog.locator('.plan-question', {hasText:'Leg Press'}).getByRole('option', {name:/Create as a new exercise \(“Leg Press \(gym-b-press\)”\)/}).count(), 1,
       'creating beside a same-name exercise says which name it will get');
-    assert.match(await im.locator('#import-match-auto').innerText(), /2 other exercises matched exactly · 3 exercises with no match will be created/,
+    assert.match(await matchDialog.locator('.plan-import-result > p').first().innerText(), /2 other exercises matched exactly · 3 exercises with no match will be created/,
       'the review counts what was decided without asking');
-    assert.equal(await im.evaluate(() => document.activeElement && document.activeElement.id), 'import-match-0', 'focus starts on the first choice');
     assert.equal(await im.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'the review fits phone width');
     await im.screenshot({path:'/tmp/liftlog-import-match.png'});
     const beforeCancel = await im.evaluate(() => JSON.stringify(window.testAPI.state));
-    await matchDialog.getByRole('button', {name:'Cancel import'}).click();
+    await matchDialog.getByRole('button', {name:'Cancel'}).click();
     assert.equal(await im.evaluate(() => JSON.stringify(window.testAPI.state)), beforeCancel, 'cancelling the review changes nothing');
     await importFile();
-    await matchDialog.waitFor();
+    await matchDialog.locator('.plan-question').first().waitFor();
     await im.keyboard.press('Escape');
     assert.equal(await im.evaluate(() => window.testAPI.state.routines.length), 0, 'Esc cancels the import too');
     await importFile();
-    await matchDialog.waitFor();
-    assert.equal(await matchDialog.locator('.history-link-row', {hasText:'Back Squat'}).getByText('planned load is left out').isVisible(), false,
+    await matchDialog.locator('.plan-question').first().waitFor();
+    assert.equal(await matchDialog.locator('.plan-question', {hasText:'Back Squat'}).getByText('planned load is left out').isVisible(), false,
       'an equipment-only difference keeps the planned load, and says nothing');
-    const importPressRow = matchDialog.locator('.history-link-row', {hasText:'DB Shoulder Press'});
+    const importPressRow = matchDialog.locator('.plan-question', {hasText:'DB Shoulder Press'});
     assert.equal(await importPressRow.getByText('planned load is left out').isVisible(), true,
       'a pre-selected per-hand match says its planned load is dropped');
     await importPressRow.locator('select').selectOption('');
     assert.equal(await importPressRow.getByText('planned load is left out').isVisible(), false, 'the note follows the choice');
     await importPressRow.locator('select').selectOption('lib-dbpress');
-    await matchDialog.locator('.history-link-row', {hasText:'Incline Bench Press'}).locator('select').selectOption('lib-bench');
-    await matchDialog.getByRole('button', {name:'Import templates'}).click();
+    await matchDialog.locator('.plan-question', {hasText:'Incline Bench Press'}).locator('select').selectOption('lib-bench');
+    await matchDialog.getByRole('button', {name:'Import', exact:true}).click();
     await im.waitForFunction(() => window.testAPI.state.routines.length === 1);
     assert.deepEqual(await im.evaluate(() => window.testAPI.state.routines[0].items.slice(0, 5).map(it => it.exerciseId)),
       ['lib-squat', 'f-press', 'lib-bench', 'lib-plank', 'lib-pullup'], 'confirmed choices are applied');
-    await im.evaluate(() => { const t = window.testAPI; t.state.exercises = []; t.state.routines = [];
+    await im.evaluate(async () => { const t = window.testAPI; t.state.exercises = []; t.state.routines = [];
       t.importRoutines(new File([JSON.stringify(t.sampleRoutinesFile())], 's.json', {type:'application/json'})); });
+    await matchDialog.locator('.plan-preview').first().waitFor();
+    assert.equal(await matchDialog.locator('.plan-question').count(), 0, 'a clean import asks nothing');
+    await matchDialog.getByRole('button', {name:'Import', exact:true}).click();
     await im.waitForFunction(() => window.testAPI.state.routines.length === 3);
-    assert.equal(await im.locator('#import-match-dlg').evaluate(d => d.open), false, 'a clean import asks nothing');
     await im.close();
     console.log(matchChecks.map(s => 'PASS ' + s).join('\n') + '\nPASS routine import review: cancel, Esc, choose, confirm, clean import');
 
@@ -1363,12 +1373,18 @@ const { appWithTestAPI, launchBrowser } = require('./harness.cjs');
       const file = t.routinesPayload(t.state.exercises, [
         { id:'f1', name:'Day B', plan:true, plannedFor:day(-1), items:[item('x1')] },
         { id:'f2', name:'Day B', plan:true, plannedFor:day(14), items:[item('x2')] },
-        { id:'f3', name:'Day B', items:[item('x3')] },
+        { id:'f3', name:'Day B', items:[{ ...item('x3'), sets:4 }] },
         { id:'f4', name:'Loose', plan:true, plannedFor:'not a day', items:[item('x4')] }]);
-      t.importRoutines(new File([JSON.stringify(file)], 'p.json', {type:'application/json'})); await wait(); await wait();
-      check(!t.state.routines.some(r => r.id === 'f1') && t.state.routines.some(r => r.id === 'f2' && r.plannedFor === day(14)) &&
-        !t.state.routines.some(r => r.id === 'f3'), 'import dedupes a plan by name and day, and a template by name');
-      check(t.state.routines.find(r => r.id === 'f4').plannedFor === null, 'an imported plan with an invalid day becomes anytime');
+      const send = () => { t.importRoutines(new File([JSON.stringify(file)], 'p.json', {type:'application/json'})); return window.finishImport(); };
+      check(/“Loose”: plannedFor must be a date/.test(await send()) && !t.state.routines.some(r => /^f/.test(r.id)), 'an invalid plan day refuses the file and names the plan');
+      file.routines[3].plannedFor = null;
+      check(/1 template and 2 plans ready to import\. 1 already saved/.test(await send()) && !t.state.routines.some(r => r.id === 'f1'),
+        'a plan with the same name, day and content is not imported again');
+      check(t.state.routines.find(r => r.id === 'f2').plannedFor === day(14) && t.state.routines.find(r => r.id === 'f2').name === 'Day B',
+        'the same name on another day is another plan');
+      check(t.state.routines.find(r => r.id === 'f3').name === 'Day B (copy)' && t.state.routines.find(r => r.id === 'rt-b').items[0].sets === 1,
+        'a template with a saved name and other sets is kept beside it');
+      check(t.state.routines.find(r => r.id === 'f4').plannedFor === null, 'a plan without a day is anytime');
       const round = t.prepareBackup(t.backupPayload());
       check(round.routines.find(r => r.id === 'f2').plan === true && round.routines.find(r => r.id === 'f2').plannedFor === day(14) &&
         !('plan' in round.routines.find(r => r.id === 'rt-b')), 'a backup keeps plans and stable templates apart');

@@ -208,15 +208,22 @@ const BikePlans = (() => {
   const effortCount = plan => expand(plan.steps).filter(p => p.kind === 'effort').length;
   // Shortest possible ride: timed phases plus each HR-gated phase's minimum.
   const minimumMs = phases => phases.reduce((sum, p) => sum + (p.duration ?? p.min ?? 0), 0);
-  /* Accepts one plan, a list of plans, or {plans:[...]}, as pasted from a chat or a file.
-     A plan without an id gets one, so a coach's reply can leave it out. */
-  function parse(input, makeId = () => 'plan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8)) {
-    let raw;
-    try { raw = typeof input === 'string' ? JSON.parse(input.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) : input; }
-    catch { fail('This is not valid JSON. Copy the whole plan, including the outer braces.'); }
+  const makeId = () => 'plan-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+  /* Accepts one plan, a list of plans, or {plans:[...]}, as read by WorkoutPlanImport.
+     A plan without an id gets one, so a coach's reply can leave it out. In a
+     list, an error starts with the plan it is about. */
+  function parse(raw, newId = makeId) {
     const list = Array.isArray(raw) ? raw : Array.isArray(raw?.plans) ? raw.plans : [raw?.plan ?? raw];
     if (!list.length || list.length > 50) fail('Paste 1 to 50 plans.');
-    return list.map(item => normalize(item && typeof item === 'object' && !item.id ? {...item, id:makeId()} : item));
+    const ids = new Set();
+    return list.map((item, i) => {
+      const where = list.length > 1 ? (typeof item?.name === 'string' && item.name.trim() ? `“${item.name.trim()}”: ` : `Plan ${i + 1}: `) : '';
+      try {
+        const plan = normalize(item && typeof item === 'object' && !item.id ? {...item, id:newId()} : item);
+        if (ids.has(plan.id)) fail(`id “${plan.id}” is used twice.`);
+        ids.add(plan.id); return plan;
+      } catch (error) { fail(where + error.message); }
+    });
   }
   const FORMAT = `Bike Cardio plan format. Reply with one JSON object, no comments:
 {"name": "Sprint baseline", "scheduledFor": "2026-10-17", "order": 2,
@@ -244,5 +251,5 @@ every later step by that many bpm when the answer is not one of "pass"; repeated
 answer, before the first failed one, proposes the zone 2 maximum after the ride (a talk test).
 "noteHint": "Sleep last night" is shown in the summary's conditions note field.
 scheduledFor, order, conditions, notes, noteHint, adjust, hrRange, hrMax, check, onFail and result are optional.`;
-  return {CHECK_LEAD_MS, ceilingFrom, firstFailure, bandText, normalize, expand, hash, mode, effortCount, minimumMs, parse, FORMAT};
+  return {CHECK_LEAD_MS, ceilingFrom, firstFailure, bandText, normalize, expand, hash, mode, effortCount, minimumMs, makeId, parse, FORMAT};
 })();
